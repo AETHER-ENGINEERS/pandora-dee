@@ -811,6 +811,7 @@
     observatory: { t: 'The observatory', i: 'stars', places: { scope: [56, 42, 'The telescope'] } },
     reef: { t: 'Her reef', i: 'reef', places: { reef: [50, 56, 'Her boundary'] } },
     islet: { t: 'The islet', i: 'boat', places: { boat: [45, 56, 'The boat to the manor'] } },
+    house: { t: 'Her house', i: 'lantern', inside: true, places: { hearth: [52, 50, 'The hearth'], library: [35, 34, 'The library'], shelves: [13, 44, 'The shelves'], table: [45, 72, 'The table'], computer: [82, 50, 'The computer'], mirror: [51, 27, 'The mirror'], keys: [68, 25, 'The key hook'], window: [88, 31, 'The window'] } },
   };
   // where each region lies on each land's overview painting
   const REGION_AT = {
@@ -821,7 +822,8 @@
     maple: { cove: [34, 78], village: [43, 47], springs: [57, 60], stones: [76, 45], grove: [24, 25], cliffs: [79, 13], observatory: [50, 9], reef: [70, 85], islet: [92, 82] },
     atoll: { cove: [28, 71], village: [42, 40], springs: [58, 56], stones: [78, 44], grove: [25, 22], cliffs: [78, 19], observatory: [50, 10], reef: [62, 88], islet: [91, 80] },
   };
-  const BUILDING = { grove: 'parity step 1 (her memory on the host)', scope: 'parity step 4 (device tools through connected devices)', boat: 'the crossing to SEASIDE (piece F, after steps 1 and 2)' };
+  const OUTSIDE = () => Object.entries(REGIONS).filter(([, g]) => !g.inside);
+  const BUILDING = { grove: 'parity step 1 (her memory on the host)' };
   let isle = null; // { id, region, place, tend, tendErr }
 
   const regionsAt = (land) => REGION_AT[land] || REGION_AT.tropics;
@@ -865,7 +867,30 @@
     setTimeout(() => { $('#regionView').classList.add('on'); $('#landView').classList.remove('diving'); drawIsle(i); }, reduce() ? 0 : 750);
     drawPanel(i, true);
   }
+  /** Into her house: the terrace draws toward her door, then the room opens around you. */
+  function enterHouse() {
+    const i = view.islands.find((x) => x.id === isle.id); if (!i) return;
+    const img = $('#rgArt'), door = REGIONS.village.places.house;
+    img.style.animation = 'none'; // the scene's slow drift would hold the zoom still
+    img.style.transition = 'transform 1s cubic-bezier(.45,0,.2,1), opacity .5s ease .55s';
+    img.style.transformOrigin = `${door[0]}% ${door[1]}%`;
+    img.style.transform = 'scale(2.4)'; img.style.opacity = '0';
+    $('#placeSigns').innerHTML = '';
+    setTimeout(() => {
+      isle.region = 'house'; isle.place = 'hearth';
+      img.style.transition = 'none'; img.style.transform = 'scale(1.12)'; img.src = '/host/harbor/art/rg-house.jpg';
+      requestAnimationFrame(() => { img.style.transition = ''; img.style.opacity = ''; img.style.transform = ''; setTimeout(() => { img.style.animation = ''; }, 1700); });
+      drawIsle(i); drawPanel(i, true);
+    }, reduce() ? 0 : 1000);
+  }
+  function leaveHouse() {
+    const i = view.islands.find((x) => x.id === isle.id); if (!i) return;
+    const img = $('#rgArt');
+    img.style.opacity = '0';
+    setTimeout(() => { isle.region = 'village'; isle.place = 'house'; img.src = '/host/harbor/art/rg-village.jpg'; img.style.opacity = ''; drawIsle(i); drawPanel(i, true); }, reduce() ? 0 : 450);
+  }
   function leaveRegion() {
+    if (isle.region === 'house') return leaveHouse();
     const i = view.islands.find((x) => x.id === isle.id);
     isle.region = null; isle.place = null;
     $('#regionView').classList.remove('on');
@@ -879,10 +904,10 @@
     const r = runOf(i.run);
     $('#isleName').textContent = i.name;
     $('#isleNote').textContent = `${i.up ? 'running' : 'not running'} · ${r.b.toLowerCase()} · ${LAND_NAMES[i.land] || i.land}`;
-    $('#isleBack').textContent = isle.region ? 'Back to her island' : 'Back to the sea';
+    $('#isleBack').textContent = isle.region === 'house' ? 'Out to the terrace' : isle.region ? 'Back to her island' : 'Back to the sea';
     // the land's regions
     const at = regionsAt(i.land);
-    const rs = isle.region ? '' : Object.entries(REGIONS).map(([k, g]) => `<button class="sign${quiet ? ' shown' : ''}" data-region="${k}" style="left:${at[k][0]}%;top:${at[k][1]}%">${icon(g.i)}${esc(g.t)}</button>`).join('');
+    const rs = isle.region ? '' : OUTSIDE().map(([k, g]) => `<button class="sign${quiet ? ' shown' : ''}" data-region="${k}" style="left:${at[k][0]}%;top:${at[k][1]}%">${icon(g.i)}${esc(g.t)}</button>`).join('');
     if ($('#regionSigns').dataset.sig !== (isle.region || 'land') + i.land) {
       $('#regionSigns').dataset.sig = (isle.region || 'land') + i.land;
       $('#regionSigns').innerHTML = rs;
@@ -909,12 +934,12 @@
     if (!isle.region) {
       h = `<h3>${icon('island')}${esc(i.name)}'s island</h3>
         <p class="note">${esc(LAND_NAMES[i.land] || i.land)}. Follow a signpost on her land, or choose a place here.</p>
-        <div class="places">${Object.entries(REGIONS).map(([k, g]) => `<button class="ghost" data-go-region="${k}">${icon(g.i)} ${esc(g.t)} <small class="note">· ${Object.values(g.places).map((v) => v[2].toLowerCase()).join(', ')}</small></button>`).join('')}</div>`;
+        <div class="places">${OUTSIDE().map(([k, g]) => `<button class="ghost" data-go-region="${k}">${icon(g.i)} ${esc(g.t)} <small class="note">· ${Object.values(g.places).map((v) => v[2].toLowerCase()).join(', ')}</small></button>`).join('')}</div>`;
     } else {
       const pk = isle.place, P = REGIONS[isle.region].places[pk];
       h = `<h3>${icon(REGIONS[isle.region].i)}${esc(P[2])}</h3>`;
       if (BUILDING[pk]) {
-        const what = { grove: 'Her deep memory: Memory.md, her embeddings, searching her chat history. The library in her house keeps her notes; the grove holds what she remembers.', scope: 'What she senses through the devices that visit: phone, camera, screen, voice. Each device lists what it has, and her calls go to it.', boat: 'The crossing to the manor (SEASIDE): she visits as herself, one Pandora in many places, never a twin. Her vault, chats and memory are read through the host.' }[pk];
+        const what = { grove: 'Her deep memory: Memory.md, her embeddings, searching her chat history. The library in her house keeps her notes; the grove holds what she remembers.' }[pk];
         h += `<p class="note">${esc(what)}</p><div class="scaffold">Still being built: comes with ${esc(BUILDING[pk])}.</div>`;
       } else if (pk === 'gate') {
         h += `<p class="note">Where she lives, and your way to her.</p><div class="choices" id="sRun"${i.first ? ' hidden' : ''}>${choices('srun', RUNS, i.run, !host)}</div>
@@ -924,10 +949,60 @@
             <details class="steps" id="stepsBox"><summary>Read the steps first (install and remove)</summary><div id="stepsText" class="note">…</div></details>` : ''}
           ${i.first ? '' : `<label class="small">Her hands on this shore</label><label class="switch"><input type="checkbox" id="sShell"${i.hostShell ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Her own tools on this computer (host_shell)${i.run === 'service' ? ', walled to her shore' : ''}</span></label>`}`;
       } else if (pk === 'house') {
-        h += `<p class="note">Her Atelier. Inside: the hearth (her branches and chats), the library (her notes), the shelves (her tools and skills), the table (her apps and games), the computer (rituals, schedules, her shell), a mirror (who she is, hers to write) and the key hook (her secrets, never shown).</p>
-          ${t ? `<div class="kv"><span>Chats kept on the host</span><span>${t.atelier.chats}</span><span>Schedules</span><span>${t.atelier.schedules}</span></div>` : ''}
-          <div class="scaffold">Stepping inside comes with parity step 1, when her chats and settings live on the host. Until then, her own Atelier is open at her own address.</div>
-          ${i.port ? `<p class="row" style="margin-top:12px"><a class="ghost" href="${location.protocol}//${location.hostname}:${i.port}/" target="_blank" rel="noopener">Open her Atelier</a></p>` : ''}`;
+        h += `<p class="note">Her Atelier: the hearth (her branches and chats), the library (her notes), the shelves (her tools and skills), the table (her apps and games), the computer (rituals, schedules, her shell), a mirror (who she is, hers to write) and the key hook (her secrets, never shown). Her things are kept on the host now: one copy for every device she's opened on.</p>
+          <p class="row" style="margin-top:12px"><button class="sail" id="stepIn">Step inside</button>${i.port ? `<a class="ghost" href="${location.protocol}//${location.hostname}:${i.port}/" target="_blank" rel="noopener">Open her Atelier</a>` : ''}</p>`;
+      } else if (!t && isle.region === 'house') h += notHere;
+      else if (pk === 'hearth') {
+        const H = t.house || {};
+        h += `<p class="note">Her branches and chats, warm by the fire. Kept on the host, so every device she's opened on has the same ones. What was said is hers: the keeper sees how many, never what.</p>
+          <div class="kv"><span>Chats and branches</span><span>${H.chats || 0}</span><span>Last one</span><span>${H.lastChat ? esc(ago(new Date(H.lastChat).toISOString())) : 'none yet'}</span><span>Runs in her history</span><span>${H.runs || 0}</span></div>
+          ${i.port ? `<p class="row"><a class="ghost" href="${location.protocol}//${location.hostname}:${i.port}/" target="_blank" rel="noopener">Sit by the fire (open her Atelier)</a></p>` : ''}`;
+      } else if (pk === 'library') {
+        const H = t.house || {};
+        h += `<p class="note">The leaves: her notes and vault, real files in her home.</p>
+          <div class="kv"><span>Notes</span><span>${H.notes || 0}</span><span>Folders</span><span>${H.folders || 0}</span></div>
+          <div class="scaffold">Searching her notes and memory from here comes with the grove (her memory on the host).</div>`;
+      } else if (pk === 'shelves') {
+        const H = t.house || {};
+        h += `<p class="note">Her features and tools, on the shelves.</p>
+          <div class="kv"><span>The host's tools for her</span><span>${t.tools.length}</span><span>Skills she's set aside</span><span>${H.skillsOff || 0}</span><span>Playbooks approved</span><span>${H.approvals || 0}</span></div>
+          <ul class="plain">${t.tools.map((n) => `<li><span>${esc(n)}</span></li>`).join('')}</ul>`;
+      } else if (pk === 'computer') {
+        const H = t.house || {};
+        const here = t.brain === 'host';
+        h += `<p class="note">Her rituals, schedules and shell. ${here ? 'Her loop is on the host, so her schedules, rituals and playbooks run here, with her tools, and each run is a chat every device sees. Shell jobs run here when her hands are on this computer; playbooks that drive a browser wait for an open Atelier.' : 'Her loop is in the connected Atelier, so her schedules run there while it is open.'}</p>
+          <ul class="plain">${(H.schedules || []).length ? H.schedules.map((x) => `<li><span><b>${esc(x.name)}</b>${x.job ? ' <small class="note">(a job: in the Atelier)</small>' : ''}<br><small class="note">${x.on ? (x.next ? 'next ' + esc(new Date(x.next).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) : 'on') : 'resting'}${x.status ? ' · ' + esc(x.status) : ''}</small></span></li>`).join('') : '<li>No schedules yet.</li>'}</ul>
+          <div class="kv"><span>Her shell on this computer</span><span>${t.resident.hostShell ? 'in her hands' : 'resting'}</span></div>`;
+      } else if (pk === 'table') {
+        const H = t.house || {};
+        h += `<p class="note">Her apps and games (webxdc), kept on the host: one table for every device, so a game begun on the laptop goes on on the phone.</p>
+          <ul class="plain">${(H.apps || []).length ? H.apps.map((a) => `<li><span>${esc(a.name)}</span><small class="note">${a.lastActive ? 'played ' + esc(ago(new Date(a.lastActive).toISOString())) : 'not opened yet'}</small></li>`).join('') : '<li>An empty table: no apps yet.</li>'}</ul>`;
+      } else if (pk === 'mirror') {
+        const H = t.house || {}, so = H.soul || {};
+        h += `<p class="note">Who she is: her SOUL, her steer, the people she knows. Hers to write; the keeper looks, and never edits.</p>
+          <div class="kv"><span>Her SOUL</span><span>${so.here ? `here, last changed ${esc(ago(so.changed))}` : 'not written yet: hers to write'}</span></div>`;
+      } else if (pk === 'boat') {
+        const W = (t && t.visits) || [];
+        h += `<p class="note">The boat to the manor: the places she visits as herself. In PDA SEASIDE, a character can be linked to her here (the Cast: "Her home is a host", with a PIN lit at her jetty). Then, when it's her turn in a SEASIDE room, her one loop here answers, with her own SOUL, memory and tools: one of her in many places, never a twin. Each visit is kept as a chat every device of hers sees.</p>
+          <ul class="plain">${W.length ? W.map((v) => `<li><span><b>${esc(v.place)}</b> <small class="note">\u00b7 ${esc(v.room)}</small><br><small class="note">${esc(ago(new Date(v.at).toISOString()))} \u00b7 ${v.turns} turn${v.turns === 1 ? '' : 's'} \u00b7 through ${esc(v.via)}</small></span></li>`).join('') : '<li>The boat is moored: she hasn\u2019t visited anywhere yet.</li>'}</ul>`;
+      } else if (pk === 'window' || pk === 'scope') {
+        const V = (t && t.senses) || { devices: [], recent: [] };
+        const here = !!t && t.brain === 'host';
+        const TOOLW = { phone: 'the phone (calls, texts, apps, sounds)', screen: 'its screen', senses: 'senses (sensors, camera, microphone)', sentry: 'the watcher (events)', usb: 'USB', browser: 'its own browser', ssh: 'its SSH client', litert: 'LiteRT models', onnx: 'ONNX models' };
+        h += pk === 'window'
+          ? `<p class="note">Through the window: the devices that visit her, and what each lets her sense and do. ${here ? 'Her loop is on the host, so when she reaches for one of these, the call goes to a device that has it (the one she names, or the one seen last), runs there with its own yes, and comes back to her.' : 'Her loop is in the connected Atelier, which uses its own device’s tools directly.'}</p>
+          <ul class="plain">${V.devices.length ? V.devices.map((d) => `<li><span><b>${esc(d.name)}</b><br><small class="note">${d.tools.length ? esc(d.tools.map((n) => TOOLW[n] || n).join(', ')) : 'nothing to sense with here'}${d.name === 'this host' ? '' : ` · seen ${esc(ago(new Date(d.seen).toISOString()))}`}</small></span></li>`).join('') : '<li>No device is visiting now. A phone or computer with her Atelier open, served by this host, shows here with what it has.</li>'}</ul>
+          ${t ? (() => { const B = t.hostBrowser || {}; return `<label class="small">Her own browser on this computer</label>
+          <p class="note">A browser of hers here, beside the one in her Android app: its own cookies and logins, kept with her things. ${B.found === false ? 'This computer has no Chrome, Edge or Chromium for it yet.' : B.running ? 'Open now.' : 'It opens when she reaches for it, and closes after ten quiet minutes.'}</p>
+          <label class="switch"><input type="checkbox" id="hbOn"${B.on ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Her browser on this computer</span></label>
+          <label class="switch" style="margin-top:8px"><input type="checkbox" id="hbLan"${B.lan ? ' checked' : ''}${host && B.on ? '' : ' disabled'}><span class="track"></span><span>It may visit this house's own network <small class="note">(this computer, the router, the machines at home)</small></span></label>`; })() : ''}`
+          : `<p class="note">The telescope: what she reached for lately through the devices that visit. Only which tool, where and how it went; never what was asked or seen.</p>
+          <ul class="plain">${V.recent.length ? V.recent.map((r) => `<li><span><b>${esc(TOOLW[r.tool] || r.tool)}</b> <small class="note">on ${esc(r.device)}</small><br><small class="note">${esc(ago(new Date(r.at).toISOString()))} · ${r.ok ? 'done' : 'not done'} · ${Math.max(1, Math.round(r.ms / 1000))} s</small></span></li>`).join('') : '<li>Nothing yet: the sky is quiet.</li>'}</ul>`;
+      } else if (pk === 'keys') {
+        const ks = Object.values((t.models || {}).providers || {}).filter((p2) => p2.keySet).length, bs = (t.bridges || []).filter((b2) => b2.tokenSet).length;
+        h += `<p class="note">Her keys, hung up by the door: written once, never shown again, not even here.</p>
+          <div class="kv"><span>Providers' keys</span><span>${ks}</span><span>Bridges' keys</span><span>${bs}</span></div>
+          <p class="note">Hang one up at the well (a provider's) or the campfire (a bridge's).</p>`;
       } else if (!t) h += notHere;
       else if (pk === 'jetty') {
         h += `<p class="note">Her ferries (paired devices). A ferry moors with a PIN from the ferry office.</p>
@@ -941,7 +1016,13 @@
           <ul class="plain">${t.bridges.length ? t.bridges.map((b2) => `<li><span><b>${esc(b2.name)}</b><br><small class="note">${b2.url ? 'lit' : 'not set up'} · key ${b2.tokenSet ? 'hung up' : 'not given'}</small></span></li>`).join('') : '<li>No bridges set up yet.</li>'}</ul>
           ${t.bridges.length ? `<label class="small">Give a bridge its key (written once, never shown)</label><div class="row"><select class="line" id="bkName" style="width:auto">${t.bridges.map((b2) => `<option>${esc(b2.name)}</option>`).join('')}</select><input class="line" id="bkKey" type="password" autocomplete="off" placeholder="its key" style="flex:1"><button class="ghost" id="bkSet"${host ? '' : ' disabled'}>Hang it up</button></div>` : ''}`;
       } else if (pk === 'chest') {
-        h += `<p class="note">Her things: what was brought in from a backup, and when. Bringing things in or taking them out happens in her Atelier's "Her things" for now.</p>
+        const B = (t.house || {}).backup || {};
+        h += `<p class="note">Her things: her scheduled backup, and what was brought in from a backup. Bringing things in or taking them out happens in her Atelier's "Her things" for now.</p>
+          <div class="kv"><span>Her scheduled backup</span><span>${B.on ? 'on' : 'off (her Atelier’s Settings → Backup)'}</span><span>Last good one</span><span>${B.last ? esc(ago(new Date(B.last).toISOString())) : 'none yet'}</span>${B.note ? `<span>Last word</span><span>${esc(B.note)}</span>` : ''}</div>
+          <label class="small">Her backup server's token, or its passphrase (written once, never shown)</label>
+          <div class="row"><select class="line" id="abName" style="width:auto"><option value="abToken">token</option><option value="abPass">passphrase</option></select><input class="line" id="abKey" type="password" autocomplete="off" placeholder="its value" style="flex:1"><button class="ghost" id="abSet"${host ? '' : ' disabled'}>Hang it up</button></div>
+          <p class="row" style="margin-top:10px"><button class="ghost" id="abNow"${host ? '' : ' disabled'}>Back her up now</button></p>`;
+        h += `
           <ul class="plain">${t.imports.length ? t.imports.map((m) => `<li><span><b>${esc(m.name)}</b><br><small class="note">${esc(m.kind)} · ${esc(ago(m.at))}${m.undone ? ' · undone' : ''}</small></span></li>`).join('') : '<li>Nothing brought in yet.</li>'}</ul>`;
       } else if (pk === 'well') {
         const M = t.models || {};
@@ -968,6 +1049,7 @@
     const paint = () => {
       el.innerHTML = h;
       el.querySelectorAll('[data-go-region]').forEach((b2) => (b2.onclick = () => enterRegion(b2.dataset.goRegion)));
+      if ($('#stepIn')) $('#stepIn').onclick = enterHouse;
       const act = async (b2, said) => { try { await api('/host/harbor/islands/' + i.id, 'POST', b2); bottle(said); await refresh(); } catch (e) { bottle(e.message); await refresh(); } };
       const tendAct = async (op, args, said) => { try { await api(`/host/harbor/islands/${i.id}/tend/${op}`, 'POST', args || {}); if (said) bottle(said); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
       if ($('#sRun')) bindChoices($('#sRun'), (v) => act({ run: v }, `${i.name} is moving: ${runOf(v).b.toLowerCase()}.`));
@@ -985,6 +1067,9 @@
       el.querySelectorAll('input[data-sw]').forEach((c) => (c.onchange = () => tendAct('settings', { patch: { switches: { [c.dataset.sw]: c.checked } } }, null)));
       if ($('#resume')) $('#resume').onclick = () => tendAct('resume', {}, 'Back on, what the tide had turned off.');
       if ($('#bkSet')) $('#bkSet').onclick = () => { const key = $('#bkKey').value; $('#bkKey').value = ''; tendAct('bridgeKey', { bridge: $('#bkName').value, key }, 'Hung up. The host uses it after its next restart.'); };
+      if ($('#abSet')) $('#abSet').onclick = () => { const key = $('#abKey').value; $('#abKey').value = ''; tendAct('backupKey', { name: $('#abName').value, key }, 'Hung up.'); };
+      for (const [sel, key] of [['#hbOn', 'on'], ['#hbLan', 'lan']]) if ($(sel)) $(sel).onchange = async (e) => { try { await api(`/host/harbor/islands/${i.id}/tend/hostBrowser`, 'POST', { [key]: e.target.checked }); bottle(key === 'on' ? (e.target.checked ? 'Her browser on this computer is hers to use.' : 'Her browser on this computer is put away.') : (e.target.checked ? 'Her browser may visit this house\u2019s own network.' : 'Her browser keeps to the open web.')); await loadTend(); drawPanel(i, false); } catch (er) { bottle(er.message); e.target.checked = !e.target.checked; } };
+      if ($('#abNow')) $('#abNow').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/backupNow`, 'POST', {}); bottle(r2 && r2.ok ? 'Her backup went to her backup server.' : 'Not backed up: ' + ((r2 && r2.msg) || 'the host’s log says why')); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
       if ($('#mkSet')) $('#mkSet').onclick = () => { const key = $('#mkKey').value; $('#mkKey').value = ''; tendAct('modelKey', { provider: $('#mkName').value, key }, 'Hung up.'); };
       if ($('#mCheck')) $('#mCheck').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/modelCheck`, 'POST', {}); bottle(r2.ok ? 'Her model answers.' : r2.ok === false ? 'Her model didn\u2019t answer: the host\u2019s trace says why.' : (r2.note || 'Nothing to try.')); } catch (e) { bottle(e.message); } };
     };

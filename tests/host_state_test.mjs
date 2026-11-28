@@ -125,6 +125,9 @@ try {
   ok(r.status === 403 && store.settings().temperature === 0.37, 'her settings can\'t be changed from outside the house');
   const r2 = await fetch(BASE + '/host/state/db/sessions', { headers: { 'Content-Type': 'application/json' } });
   ok(r2.status === 401, 'and nothing is read without a paired device');
+  const r3 = await fetch(BASE + '/host/state/ls/settings', { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ value: { temperature: 0.4, groqKey: 'made-up-key-from-a-script', secrets: { T: 'made-up' }, abPass: 'made-up-pass' } }) });
+  const s3 = store.settings();
+  ok(r3.status === 200 && s3.temperature === 0.4 && !('groqKey' in s3) && !('secrets' in s3) && !('abPass' in s3), 'whoever sends them, the host never keeps her keys in what every device shares');
 } catch (e) {
   fail.push('FAIL threw: ' + (e && e.stack || e));
 } finally {

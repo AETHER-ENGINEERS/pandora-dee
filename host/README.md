@@ -375,6 +375,22 @@ moves her; `--run` says where new ones go.
     computer. On Linux the person gets in through an ACL entry (or her group, where there are no ACLs); on macOS, an
     ACL entry.
   - The program she runs (`host/`, `desktop/`, node, the page) is made readable to her.
+  - **The walls go both ways.** Her own folders are closed to the others, and the others' are closed to her:
+    - **Windows:** her service is *restricted* (`sc sidtype … restricted`), so she writes only where her own identity
+      is named (her home, her records, the doorstep), never wherever a drive lets every signed-in account write. Her
+      install also denies her the host's own records (its keys to each resident) and the homes and records of the
+      residents who aren't walled services themselves (the first resident's, an `inside` or `process` one's). `remove`
+      takes those denials away again.
+    - Found by a real install on a second drive that lets every signed-in account change anything: before these walls,
+      her shell could read the first resident's home and the host's keys, and write into the host's code.
+    - **What stays readable to her:** ordinary folders elsewhere on the computer that every account may read (on such
+      a drive, most of it), as for any account there. Keep anything private where only you can read it. A resident
+      made after her install isn't in her denials (her service's steps are written again with `service <id>`).
+    - **Linux and macOS:** her install gives her a "no access" ACL entry on the same folders (`setfacl -m u:<her>:---`; on
+      a Mac, a deny entry), so she can't list or pass through them; `remove` takes it away. Without ACLs, the steps say
+      which folders to close by hand. These steps are written but not yet run on a real machine.
+    - A folder her own home or records sit inside (her home made inside the first resident's, say) can't be closed to
+      her without losing her own way in: the steps and the host's window say so, never silently.
   - Anything that reaches her through the host (the Atelier, the host's page, the person's tools) can always write
     her home, whichever way is chosen: her own process does the writing.
 - **Installing is the person's step, as admin.** The host writes her install and remove steps in its records folder

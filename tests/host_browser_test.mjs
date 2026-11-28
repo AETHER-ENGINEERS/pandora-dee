@@ -60,6 +60,8 @@ const br = (a) => fae.loop().callTool('browser', a, { why: 'test' });
 const inPage = async (code, wait = 1500) => { await br({ action: 'eval', code: `window.__r = 'waiting'; ${code}; return 'started';` }); await sleep(wait); return br({ action: 'eval', code: 'return window.__r;' }); };
 try {
   ok(!!exe, 'a Chromium to stand in for this computer\'s Chrome or Edge');
+  const { homeAddress } = require(path.join(ROOT, 'host', 'browser.cjs'));
+  ok(['127.0.0.1', '::1', '::ffff:7f00:1', '::ffff:127.0.0.1', '::7f00:1', '64:ff9b::c0a8:101', '192.168.1.5', '10.1.2.3', '100.100.1.1', 'fe80::1', 'fd00::1', 'not an address'].every(homeAddress) && !['8.8.8.8', '2606:4700::1111', '::ffff:808:808'].some(homeAddress), 'the gate knows this house\'s addresses in every form, IPv6 ones that carry an IPv4 inside too (as Chrome writes them)');
   // ---------- off until the keeper turns it on, at the host ----------
   ok(!names().includes('browser') && fae.tend.view().hostBrowser.on === false, 'her browser on the host is off until the keeper turns it on: her loop doesn\'t offer it');
   await fae.tend.act('hostBrowser', { on: true, lan: true }, 'the keeper');

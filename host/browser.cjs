@@ -39,15 +39,17 @@ function findBrowser(named) {
   return c.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
 
+// this house's own addresses: this computer, the home network, link-local, private and shared ranges, multicast; and the
+// IPv6 forms that carry one of those inside (::ffff:7f00:1 is 127.0.0.1, written as Chrome writes it)
+const HOME = new net.BlockList();
+for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) HOME.addSubnet(a, n, 'ipv4');
+for (const [a, n] of [['::', 96], ['::1', 128], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]]) HOME.addSubnet(a, n, 'ipv6');
 /** Is this address one of this house's own (this computer, the home network, link-local, private ranges)? */
 function homeAddress(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const x = ip.toLowerCase();
-  if (x.startsWith('::ffff:')) return homeAddress(x.slice(7));
-  return x === '::1' || x === '::' || x.startsWith('fe8') || x.startsWith('fe9') || x.startsWith('fea') || x.startsWith('feb') || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('ff');
+  const x = String(ip || '').split('%')[0];
+  if (net.isIPv4(x)) return HOME.check(x, 'ipv4');
+  if (net.isIPv6(x)) return HOME.check(x, 'ipv6'); // (a BlockList checks IPv4-mapped addresses against the IPv4 ranges too)
+  return true; // not an address: never let it through
 }
 
 /** Where a connection would go, if it may: { ip } outside the house (or anywhere, with lan), or null. */

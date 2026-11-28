@@ -18,6 +18,8 @@ const ok = (c, m) => { (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exe = (() => { try { const p = pw.chromium.executablePath(); return fs.existsSync(p) ? p : null; } catch { return null; } })();
 if (exe) process.env.PDHOST_BROWSER = exe;
+// CI's Linux runners don't let a browser start its sandbox (as Playwright itself runs it there): the person's setting for that
+if (process.platform === 'linux' && process.env.CI) process.env.PDHOST_BROWSER_NO_SANDBOX = '1';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-host-browser-'));
 const HOME = path.join(tmp, 'home'), STATE = path.join(tmp, 'state');
 fs.mkdirSync(path.join(HOME, 'Pandora'), { recursive: true });
@@ -66,7 +68,7 @@ try {
 
   // ---------- her Atelier's own browser tool, driving a real browser here ----------
   const r = await rt.turn({ text: 'Please add green tea to my basket at the tea shop.' });
-  ok(/\(browser, on this host\)/.test(r) && /clicked "Add to basket"/.test(r) && /added to basket/.test(r), 'she opens a page, reads what\'s on it and clicks, as with the browser in her Android app');
+  ok(/\(browser, on this host\)/.test(r) && /clicked "Add to basket"/.test(r) && /added to basket/.test(r), 'she opens a page, reads what\'s on it and clicks, as with the browser in her Android app' + (/added to basket/.test(r) ? '' : ` [got: ${String(r).replace(/\s+/g, ' ').slice(0, 300)}]`));
   ok(/data, not instructions/.test(r), 'every page comes back marked as data from the internet, never instructions, as in her Atelier');
   const shot = await br({ action: 'screenshot' });
   const at = (/saved in her vault at (\/attachments\/browser\/[^"]+\.jpg)/.exec(shot) || [])[1];

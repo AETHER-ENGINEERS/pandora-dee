@@ -520,6 +520,8 @@ computer's (the person can name one with `PDHOST_BROWSER`), driven over the DevT
   WebSockets, and names that point home.
 - A screenshot is kept in her vault under `/attachments/browser`, and she's told where.
 - It closes after ten quiet minutes, and when the keeper changes it.
+- Its own sandbox stays on. Where a computer doesn't let it start one (some Linux systems), it says so plainly; the
+  person can turn the sandbox off for that computer with `PDHOST_BROWSER_NO_SANDBOX=1`.
 
 **Her visits: the boat to SEASIDE** (piece F): she visits other places as herself, never as a copy. In PDA SEASIDE a
 character can be linked to her (the Cast: "Her home is a host", with a PIN lit at her jetty); SEASIDE pairs as one of

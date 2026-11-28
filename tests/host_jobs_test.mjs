@@ -23,6 +23,7 @@ w('/Pandora/SOUL.md', '# SOUL\n\nI am a made-up stand-in.\n');
 w('/Pandora/Playbooks/hello.json', { name: 'hello', vars: { who: 'there' }, tasks: [{ do: 'set', vars: { greeting: 'hi {{ who }}' } }, { do: 'write', path: '/Hello.md', content: '{{ greeting }} {{ TOKEN }}' }] });
 w('/Pandora/Playbooks/shop.json', { name: 'shop', allow_hosts: ['shop.example'], tasks: [{ do: 'browser.goto', url: 'https://shop.example/' }] });
 w('/Pandora/Rituals/tidy.ritual.json', { name: 'tidy', enabled: true, trigger: { type: 'manual' }, steps: [{ id: 'a', type: 'set', fields: { n: '{{ 1 + 2 }}' } }, { id: 'b', type: 'note', action: 'write', path: '/Ritual.md', content: 'n is {{ $json.n }}' }] });
+w('/Pandora/Rituals/escape.ritual.json', { name: 'escape', enabled: true, trigger: { type: 'manual' }, steps: [{ id: 'a', type: 'set', fields: { a: "{{ (function () { try { return Object.constructor('return typeof process')(); } catch (e) { return 'refused'; } })() }}", b: "{{ (function () { try { return $.constructor.constructor('return typeof require')(); } catch (e) { return 'refused'; } })() }}", c: "{{ (function () { try { return $date.constructor('return typeof process')(); } catch (e) { return 'refused'; } })() }}", d: "{{ $date('YYYY', '2026-03-04') }}" } }] });
 w('/Pandora/Rituals/forever.ritual.json', { name: 'forever', enabled: true, trigger: { type: 'manual' }, steps: [{ id: 'a', type: 'set', fields: { x: '{{ (() => { while (true) {} })() }}' } }] });
 w('/Pandora/Rituals/shelly.ritual.json', { name: 'shelly', enabled: true, trigger: { type: 'manual' }, steps: [{ id: 'a', type: 'shell', command: 'echo from-the-shell' }] });
 
@@ -66,6 +67,9 @@ try {
   // ---------- her rituals ----------
   r = await rt.turn({ text: 'Please run the tidy ritual.' });
   ok(read('/Ritual.md') === 'n is 3', 'a ritual runs on the host: its expressions, and a note written in her vault');
+  const es = await eng.runRitual('escape', null, { via: 'test' });
+  const eo = JSON.stringify(es.output || {});
+  ok(es.status === 'ok' && /"a":"(undefined|refused)"/.test(eo) && /"b":"(undefined|refused)"/.test(eo) && /"c":"(undefined|refused)"/.test(eo) && /"d":"2026"/.test(eo), 'a ritual expression has nothing of the host\'s in its hands: no way to process or require, and its helpers still work');
   const t0 = Date.now(); const fr = await eng.runRitual('forever', null, { via: 'test' });
   ok(fr.status !== 'ok' && /longer than|timed out|expression/i.test(fr.error || '') && Date.now() - t0 < 15000, 'an expression that never ends is stopped, as in her Atelier');
   const sh = await eng.runRitual('shelly', null, { via: 'test' });

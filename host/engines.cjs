@@ -176,19 +176,26 @@ function createEngines(opts) {
     let n = 0; for (const vp of vfs.walk('/')) { if (++n > 20000) break; if (vp.toLowerCase().split('/').pop() === want && vfs.isFile(vp)) return vp; }
     return null;
   };
-  // ritual expressions: the page runs them in a Worker with no network; here, a fresh vm context, likewise, 5 s at most
+  // ritual expressions: the page runs them in a Worker with no network; here, a fresh vm context with nothing of the
+  // host's in it (its own built-ins; what it's given crosses as JSON text, and what comes back, too), 5 s at most
   ctx.flowEvalJobs = (jobs, view) => {
     if (!jobs.length) return Promise.resolve([]);
-    const payload = JSON.parse(JSON.stringify(view, (k, v) => (v === undefined ? null : v)));
-    const box = vm.createContext({ $: payload, $date: ctx.jvDate, JSON, Math, Date, String, Number, Array, Object, Boolean, RegExp, parseInt, parseFloat, isNaN });
-    const fn = (s) => `(function(){ with ($) { return (${s}\n); } })()`;
+    const payload = JSON.stringify(view, (k, v) => (v === undefined ? null : v));
     const str = (v) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
     try {
+      const box = vm.createContext({});
+      vm.runInContext(`globalThis.$date = ${ctx.jvDate.toString()}; globalThis.$ = JSON.parse(${JSON.stringify(payload)});`, box, { timeout: 5000 });
+      const run = (s) => {
+        const got = vm.runInContext(`(function(){ try { const v = (function(){ with ($) { return (${s}\n); } })(); return JSON.stringify({ ok: v === undefined ? null : v }); } catch (e) { return JSON.stringify({ err: String((e && e.message) || e) }); } })()`, box, { timeout: 5000 });
+        if (typeof got !== 'string') throw new Error('that expression gave back something that isn\'t a value');
+        const r = JSON.parse(got); if (r && 'err' in r) throw new Error(r.err);
+        return r ? r.ok : null;
+      };
       const out = jobs.map((j) => {
-        if (j.mode === 'expr') return vm.runInContext(fn(j.src), box, { timeout: 5000 });
+        if (j.mode === 'expr') return run(j.src);
         const one = /^\s*\{\{([\s\S]+?)\}\}\s*$/.exec(j.src);
-        if (one && j.src.indexOf('{{') === j.src.lastIndexOf('{{')) return vm.runInContext(fn(one[1]), box, { timeout: 5000 });
-        return j.src.replace(/\{\{([\s\S]+?)\}\}/g, (_, e) => str(vm.runInContext(fn(e), box, { timeout: 5000 })));
+        if (one && j.src.indexOf('{{') === j.src.lastIndexOf('{{')) return run(one[1]);
+        return j.src.replace(/\{\{([\s\S]+?)\}\}/g, (_, e) => str(run(e)));
       });
       return Promise.resolve(JSON.parse(JSON.stringify(out, (k, v) => (v === undefined ? null : v))));
     } catch (e) { return Promise.reject(new Error(`expression error: ${e && e.message ? e.message : e}`)); }

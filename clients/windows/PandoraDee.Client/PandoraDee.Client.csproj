@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The client side of the home host's API (host/API.md): pairing, her chats, a turn, the live stream. No packages:
+       it builds for .NET Framework 4.8 (Windows 7 and up, built into Windows 10) and for .NET 10 alike. -->
+  <PropertyGroup>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>PandoraDee.Client</RootNamespace>
+    <AssemblyName>PandoraDee.Client</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

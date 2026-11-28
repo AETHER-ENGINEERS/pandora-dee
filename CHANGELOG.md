@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Pandora Dee for Windows** (`clients/windows`): her window, a native WPF client of her home host. It has crisp
+  system text and no web view, in one codebase with two builds: .NET Framework 4.8 (Windows 7 and up; built into
+  Windows 10) and .NET 10. It pairs with a PIN, keeps the device's key sealed with DPAPI, and shows her chats live. You
+  talk with her as her loop on the host answers with her tools, and can stop her between steps. There's one profile
+  per resident. CI builds it on Windows.
 - **Her chats from any client.** With her loop on the host, any paired client says something into one of her chats
   and her loop answers with her tools; each step is written into the chat in her Atelier's own shape as it happens,
   watched live on the state stream (or followed by a long poll on old devices), and any client can stop a turn. The

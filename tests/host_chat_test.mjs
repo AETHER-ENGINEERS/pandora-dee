@@ -26,11 +26,12 @@ const model = http.createServer((req, res) => {
     if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); }
     const j = JSON.parse(body || '{}'); seen.push(j); const msgs = j.messages || []; const last = msgs.at(-1) || {};
     if (mode === 'broken') { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'made-up provider text: quota for org-77' } })); }
-    if (mode === 'slow') await sleep(1500);
+    if (mode === 'slow' || mode === 'slowfinal') await sleep(1500);
     const say = (content, tc) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content, ...(tc ? { tool_calls: tc } : {}) } }] })); };
+    if (mode === 'slow') return say('', [{ id: 'c2', type: 'function', function: { name: 'think', arguments: JSON.stringify({ thought: 'hmm' }) } }]);
     if (last.role === 'tool') return say(`Your inbox says: ${String(last.content).trim()}`);
     if (/inbox/i.test(String(last.content))) return say('Let me look.', [{ id: 'c1', type: 'function', function: { name: 'read', arguments: JSON.stringify({ path: '/Inbox.md' }) } }]);
-    if (mode === 'slow') return say('', [{ id: 'c2', type: 'function', function: { name: 'think', arguments: JSON.stringify({ thought: 'hmm' }) } }]);
+
     return say(`You said: ${String(last.content)}`);
   });
 });
@@ -88,6 +89,11 @@ try {
   const stopped = await until(tid, T);
   const lastMsg = fae.state.dbGet('session:' + chat).value.messages.at(-1);
   ok(stopped.state === 'stopped' && lastMsg._error === 'Stopped.', 'any client can stop a turn: she stops between steps, and the chat says so');
+  mode = 'slowfinal';
+  r = await call('/host/chat', { method: 'POST', token: T, body: { chat, text: 'One more' } });
+  await sleep(300); await call(`/host/chat/turn/${r.json.turn}/stop`, { method: 'POST', token: T });
+  const late = await until(r.json.turn, T);
+  ok(late.state === 'done' && late.reply === 'You said: One more' && fae.state.dbGet('session:' + chat).value.messages.at(-1).content === 'You said: One more', 'a stop that comes as she finishes keeps the answer she gave');
   mode = 'ok';
 
   // ---------- resting, and a provider's words never going out ----------

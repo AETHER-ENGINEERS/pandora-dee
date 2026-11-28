@@ -768,7 +768,8 @@ function createResident(opts, shared) {
             ? { role: 'tool', tool_name: m.name, content: String(m.content), _for: m.tool_call_id, t: Date.now() }
             : { role: 'assistant', content: m.content || '', model: 'on the host', t: Date.now(), tool_calls: (m.tool_calls || []).map((c) => { let a = c.function && c.function.arguments; if (typeof a === 'string') { try { a = JSON.parse(a || '{}'); } catch { a = {}; } } return { function: { name: c.function && c.function.name, arguments: a || {} }, _id: c.id }; }) }),
         }));
-        if (t.ctl.signal.aborted) { t.state = 'stopped'; add({ role: 'assistant', content: '', _error: 'Stopped.', t: Date.now() }); }
+        // stopped only when it really stopped her: an answer she finished as the stop came is kept
+        if (t.ctl.signal.aborted && !reply.trim()) { t.state = 'stopped'; add({ role: 'assistant', content: '', _error: 'Stopped.', t: Date.now() }); }
         else { t.reply = reply; t.state = 'done'; add({ role: 'assistant', content: reply, model: 'on the host', t: Date.now() }); }
       } catch (e) {
         // never what a provider said: only that she can't answer now, or that she's resting

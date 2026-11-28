@@ -375,6 +375,22 @@ moves her; `--run` says where new ones go.
     computer. On Linux the person gets in through an ACL entry (or her group, where there are no ACLs); on macOS, an
     ACL entry.
   - The program she runs (`host/`, `desktop/`, node, the page) is made readable to her.
+  - **The walls go both ways.** Her own folders are closed to the others, and the others' are closed to her:
+    - **Windows:** her service is *restricted* (`sc sidtype … restricted`), so she writes only where her own identity
+      is named (her home, her records, the doorstep), never wherever a drive lets every signed-in account write. Her
+      install also denies her the host's own records (its keys to each resident) and the homes and records of the
+      residents who aren't walled services themselves (the first resident's, an `inside` or `process` one's). `remove`
+      takes those denials away again.
+    - Found by a real install on a second drive that lets every signed-in account change anything: before these walls,
+      her shell could read the first resident's home and the host's keys, and write into the host's code.
+    - **What stays readable to her:** ordinary folders elsewhere on the computer that every account may read (on such
+      a drive, most of it), as for any account there. Keep anything private where only you can read it. A resident
+      made after her install isn't in her denials (her service's steps are written again with `service <id>`).
+    - **Linux and macOS:** her install gives her a "no access" ACL entry on the same folders (`setfacl -m u:<her>:---`; on
+      a Mac, a deny entry), so she can't list or pass through them; `remove` takes it away. Without ACLs, the steps say
+      which folders to close by hand. These steps are written but not yet run on a real machine.
+    - A folder her own home or records sit inside (her home made inside the first resident's, say) can't be closed to
+      her without losing her own way in: the steps and the host's window say so, never silently.
   - Anything that reaches her through the host (the Atelier, the host's page, the person's tools) can always write
     her home, whichever way is chosen: her own process does the writing.
 - **Installing is the person's step, as admin.** The host writes her install and remove steps in its records folder
@@ -416,6 +432,137 @@ sees the same her (parity step 1):
 Routes: `GET /host/state` (her small things), `PUT /host/state/ls/<key>`, `GET|PUT|DELETE /host/state/db/<key>`
 (`{ value, base }`), `GET /host/state/db?all=1`, `GET|PUT|DELETE /host/state/runs[/<id>]`, `GET /host/state/stream`.
 
+## Her loop on the host, with her tools (`host/loop.cjs`)
+
+When her loop runs on the host (Her models → where her loop runs: the host), each of her turns (from the bridges,
+her heartbeat, her schedules, her sparks) can use her tools, run here on her home, along her models' chains:
+
+- **Her vault:** `read`, `write`, `edit`, `list`, `notes_search`: real files in her home. Never a path outside it,
+  never one of her own key files; a write waits while an Atelier window is writing her vault or her things are being
+  brought in.
+- **Her memory and history:** `memory` (her Memory.md: read it, or add to it), `chat_history` (her chats and branches,
+  kept on the host).
+- **The world:** `web_fetch` (a page as text, http and https only), `think`.
+- **The host's own:** `host_shell` (when it's in her hands), `waiting_messages`, `away_notices`, `host_info`.
+
+- **Her skills:** `skill` loads one of her skills (`/Pandora/skills/<name>/SKILL.md`, with the files beside it);
+  `find_skill` finds the right one when she has many. Skills she has set aside in her Atelier are left out.
+- **Her tool servers** (`/Pandora/mcp.json`, `host/mcp_client.cjs`): streamable HTTP servers as in her Atelier, with
+  `${NAME}` header values filled from her MCP secrets on the host (never shown or logged), and, on the host only,
+  servers the host starts itself (`command`, `args`: stdio). Those, and `!command` header values, need her hands on
+  this computer (host_shell). Exposure as in her Atelier: `direct` tools are declared up front; `codemode` ones are
+  called from her codemode scripts (below); `deferred` ones (and, on the host, `codemode` ones too) are found with
+  `tool_search` and hers from her next step; `hidden` never.
+- **Her codemode** (`host/codemode.cjs`), when she has codemode tools (unless her mcp.json says
+  `autoEnableCodemode: false`): her Atelier's own codemode, a script of hers that calls her tool servers' codemode and
+  direct tools and her own tools together (`await tools.<name>(args)`), with the same helpers (`searchTools`,
+  `describeTool`, `describeNamespace`, `ALL_TOOLS`, `text`, `image`, `store`/`load`) and the same answers.
+  - It runs in a process of its own (`host/codemode_child.cjs`) with Node's permission system on (no files, no child
+    processes, no workers) and, inside, a fresh context with nothing of Node's: no require, process, fetch, timers or
+    modules. Everything it is given crosses as JSON text; it reaches the world only through `tools`, and each call is
+    run here as her loop runs it, with the same checks.
+  - Only what it prints, returns or shows reaches her. Images it shows are kept under `/attachments/mcp`; output too
+    long to hand back is cut, and the whole of it kept under `/tmp`, as in her Atelier.
+  - It stops after 60 seconds, or the time on its first line (`// @options {"timeout": N}`, up to 600).
+  - `store`/`load` keep JSON between scripts in the same conversation (on the host, in her small things, for her 40
+    latest conversations).
+- **A helper:** `delegate` hands a self-contained task to a helper with a fresh mind and her tools; a helper can't hand
+  work on again.
+
+Who she is comes from her own files, as her Atelier reads them (`host/steer.cjs`): her SYSTEM.md (when she has one),
+her SOUL, her standing instructions (AGENTS.md), her skills, the end of her Memory.md, and the time. Comments meant for
+the person never reach the model. Every tool she uses is in the host's trace. A turn stops after twelve rounds of
+tools, and says so.
+
+**The context guard:** before each step, when the conversation is about to outgrow her context (her chat job's context
+size, and her own compaction settings), the older part becomes a summary made by her compaction model; the recent turns
+stay whole, and a tool call is never split from its result.
+
+**Her playbooks and rituals, on the host** (`host/engines.cjs`): the very engines her Atelier runs
+(`app/modules/playbook.js`, `app/modules/flows.js`), loaded unchanged into a Node sandbox, so a playbook or ritual does
+the same thing wherever it runs. Her loop offers her `playbook` and `ritual` tools, as in her Atelier.
+- Their tools are her loop's; their vault is her home (never outside it, never her own key files).
+- Their `{{NAME}}` secrets come from the host's write-only key file (only what came in through the import's box), and
+  are hidden in everything recorded, as in her Atelier. (Her Atelier's Config → Secrets stay on each device; they never
+  travel through her shared settings.)
+- A playbook runs only when the person has approved it in her Atelier's Playbooks tab (the approval is kept on the host
+  since step 1); the host never approves one.
+- A shell or JavaScript step runs on this computer, so it needs her hands there (host_shell); an agent, llm or decide
+  step asks her loop and her models; notify goes to her log. Ritual expressions run in a sandbox with no network,
+  stopped after 5 seconds, as in her Atelier.
+- Browser steps need an open Atelier: the host has no browser of hers.
+
+**Her rhythms, on the host** (her Atelier's own `think_tool.js`, `curiosity.js` and `autobackup.js`, in the same
+sandbox), while her loop is here; an open page steps back from each:
+- **Her tree-of-thought `think`**, in place of the loop's simple one: branches, verifiers (code and shell ones need her
+  hands), and judging, through her models.
+- **Her rituals' own triggers:** a ritual on a schedule, or waiting for a note to change, fires on the host (through
+  her schedules switch).
+- **Her curiosity:** wake-ups chosen and measured by her Atelier's own curiosity (her settings: on, hours, range, daily
+  cap, activities), run through her loop and her sparks switch, kept in her curiosity chat.
+- **Her scheduled backup:** sent to her backup server as her Atelier sends it (gzipped, checksummed, encrypted with
+  her passphrase when she chose that), holding what's on the host, never keys. Her backup server's token and
+  passphrase stay on each device in her Atelier; on the host the keeper hangs them up write-only at the sea chest,
+  where her last backup shows and one can be started now.
+
+**Her device tools, through the devices that visit** (parity step 4, `host/devices.cjs`): a phone or a computer has
+things the host doesn't. With her loop on the host, each paired device served by the host says which of her device
+tools it has (`app/modules/hostdevice.js`):
+- in her Android app: `phone`, `screen`, `senses`, `sentry`, `browser` (its second WebView) and `ssh` (its own client);
+- where the browser has it: `usb`;
+- on any device: `litert` and `onnx` (models on the device's own chip).
+
+Her Atelier's own settings (Config) still decide which she has at all; nothing else travels this way. Her loop offers
+each tool with the devices that have it, and a call goes to the one she names (`device`) or the one seen last. It runs
+there, in her Atelier's own code, with its own checks and the person's own yes where her Atelier asks for one (a call,
+a text), and what happened comes back to her. Her codemode scripts can call them too.
+- The way between them is plain HTTP for old devices: a device offers its tools (`PUT /host/devices/offer`), asks for
+  its next call (`GET /host/devices/next`, a long poll), and answers it (`POST /host/devices/result`). Only a paired
+  device of hers can.
+- A device is here while it asks; one that stops (closed, asleep, off the network) is gone from her list within a few
+  seconds, and a call for it says which of her devices have that tool, or that none is here.
+- A call waits two minutes for its answer (five for the browser, SSH and models), and says so when it doesn't come.
+
+**Her own browser on the host** (`host/browser.cjs`), an addition (the browser in her Android app stays hers): her
+Atelier's own browser tool and page agent (`browser_tool.js`, `browser_agent.js`) run unchanged in a sandbox, and
+where her Android app gives them a second WebView, the host gives them a headless Chrome, Edge or Chromium of this
+computer's (the person can name one with `PDHOST_BROWSER`), driven over the DevTools protocol, with no added packages.
+- It is listed with her devices as "this host", so she can name it or her phone's.
+- It is off until the keeper turns it on at the host, in her house's window; her own tools can't.
+- It has its own profile (cookies, logins) in her state folder, never in her vault or another resident's.
+- It doesn't visit this house's own network (this computer, the router, the machines at home) unless the keeper allows
+  that too. Everything it sends goes through a small proxy of the host's own on this computer's loopback, which looks
+  up where each connection would go and connects only to an address outside the house: pages, what they fetch, their
+  WebSockets, and names that point home.
+- A screenshot is kept in her vault under `/attachments/browser`, and she's told where.
+- It closes after ten quiet minutes, and when the keeper changes it.
+- Its own sandbox stays on. Where a computer doesn't let it start one (some Linux systems), it says so plainly; the
+  person can turn the sandbox off for that computer with `PDHOST_BROWSER_NO_SANDBOX=1`.
+
+**Her visits: the boat to SEASIDE** (piece F): she visits other places as herself, never as a copy. In PDA SEASIDE a
+character can be linked to her (the Cast: "Her home is a host", with a PIN lit at her jetty); SEASIDE pairs as one of
+her ferries and keeps that key in the character's own sealed keys. When it's her turn in a SEASIDE room, SEASIDE gives
+her host the room's recent lines (`POST /r/<her name>/host/visit/turn`), and her one loop here answers, with her own
+SOUL, memory and tools.
+- What she said before in the room is hers in the conversation; only what's new is asked of her.
+- Each visit is kept as one chat every device of hers sees (for example "PDA SEASIDE · the Room").
+- The boat on her islet shows where she's been, how often and through which ferry: never what was said.
+- With her loop switched off (or the host napping), the room hears plainly that she's resting. When her model fails,
+  the room hears only that she can't answer now, never what the provider said.
+- Her bridges (Vector, Discord) stay the host's own: SEASIDE doesn't speak for her there.
+
+**Her schedules, on the host:** while her loop is here, the host runs her prompt schedules from her schedule list
+(the same cron her Atelier reads, `host/cron.cjs`), through the loop's and the schedules' switches (and nap). Each run
+is a chat every device sees; each schedule says how it went and when it's next. A page served by this host leaves her
+schedules to it, so none runs twice. Her jobs too: rituals, playbooks (unless one drives the browser), and shell jobs
+when her hands are on this computer. The page and the host ask the same question (`hostTakes` / `hostTakesSchedule`),
+so each schedule has exactly one runner; an open page keeps the browser-driving playbooks, and the shell jobs while her
+hands are off.
+
+**Her apps on the table:** the Atelier's webxdc apps and their updates live on the host too
+(`/host/state/xdc[/<id>[/updates]]`): one table for every device. A move made on the laptop reaches the same app open
+on the phone; the host keeps every app's updates in order, even when two devices send at once.
+
 ## The Harbor: the host's own page for everything (`/host/harbor`)
 
 Everything typed into the host's window has a place here too, in Pandora's ISLANDS words: the host is the
@@ -444,11 +591,15 @@ Everything typed into the host's window has a place here too, in Pandora's ISLAN
   - **her reef:** her boundary (what was turned away lately);
   - **her house** (from the village terrace, "Step inside"): the hearth (her chats and branches: how many, when),
     the library (her notes and folders), the shelves (the host's tools for her, skills set aside, playbooks approved),
-    the computer (her schedules, on or resting; her shell), the mirror (whether her SOUL is written and when it
-    changed: hers to write, never edited here), the key hook (how many keys are hung up, never their values); the
-    table and the window stand under scaffolding (pieces D and E);
-  - **the misty grove, the observatory and the islet** stand under scaffolding, saying which step brings them (her
-    memory, device senses, the boat to SEASIDE).
+    the computer (where her schedules run, each one's next time and how it last went; her shell), the table (her
+    apps, and when each was last played), the mirror (whether her SOUL is written and when it
+    changed: hers to write, never edited here), the key hook (how many keys are hung up, never their values), and the
+    window (the devices that visit her now, and what each has);
+  - **the observatory:** the telescope (her latest device calls: which tool, on which device, how it went; never what
+    was asked or seen);
+  - **the islet:** the boat to the manor (the places she visits as herself, like PDA SEASIDE's room: where, how often,
+    through which ferry);
+  - **the misty grove** stands under scaffolding, saying which step brings it (her memory).
 
   The keeper tends her through a narrow view of the host's own settings and facts: never her vault, her chats, a key's
   value, or the words she has the redactor hide. Changes are made at the host itself; an island in her own process or
@@ -556,5 +707,5 @@ These are the next milestones, in this order:
      (Windows), and shows the command to run elsewhere.
    - The Linux and macOS steps are written and checked, but not yet run on those systems.
 
-Tests: `tests/home_host_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs` and `tests/host_state_test.mjs`, in the repo's test run
+Tests: `tests/home_host_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run
 (synthetic homes, a stand-in model, and a stand-in bridge the host starts itself).

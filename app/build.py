@@ -33,7 +33,7 @@ rep("localStorage.getItem('pinet:' + k)", "localStorage.getItem('jvault:' + k)")
 rep("localStorage.setItem('pinet:' + k,", "localStorage.setItem('jvault:' + k,")
 rep("indexedDB.open('pi-netrunner', 1)", "indexedDB.open('jade-vault', 1)")
 # her things on the home host (parity step 1): the page's storage asks the host when the host is there
-rep("/* ---------------- settings ---------------- */", rd('hoststate.js') + "/* ---------------- settings ---------------- */")
+rep("/* ---------------- settings ---------------- */", rd('hoststate.js') + rd('hostdevice.js') + "/* ---------------- settings ---------------- */")
 rep("c.o(`Pi Netrunner shell — ", "c.o(`Pandora Dee shell — ")
 rep("<span>π Netrunner</span>", "<span>◆ Pandora</span>")
 rep("out.push('## Netrunner', '', m.content, '')", "out.push('## Pandora', '', m.content, '')")
@@ -1757,6 +1757,9 @@ rep("  try {\n    if (Sched.editing) {\n      if (!vals.prompt.trim()) throw new
 rep("  if (b.dataset.act === 'run') { if (!Sched.queue.some(j => j.s === s))", "  if (b.dataset.act === 'run' && schedIsJob(s)) { runScheduleKind(s, 'manual'); return; }\n  if (b.dataset.act === 'run') { if (!Sched.queue.some(j => j.s === s))")
 rep("    if (!Sched.queue.some(j => j.s.id === s.id)) Sched.queue.push({ s, why: 'scheduled' });", "    if (schedIsJob(s)) runScheduleKind(s, 'scheduled'); else if (!Sched.queue.some(j => j.s.id === s.id)) Sched.queue.push({ s, why: 'scheduled' });")
 rep("      if (s.catchUp) { Sched.queue.push({ s, why: 'catch-up' }); s.lastStatus = 'missed, catching up'; }", "      if (s.catchUp) { if (schedIsJob(s)) setTimeout(() => runScheduleKind(s, 'catch-up'), 4000); else Sched.queue.push({ s, why: 'catch-up' }); s.lastStatus = 'missed, catching up'; }")
+# her loop on the home host runs her prompt schedules there (host/home_host.cjs herSchedules): the page leaves them be
+rep("    if (!s.enabled || !s.nextRun || now < s.nextRun) continue;", "    if (!s.enabled || !s.nextRun || now < s.nextRun) continue;\n    if (hostTakesSchedule(s)) continue; // her loop is on the home host, which runs this one")
+rep("    if (!s.enabled) continue;\n    if (s.nextRun && s.nextRun <= now) {", "    if (!s.enabled) continue;\n    if (hostTakesSchedule(s)) continue; // the home host catches this one up itself\n    if (s.nextRun && s.nextRun <= now) {")
 rep("async function runSchedule({ s, why }) {", "async function runSchedule({ s, why }) {\n  if (schedIsJob(s)) return runScheduleKind(s, why);")
 rep("runningNow = s.lastStatus === 'running' && Sched.draining;", "runningNow = (s.lastStatus === 'running' && Sched.draining) || SchedBusy.has(s.id);")
 rep('<div class="sched-prompt">${esc(s.prompt)}</div>', '<div class="sched-prompt${schedIsJob(s) ? \' mono\' : \'\'}">${esc(s.prompt)}</div>')

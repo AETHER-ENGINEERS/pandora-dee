@@ -93,6 +93,15 @@ function createGate({ lan, refused }) {
   return new Promise((res) => server.listen(0, '127.0.0.1', () => res({ port: server.address().port, close: () => server.close() })));
 }
 
+/** Its sandbox stays on, unless it can't be (run as root), or the person turned it off for this computer. */
+const noSandbox = () => (process.getuid && process.getuid() === 0) || process.env.PDHOST_BROWSER_NO_SANDBOX === '1';
+/** Why her browser didn't start, in plain words (what the browser said is never passed on as it is). */
+function why(err) {
+  if (/No usable sandbox|setuid sandbox|zygote|namespace/i.test(err)) return 'her browser didn\'t start: this computer doesn\'t let it use its sandbox (on Linux, allow unprivileged user namespaces, or the person can set PDHOST_BROWSER_NO_SANDBOX=1)';
+  if (/display|Ozone|X server/i.test(err)) return 'her browser didn\'t start: it looked for a screen (an older browser without headless mode?)';
+  return 'her browser didn\'t start';
+}
+
 /** A minimal DevTools protocol client over the browser's own WebSocket. */
 function cdpClient(wsUrl) {
   return new Promise((resolve, reject) => {
@@ -157,11 +166,11 @@ function createHostBrowser(opts) {
       if (!exe) throw new Error('there is no Chrome, Edge or Chromium on this computer for her browser (the person can name one with PDHOST_BROWSER)');
       fs.mkdirSync(profile, { recursive: true });
       gate = await createGate({ lan: () => !!(opts.settings() || {}).lan, refused: (h) => trace('her.browser.refused', { host: String(h).slice(0, 120) }) });
-      proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--proxy-server=http://127.0.0.1:${gate.port}`, '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-features=DnsOverHttps', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--mute-audio', '--window-size=1280,900', ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--proxy-server=http://127.0.0.1:${gate.port}`, '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-features=DnsOverHttps', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--mute-audio', '--window-size=1280,900', ...(noSandbox() ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       const wsUrl = await new Promise((res, rej) => {
-        let buf = ''; const t = setTimeout(() => rej(new Error('her browser didn\'t start')), 20000);
-        proc.stderr.on('data', (d) => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) { clearTimeout(t); res(m[1]); } });
-        proc.on('exit', () => { clearTimeout(t); rej(new Error('her browser didn\'t start')); });
+        let buf = ''; const t = setTimeout(() => rej(new Error(why(buf))), 20000);
+        proc.stderr.on('data', (d) => { buf = (buf + d).slice(-20000); const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) { clearTimeout(t); res(m[1]); } });
+        proc.on('exit', () => { clearTimeout(t); rej(new Error(why(buf))); });
       });
       proc.on('exit', () => { cdp = null; sid = null; proc = null; });
       cdp = await cdpClient(wsUrl);

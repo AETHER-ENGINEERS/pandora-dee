@@ -520,6 +520,8 @@ computer's (the person can name one with `PDHOST_BROWSER`), driven over the DevT
   WebSockets, and names that point home.
 - A screenshot is kept in her vault under `/attachments/browser`, and she's told where.
 - It closes after ten quiet minutes, and when the keeper changes it.
+- Its own sandbox stays on. Where a computer doesn't let it start one (some Linux systems), it says so plainly; the
+  person can turn the sandbox off for that computer with `PDHOST_BROWSER_NO_SANDBOX=1`.
 
 **Her schedules, on the host:** while her loop is here, the host runs her prompt schedules from her schedule list
 (the same cron her Atelier reads, `host/cron.cjs`), through the loop's and the schedules' switches (and nap). Each run

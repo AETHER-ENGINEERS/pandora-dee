@@ -72,6 +72,7 @@ function tellService(r) {
   console.log(e.access === 'doorstep' ? `  Her home will be hers alone; the two of you leave things for each other in "${r.root} (doorstep)".` : '  Her home will be hers and yours (no other resident gets in); her records, hers alone.');
   if (!p.written) return console.log('  ' + p.why);
   console.log(`  Her steps are in ${p.dir}: read them, then ${p.how} (and ${p.remove} undoes it).`);
+  for (const d of p.open || []) console.log(`  Note: ${d} stays open to her for reading, because her own home is inside it.`);
 }
 for (const r of host.residents().filter((x) => !x.first)) {
   const res = host.resident(r.id);

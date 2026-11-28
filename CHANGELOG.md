@@ -1,6 +1,102 @@
 # Changelog
 
 ## Unreleased
+- **Review fixes across the home host.**
+  - Ritual expressions on the host run in a context with nothing of the host's in it (an expression could reach the
+    host's process before).
+  - Her browser's gate knows this house's addresses in every IPv6 form that carries an IPv4 inside, as Chrome writes
+    them (`::ffff:7f00:1` got through before).
+  - The host never keeps her keys in her shared settings, whoever sends them (only the page kept them out before).
+  - Linux and macOS service steps keep her out of the same folders as on Windows, and a wall her home is inside is
+    said, never skipped silently.
+  - When a long conversation is compacted, a turn's own notes (where she's visiting, what's waiting) stay whole.
+  - Each SEASIDE room is its own conversation on the host.
+- **Walls both ways for a resident as her own service.** Found by a real install on Windows: a drive that lets every
+  signed-in account change anything let her shell read the first resident's home and the host's keys, and write into
+  the host's code. Her service is now restricted (she writes only where she is named), and her install denies her the
+  host's records and the homes of residents who aren't walled services; remove takes those away again.
+- **Her visits: the boat to SEASIDE.** A place she visits as herself (PDA SEASIDE's room, linked with a PIN from her
+  jetty) asks her host for her turn, and her one loop answers with her own SOUL, memory and tools: one of her in many
+  places, never a twin. Each visit is a chat every device sees; the boat on her islet shows where she's been. Her loop
+  now always reads who she is first, even when a turn comes with its own notes (what's waiting, where she's visiting).
+- **Her own browser on the host.** An addition beside the browser in her Android app: her Atelier's own browser tool,
+  driving a headless Chrome, Edge or Chromium of this computer's, listed with her devices as "this host". Off until the
+  keeper turns it on at the host; its own profile in her state folder; and it doesn't visit this house's own network
+  unless the keeper allows it (a checking proxy holds pages, fetches and WebSockets alike).
+- **Her device tools, through the devices that visit.** With her loop on the host, each paired device says which of her
+  device tools it has (the phone's own in her Android app, USB, models on its own chip); her loop offers them, and each
+  call goes to a device that has it, runs there with its own yes, and comes back. In the Harbor, her house's window
+  shows the devices that visit and what each has, and the observatory's telescope her latest calls (facts only). The
+  computer in her house now says rightly what runs on the host.
+- **Her codemode on the host.** With her loop on the host and codemode tools on her tool servers, her loop offers her
+  Atelier's own codemode: a script that calls those tools and her own together, with the same helpers and answers. It
+  runs in a process of its own with Node's permission system on and nothing of Node's in its hands, stops at its time,
+  and keeps images and long output in her vault as her Atelier does.
+- **Her rhythms on the host.** With her loop on the host: her Atelier's own tree-of-thought think, her rituals'
+  triggers (a schedule, a note changing), her curiosity wake-ups (chosen, measured and learned from as in her Atelier),
+  and her scheduled backup to her backup server (never with keys). An open page steps back from each. Her backup
+  server's token and passphrase no longer travel through her shared settings; the keeper hangs them up write-only at
+  the sea chest.
+- **Her playbooks, rituals and jobs on the host.** The very engines her Atelier runs, in a sandbox on the host: her
+  playbook and ritual tools, approved playbooks only, secrets from the host's write-only key file and hidden in every
+  record, shell and JavaScript steps only with her hands on the computer. Her job schedules run there too (rituals,
+  playbooks, shell), with an open page keeping exactly the ones the host leaves. Her Config → Secrets no longer travel
+  through her shared settings.
+- **Her loop on the host: steering, skills, tool servers, a helper, and the context guard.** Her SYSTEM, SOUL, AGENTS
+  and skills shape her loop on the host as in her Atelier; her MCP tool servers answer there (HTTP with her secret
+  headers, and stdio servers the host starts when her hands are on the computer), with tool search for the ones not
+  declared up front; she can delegate to a helper; and a conversation about to outgrow her context is summarised.
+- **Her loop on the host, with her tools (parity steps 2 and 3).** With her loop on the host, her turns use her tools
+  there: her vault (read, write, edit, list, search), her memory, her chat history, a web page, thinking, and the host's
+  own tools. Her prompt schedules run on the host too, each run a chat every device sees, and an open page leaves them
+  to it. Jobs (rituals, playbooks, shell) still run in the Atelier for now.
+- **Her apps on the table, on the host.** Her webxdc apps and their moves are one table for every device; the Harbor's
+  table shows them.
+- **Her things on the host, one copy for every device (parity step 1).** Served by the host, the Atelier keeps her
+  chats and branches, schedules, settings, run history and the rest on the host, so every device sees the same her. A
+  chat made on the laptop appears on the phone as it happens; two devices writing at once lose neither's new chat; each
+  device keeps its own API keys, model addresses, drafts and open chat. Elsewhere nothing changed.
+- **Inside her house, in the Harbor.** From the village terrace, step inside: the hearth, library, shelves, computer,
+  mirror and key hook show what the host keeps for her, as facts only.
+- **Her island as a land with regions.** Stepping ashore shows her whole land painted, with nine regions. Each glides
+  into its own scene with places that tend what the host keeps for her: the jetty (ferries), the campfire (bridges),
+  the sea chest, the garden gate, the well (models), the standing stones (logbook), the lighthouse (nap and switches)
+  and her reef (refusals). Her house, the grove, the observatory and the islet say which step brings them. The keeper's
+  view never includes her vault, chats, key values or hidden words.
+- **The Harbor's open sea.** The harbor town sits at the heart of a painted ocean, with every resident's island at a
+  real distance, each painted as her own land. Sail by dragging, zoom with the wheel, and click an island to voyage
+  there: a far island takes longer, and high clouds drift past more slowly than the sea. The harbor town's
+  lighthouse, ferry office, shipyard and drydock, and the reef offshore, each open what they keep. The plain chart is
+  one click away. Night darkens only the water.
+- **The Harbor: the host's own page for everything its window does** (`/host/harbor`). Every island on the sea, her
+  island, travelled to and big, with signposts on it (where she lives, your way to her, her hands, raising her
+  island with the keeper's hand), painted illustrations throughout, a journey for a
+  new island from a seed to the stars, ferries and PINs, and the reef. In Pandora's ISLANDS words, light and dark,
+  with gentle transitions. The keeper's ferry pairs at the host itself and holds no key to any resident; changes are
+  made at the host itself only.
+- **Each resident in her own process, or as her own service.** `run <id> process|service` (or `--run`) moves a
+  resident out of the host's own process.
+  - The host stays the front: the one PIN, the list, `/r/<id>/…`. It passes each request on to her at her own port, and
+    the two prove themselves to each other with a key made for her, over this machine only.
+  - As her own service she has her own identity on the computer, with no account to manage: a Windows service with its
+    own `NT SERVICE\` identity, a system user and systemd unit on Linux, a hidden service user and LaunchDaemon on
+    macOS. Her home and records become hers alone, so `host_shell` is walled off and she has it.
+  - The host writes her install and remove steps; the person runs them as admin. Nothing is downloaded: on Windows,
+    the small service program is compiled with the .NET compiler Windows already has.
+  - A fresh client asking for a resident as her own service waits for the person's yes on the host (`approve <id>`).
+  - The walls are between residents, not between her and the person: by default her home is hers and the person's
+    (`--access person`); or hers alone, with a doorstep folder beside it for the two of them (`--access doorstep`).
+- **Several residents on one host, each kept apart.** Jade's vault, Pandora Dee Fae's workshop, Pandora Dee Noe's and
+  newcomers can each live on the same host.
+  - Each has her own home, devices and keys, settings and switches, models, bridges, queue, nap, writer and log. A
+    device paired with one has no key to another.
+  - App clients reach a resident at `/r/<id>/…`. Browsers reach her at her own port, so each one's key and storage stay
+    apart.
+  - A fresh client with no backup makes a new, empty resident under the name it gives, with the host's PIN (in
+    `--homes`; a client never takes over an existing folder). An existing home is added on the host itself (`add`).
+  - A resident made from a client starts without `host_shell`, which isn't walled off from the other homes yet. The
+    person can turn it on (`shell <id> on`).
+  - A backup can be imported into any resident, the same way.
 - **Her things onto the home host, in the Atelier's own backup file.** On the host's page, under Her things, choose a
   backup from Config → Backup (HTML, APK or Jade Vault; plain, gzip or encrypted).
   - It works in the same steps as the page: it says what the file holds, asks the same question, moves Jade Vault

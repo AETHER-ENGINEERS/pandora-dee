@@ -30,7 +30,17 @@ const { createRedactor } = require('./redact.cjs');
 const { createRuntime } = require('./runtime.cjs');
 const { requestPlace, mayChange } = require('./places.cjs');
 const { createModels } = require('./models.cjs');
+const separate = require('./separate.cjs');
+const { createHarbor } = require('./harbor.cjs');
 const backup = require('./backup.cjs');
+const { createState } = require('./state.cjs');
+const { createLoop } = require('./loop.cjs');
+const { createSteer } = require('./steer.cjs');
+const { createMcp } = require('./mcp_client.cjs');
+const { createEngines } = require('./engines.cjs');
+const { createDevices } = require('./devices.cjs');
+const { createHostBrowser } = require('./browser.cjs');
+const { Cron } = require('./cron.cjs');
 
 const VERSION = '0.1.0';
 const PIN_MS = 10 * 60 * 1000;       // a PIN lasts ten minutes, and works once
@@ -57,26 +67,60 @@ function findShell(asked) {
 }
 const shellArgs = (shell, command) => (/cmd(\.exe)?$/i.test(shell) ? ['/d', '/s', '/c', command] : ['-c', command]);
 
+/** The host's PIN: one at a time, shown on the host itself, good once for ten minutes, resting after five wrong tries. */
+function createPins(event) {
+  let pin = null; // { code, until }
+  let wrong = 0, lockedUntil = 0;
+  return {
+    newPin() {
+      pin = { code: String(crypto.randomInt(0, 1000000)).padStart(6, '0'), until: now() + PIN_MS };
+      event('pin.new');
+      return pin.code;
+    },
+    /** { ok: true } and the PIN is used up, or { status, body } saying why not. */
+    take(code) {
+      if (now() < lockedUntil) return { status: 429, body: { error: 'Pairing is resting after too many wrong PINs. Try again in a few minutes.' } };
+      const good = pin && now() < pin.until && typeof code === 'string' && code.length === pin.code.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(pin.code));
+      if (!good) {
+        wrong++;
+        if (wrong >= LOCK_AFTER) { lockedUntil = now() + LOCK_MS; wrong = 0; pin = null; event('pair.locked'); }
+        event('pair.refused');
+        return { status: 401, body: { error: 'That PIN is not the one the host is showing, or it has expired.' } };
+      }
+      wrong = 0; pin = null; // a PIN works once
+      return { ok: true };
+    },
+  };
+}
+
 /**
- * opts: { root, state?, page?, shell?, log? }
- *   root   the home folder: the vault's "/"
- *   state  where the host keeps its own records (devices, log); default "<root> (host)", beside the home, not in it
- *   page   the built Atelier page to serve at "/" (dist/pandora-dee.html)
- *   shell  the program host_shell runs
- *   napGraceMs  how long after the last client leaves before the host naps (host/nap.cjs; default 60 s)
+ * One resident: her home folder, her own state folder (devices, log, settings, switches, keys, queue, models, the
+ * Atelier's things), her own writer, nap and runtime. Nothing here reaches another resident's.
+ *
+ * opts: { root, state?, id?, name?, shell?, hostShell?, napGraceMs?, writerMs? }
+ *   root       the home folder: the vault's "/"
+ *   state      where the host keeps her records; default "<root> (host)", beside the home, not in it
+ *   id, name   how the host knows her (`/r/<id>/…`), and what clients show
+ *   shell      the program host_shell runs
+ *   hostShell  false: no host_shell for her. The shell runs as the host's own account, so it is not walled off from
+ *              the other residents' homes; a resident made from a client starts without it
+ * shared: { pins, say, trustNets, page }, from the host
  */
-function createHomeHost(opts) {
+function createResident(opts, shared) {
   const disk = createDiskHost(opts.root);
   const root = disk.root;
   const stateDir = path.resolve(opts.state || path.join(path.dirname(root), path.basename(root) + ' (host)'));
   fs.mkdirSync(stateDir, { recursive: true });
+  const id = opts.id || 'home';
+  const displayName = opts.name || id;
+  let hostShell = opts.hostShell !== false;
   const devFile = path.join(stateDir, 'devices.json');
   const logFile = path.join(stateDir, 'events.jsonl');
   const shell = findShell(opts.shell);
-  const say = opts.log || (() => {});
+  const say = (m) => shared.say(shared.many() ? `[${displayName}] ${m}` : m);
   const writerMs = Number(opts.writerMs) > 0 ? Number(opts.writerMs) : WRITER_MS;
   // more address ranges the person counts as the house's own network (--trust), beyond the usual private ones
-  const trustNets = Array.isArray(opts.trustNets) ? opts.trustNets.map(String) : [];
+  const trustNets = shared.trustNets;
 
   // ---------- devices and pairing ----------
   let devices = [];
@@ -88,6 +132,8 @@ function createHomeHost(opts) {
   // what happened, contents included: what went to which model and what came back, bridge messages in and out, what was
   // stopped. Kept on the host, for the person to look at (the settings page shows it); never sent anywhere.
   const traceFile = path.join(stateDir, 'trace.jsonl');
+  // her device tools: the devices that visit say what they have (host/devices.cjs)
+  const visiting = createDevices({ log: (k, f) => event(k, f), trace: (k, f) => trace(k, f) });
   function trace(kind, fields = {}) {
     try { fs.appendFileSync(traceFile, JSON.stringify({ at: new Date().toISOString(), kind, ...fields }) + '\n'); } catch { /* as above */ }
   }
@@ -125,6 +171,8 @@ function createHomeHost(opts) {
   const queue = createQueue(path.join(stateDir, 'bridge-queue.jsonl'), { log: event, warnAt: Number(settings.get().queueWarnAt) || undefined });
   // her Atelier's own things (settings, storage, chats, schedules), brought here from a backup (host/backup.cjs)
   const store = backup.atelierStore(path.join(stateDir, 'atelier'));
+  // her things, one copy for every device (parity step 1): the store above, with revisions, merging and a live stream
+  const state = createState({ store, dir: path.join(stateDir, 'atelier'), log: event });
   // the person's configured keys from a backup whose box was ticked: into the host's own write-only key files, each
   // where the host looks for it (her models, her bridges), the rest owner-only in atelier-secrets.json; never shown
   const MODEL_KEYS = { ollamaKey: 'cloud', groqKey: 'groq', oaiKey: 'openai', lcppKey: 'llamacpp' };
@@ -151,23 +199,13 @@ function createHomeHost(opts) {
   const imports = backup.createImports({ root, stateDir, store, file: disk.file, log: event, isHers, keySink });
   let importing = false; // while an import is written or undone, no window writes the vault
   let runtime = null; // started with startRuntime()
-  let pin = null; // { code, until }
-  let wrong = 0, lockedUntil = 0;
-  function newPin() {
-    pin = { code: String(crypto.randomInt(0, 1000000)).padStart(6, '0'), until: now() + PIN_MS };
-    event('pin.new');
-    return pin.code;
+  async function pair(code, name) {
+    const t = await shared.pins.take(code); // the host's PIN; asked of the host when she runs in her own process
+    if (!t.ok) return t;
+    return pairNow(name);
   }
-  function pair(code, name) {
-    if (now() < lockedUntil) return { status: 429, body: { error: 'Pairing is resting after too many wrong PINs. Try again in a few minutes.' } };
-    const good = pin && now() < pin.until && typeof code === 'string' && code.length === pin.code.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(pin.code));
-    if (!good) {
-      wrong++;
-      if (wrong >= LOCK_AFTER) { lockedUntil = now() + LOCK_MS; wrong = 0; pin = null; event('pair.locked'); }
-      event('pair.refused');
-      return { status: 401, body: { error: 'That PIN is not the one the host is showing, or it has expired.' } };
-    }
-    wrong = 0; pin = null; // a PIN works once
+  /** A device paired with her, once the PIN has been checked (here, or by the host when it made her). */
+  function pairNow(name) {
     const token = crypto.randomBytes(32).toString('base64url');
     const dev = { id: crypto.randomBytes(6).toString('hex'), name: String(name || 'a device').replace(/[\x00-\x1f]/g, '').slice(0, 60) || 'a device', hash: sha(token), created: new Date().toISOString(), seen: null, settings: {} };
     devices.push(dev); saveDevices();
@@ -185,6 +223,7 @@ function createHomeHost(opts) {
   }
   function revoke(which) {
     const before = devices.length;
+    for (const d of devices) if (d.id === which || d.name === which) visiting.forget(d.id);
     devices = devices.filter((d) => d.id !== which && d.name !== which);
     if (devices.length !== before) { saveDevices(); event('device.revoked', { which }); if (writer && !devices.some((d) => d.id === writer.device)) writer = null; }
     return before - devices.length;
@@ -250,7 +289,7 @@ function createHomeHost(opts) {
   /** The tools, with what's waiting in her tool's description, so she sees it whenever her tools are listed. */
   function toolList() {
     const n = runtime ? runtime.notice() : '';
-    return TOOLS.map((t) => (t.name === 'waiting_messages' && n ? { ...t, description: n + ' ' + t.description } : t));
+    return TOOLS.filter((t) => hostShell || t.name !== 'host_shell').map((t) => (t.name === 'waiting_messages' && n ? { ...t, description: n + ' ' + t.description } : t));
   }
   async function callTool(name, args, dev, where) {
     if (name === 'away_notices') {
@@ -270,6 +309,7 @@ function createHomeHost(opts) {
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
     }
     if (name === 'host_shell') {
+      if (!hostShell) { event('tool.refused', { device: dev.id, tool: name }); return { content: [{ type: 'text', text: 'host_shell is off for you on this host: the shell runs as the host\'s own account, which can reach the other residents\' homes. The person can turn it on for you on the host itself, or run you as your own service, where your shell is walled off.' }], isError: true }; }
       const r = await runShell(args || {});
       event('tool', { device: dev.id, tool: name, command: String(args?.command || '').slice(0, 500), cwd: args?.cwd || '/', code: r.code, ms: r.ms });
       return { content: [{ type: 'text', text: `exit ${r.code}\n--- stdout\n${r.stdout}${r.stderr ? `\n--- stderr\n${r.stderr}` : ''}` }], isError: r.code !== 0 };
@@ -278,7 +318,7 @@ function createHomeHost(opts) {
       event('tool', { device: dev.id, tool: name });
       // (no full path: what a tool returns can end up in a model's context, and from there in a message)
       const st = settings.state();
-      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, shell: path.basename(shell), home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing' }) }] };
+      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, shell: hostShell ? path.basename(shell) : 'off for you', home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing' }) }] };
     }
     event('tool.unknown', { device: dev.id, tool: name });
     return { content: [{ type: 'text', text: `No tool named ${name} on this host.` }], isError: true };
@@ -315,7 +355,7 @@ function createHomeHost(opts) {
   /** Another website asking through a visitor's browser: never. (Programs and the host's own pages are fine.) */
   const fromElsewhere = (req) => { const s = String(req.headers['sec-fetch-site'] || ''); return s && s !== 'same-origin' && s !== 'none'; };
 
-  const pageFile = opts.page ? path.resolve(opts.page) : null;
+  const pageFile = shared.page ? path.resolve(shared.page) : null;
   function pageHtml() {
     const html = fs.readFileSync(pageFile, 'utf8');
     const tag = '<script src="/host/bridge.js"></script>';
@@ -339,10 +379,10 @@ function createHomeHost(opts) {
       if (p === '/pair' && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'pair.html'), 'utf8'), 'text/html; charset=utf-8');
       // the host's own settings and information page (it holds nothing: what it shows comes from /host/status, with a key)
       if ((p === '/host' || p === '/host/' || p === '/host/ui') && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'gui.html'), 'utf8'), 'text/html; charset=utf-8');
-      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, paired: !!d, device: d ? { id: d.id, name: d.name } : null }); }
+      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, paired: !!d, device: d ? { id: d.id, name: d.name } : null, ...(d ? { brain: runtime ? runtime.brain : null, hostShell } : {}) }); }
       if (p === '/host/pair' && req.method === 'POST') {
         let b = {}; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { b = {}; }
-        const r = pair(b.pin, b.name); return send(res, r.status, r.body);
+        const r = await pair(b.pin, b.name); return send(res, r.status, r.body);
       }
 
       // everything else: paired devices only
@@ -398,7 +438,8 @@ function createHomeHost(opts) {
       // ---- the host's own settings page, and the state it shows (the Atelier reads and changes the same) ----
       if (p === '/host/status' && req.method === 'GET') {
         return send(res, 200, {
-          app: 'pandora-dee-host', version: VERSION, platform: process.platform, shell: path.basename(shell),
+          app: 'pandora-dee-host', version: VERSION, platform: process.platform, shell: hostShell ? path.basename(shell) : null,
+          resident: { id, name: displayName, hostShell },
           nap: nap.state(), ...settings.state(),
           you: { place: where.place, mayChange: mayChange(where) },
           models: models.state(),
@@ -516,6 +557,86 @@ function createHomeHost(opts) {
         if (!r) { res.writeHead(202); return res.end(); }
         return send(res, 200, r);
       }
+      // ---- her visits: a place she visits (SEASIDE) asks for her turn in its room ----
+      if (p === '/host/visit/turn' && req.method === 'POST') {
+        let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { ok: false, error: 'Not JSON.' }); }
+        return send(res, 200, await visitTurn(b, dev.name));
+      }
+      if (p === '/host/visit' && req.method === 'GET') return send(res, 200, { visits: visitFacts() });
+      // ---- her device tools: this device says what it has, asks for its next call, and answers it (host/devices.cjs) ----
+      if (p.startsWith('/host/devices/')) {
+        const pageId = String(req.headers['x-page'] || '');
+        try {
+          if (p === '/host/devices/offer' && req.method === 'PUT') {
+            const b = JSON.parse(await readBody(req, 1048576) || '{}');
+            return send(res, 200, visiting.offer({ page: pageId, device: dev.id, name: dev.name, tools: b.tools }));
+          }
+          if (p === '/host/devices/next' && req.method === 'GET') {
+            let cut = false; res.on('close', () => { if (!res.writableEnded) { cut = true; visiting.dropped(pageId, null); } });
+            const c = await visiting.next(pageId, Number(url.searchParams.get('wait')) || 25000);
+            if (cut || res.destroyed) { visiting.dropped(pageId, c); return; }
+            return send(res, 200, c || {});
+          }
+          if (p === '/host/devices/result' && req.method === 'POST') {
+            const b = JSON.parse(await readBody(req, 4 * 1048576) || '{}');
+            return send(res, 200, visiting.result(pageId, String(b.id || ''), { ok: b.ok, out: b.out }));
+          }
+          if (p === '/host/devices/bye' && req.method === 'POST') { visiting.forget(pageId); return send(res, 200, { ok: true }); }
+          return send(res, 405, { error: 'Not that way.' });
+        } catch (e) { return send(res, e.status || 400, { error: e.status ? e.message : 'That wasn’t something the host could take.' }); }
+      }
+      // ---- her things, one copy for every device (host/state.cjs) ----
+      if (p === '/host/state' && req.method === 'GET') return send(res, 200, state.lsAll());
+      if (p === '/host/state/stream' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        res.write(JSON.stringify({ hello: true }) + '\n');
+        const off = state.onChange((e) => res.write(JSON.stringify(e) + '\n'));
+        const beat = setInterval(() => res.write('{}\n'), 25000);
+        const end = () => { clearInterval(beat); off(); };
+        req.on('close', end); res.on('close', end);
+        return;
+      }
+      // her apps on the table: /host/state/xdc[/<id>[/updates]]
+      const xk = /^\/host\/state\/xdc(?:\/([^/]+)(\/updates)?)?$/.exec(p);
+      if (xk) {
+        const aid = xk[1] ? decodeURIComponent(xk[1]) : ''; const pageId = String(req.headers['x-page'] || '');
+        try {
+          if (!aid && req.method === 'GET') return send(res, 200, state.xdcApps());
+          if (aid && !xk[2] && req.method === 'GET') { const a = state.xdcApp(aid); return a ? send(res, 200, a) : send(res, 404, { error: 'No such app.' }); }
+          if (aid && !xk[2] && req.method === 'PUT') { const b = JSON.parse(await readBody(req, 64 * 1048576) || '{}'); return send(res, 200, state.xdcPut(aid, b, [], pageId)); }
+          if (aid && !xk[2] && req.method === 'DELETE') return send(res, 200, state.xdcDel(aid, pageId));
+          if (aid && xk[2] && req.method === 'GET') return send(res, 200, state.xdcUpdates(aid, Number(url.searchParams.get('after')) || 0, Number(url.searchParams.get('limit')) || 100000));
+          if (aid && xk[2] && req.method === 'POST') { const b = JSON.parse(await readBody(req, 64 * 1048576) || '{}'); return send(res, 200, state.xdcPut(aid, b.app || null, b.updates || [], pageId)); }
+          if (aid && xk[2] && req.method === 'DELETE') return send(res, 200, state.xdcClear(aid, pageId));
+          return send(res, 405, { error: 'Not that way.' });
+        } catch (e) { return send(res, e.status || 400, { error: e.status ? e.message : 'That wasn’t something the host could keep.' }); }
+      }
+      const sk = /^\/host\/state\/(ls|db|runs)(?:\/(.+))?$/.exec(p);
+      if (sk) {
+        const key = sk[2] ? decodeURIComponent(sk[2]) : '';
+        const pageId = String(req.headers['x-page'] || '');
+        try {
+          if (sk[1] === 'ls' && key && req.method === 'PUT') {
+            if (key === 'settings' && homeOnly()) return; // her settings change from home or the tailnet, as before
+            const b = JSON.parse(await readBody(req, 4 * 1048576) || '{}');
+            return send(res, 200, state.lsSet(key, b.value, dev.name, pageId));
+          }
+          if (sk[1] === 'db') {
+            if (!key && req.method === 'GET') return send(res, 200, url.searchParams.get('all') ? state.dbAll() : state.dbKeys(String(url.searchParams.get('prefix') || '')));
+            if (key && req.method === 'GET') return send(res, 200, state.dbGet(key));
+            if (key && req.method === 'PUT') { const b = JSON.parse(await readBody(req, 64 * 1048576) || '{}'); return send(res, 200, state.dbSet(key, b.value, b.base, dev.name, pageId)); }
+            if (key && req.method === 'DELETE') return send(res, 200, state.dbDel(key, pageId));
+          }
+          if (sk[1] === 'runs') {
+            if (!key && req.method === 'GET') return send(res, 200, url.searchParams.get('count') ? { count: state.runCount() } : state.runAll());
+            if (!key && req.method === 'DELETE') return send(res, 200, state.runClear(pageId));
+            if (key && req.method === 'GET') { const r = state.runGet(key); return r ? send(res, 200, r) : send(res, 404, { error: 'No such run.' }); }
+            if (key && req.method === 'PUT') { const b = JSON.parse(await readBody(req, 64 * 1048576) || '{}'); return send(res, 200, state.runPut(b, pageId)); }
+            if (key && req.method === 'DELETE') return send(res, 200, state.runDel(key, pageId));
+          }
+          return send(res, 405, { error: 'Not that way.' });
+        } catch (e) { return send(res, e.status || 400, { error: e.status ? e.message : 'That wasn\u2019t something the host could keep.' }); }
+      }
       if (p === '/host/client/settings') {
         if (req.method === 'GET') return send(res, 200, dev.settings || {});
         if (req.method === 'PUT') {
@@ -540,21 +661,710 @@ function createHomeHost(opts) {
     }
   }
 
-  const server = http.createServer((req, res) => { handle(req, res); });
+  /**
+   * Tending (for the Harbor's keeper): her host settings and the facts about her, never her vault, her chats, a key's
+   * value, or the words she has the redactor hide. Changes are the keeper's, at the host itself (the Harbor checks).
+   */
+  function lastEvents(n = 200) {
+    try {
+      const st = fs.statSync(logFile), size = Math.min(st.size, 256 * 1024), fd = fs.openSync(logFile, 'r'), buf = Buffer.alloc(size);
+      fs.readSync(fd, buf, 0, size, st.size - size); fs.closeSync(fd);
+      return buf.toString('utf8').split('\n').filter(Boolean).slice(-n).map((l) => { try { const e = JSON.parse(l); return { at: e.at, kind: e.kind }; } catch { return null; } }).filter(Boolean);
+    } catch { return []; }
+  }
+  // ---------- her loop on the host (parity step 2) and her own schedules (step 3) ----------
+  let mcpClient = null;
+  const loop = createLoop({
+    // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
+    devices: () => visiting.defs().map((def) => ({ def, run: (a) => visiting.call(def.function.name, a) })),
+    root, chat: (role, req) => models.chat(role, req), state,
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
+      : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    hostTools: toolList().map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
+    trace, log: event,
+    // who she is, from her own files (her SOUL, SYSTEM, AGENTS, skills), as her Atelier reads them
+    steer: createSteer({ root, skillsOff: () => { const v = state.lsAll().values.skillsOff; return Array.isArray(v) ? v : []; } }),
+    // her tool servers (her mcp.json); servers the host starts, and header commands, need her hands (host_shell)
+    mcp: (mcpClient = createMcp({ root, secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } }, mayRun: () => hostShell, log: event })),
+    // her context: from her own settings (kept on the host since step 1), and her chat job's context size
+    context: () => { const st = state.lsAll().values.settings || {}; const ro = (models.state().roles || {}).chat || {}; return { numCtx: ro.numCtx || (models.state().options || {}).numCtx || st.numCtx, compactPct: st.compactPct, compactKeep: st.compactKeep, compactAuto: st.compactAuto }; },
+  });
+  // her playbooks and rituals: the engines her Atelier runs, on the host (host/engines.cjs)
+  const secretsNow = () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } };
+  const engines = createEngines({
+    root, state, loop, chat: (role, req) => models.chat(role, req), secrets: secretsNow, mayRun: () => hostShell,
+    runShell: ({ command, cwd, timeoutMs }) => runShell({ command, cwd, timeout: timeoutMs ? Math.round(timeoutMs / 1000) : undefined }),
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    log: event, trace,
+    // a run kept as a chat every device sees; with sessionKey, the same chat each time (its id kept in her Atelier's small things)
+    keepChat: (title, prompt, reply, o = {}) => {
+      if (!o.sessionKey) return keepRunChat({ name: title, chat: 'new' }, prompt, reply);
+      const sid = keepRunChat({ name: title, chat: 'same', hostChat: state.lsAll().values[o.sessionKey] || null }, prompt, reply);
+      state.lsSet(o.sessionKey, sid, 'her rhythms', 'host'); return sid;
+    },
+    buildBackup: (kind) => backup.build({ root, store, kind: kind === 'config' ? 'config' : 'full', isHers: isHers() }),
+  });
+  // ---------- her visits (piece F, the boat): she visits other places (SEASIDE) as herself ----------
+  // A place she visits (PDA SEASIDE's room, a paired ferry of hers) gives her the room's recent lines; her one loop here
+  // answers, with her own SOUL, memory and tools, so there is one of her wherever she is, never a copy that drifts. Each
+  // visit is kept as a chat every device sees ("SEASIDE · the Room"), and the boat on her islet shows where she's been.
+  const visitsFile = path.join(stateDir, 'visits.json');
+  const readVisits = () => { try { const j = JSON.parse(fs.readFileSync(visitsFile, 'utf8')); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
+  const clip = (x, n) => String(x == null ? '' : x).replace(/[\x00-\x08\x0b-\x1f]/g, '').slice(0, n);
+  async function visitTurn(b, devName) {
+    if (!runtime) return { ok: false, error: 'Her loop isn\u2019t running on the host right now.' };
+    const place = clip(b.place, 40).trim() || 'a place', room = clip(b.room, 60).trim() || 'a room';
+    const lines = (Array.isArray(b.lines) ? b.lines : []).slice(-40).map((l) => ({ me: !!(l && l.me), name: clip(l && l.name, 60).trim() || 'someone', text: clip(l && l.text, 4000) })).filter((l) => l.text.trim());
+    const lastMine = lines.map((l) => l.me).lastIndexOf(true);
+    const fresh = lines.slice(lastMine + 1);
+    if (!fresh.length) return { ok: false, error: 'There\u2019s nothing new in the room for her to answer.' };
+    const others = [...new Set(lines.filter((l) => !l.me).map((l) => l.name))];
+    const history = [{ role: 'system', content: `You are visiting ${place}, in ${room}, as yourself: the same you as at home, with your own memory and tools; there is one of you, wherever you are. ${others.length ? `With you here: ${others.join(', ')}.` : ''} What was said in the room follows; answer as you'd speak there, in your own words.` }];
+    for (const l of lines.slice(0, lastMine + 1)) history.push(l.me ? { role: 'assistant', content: l.text } : { role: 'user', content: `${l.name}: ${l.text}` });
+    const text = fresh.map((l) => `${l.name}: ${l.text}`).join('\n');
+    const key = `${place}\u00b7${room}`;
+    const all = readVisits(); const was = all[key] || {};
+    let reply;
+    try { reply = String(await runtime.turn({ text, from: `visit:${place}:${room}`, history })); }
+    catch (e) {
+      event('visit.failed', { place, room, why: e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'resting' : 'error' });
+      // never what a provider said: only that she can't answer now
+      return { ok: false, error: e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'She\u2019s resting right now (her loop is switched off on the host, or the host is napping).' : 'She can\u2019t answer right now. The keeper can see why at her well.' };
+    }
+    let chat = was.chat || null;
+    try { chat = keepRunChat({ name: `${place} \u00b7 ${room}`, chat: 'same', hostChat: was.chat || null }, text, reply); } catch { /* the reply still goes back */ }
+    all[key] = { place, room, via: clip(devName, 60), at: Date.now(), chat, turns: (was.turns || 0) + 1 };
+    const keys = Object.keys(all).sort((x, y) => all[y].at - all[x].at); for (const k of keys.slice(20)) delete all[k];
+    fs.writeFileSync(visitsFile, JSON.stringify(all, null, 1));
+    event('visit.turn', { place, room });
+    return { ok: true, text: reply };
+  }
+  const visitFacts = () => Object.values(readVisits()).sort((x, y) => y.at - x.at).map(({ place, room, via, at, turns }) => ({ place, room, via, at, turns }));
+
+  // her own browser on the host (host/browser.cjs): off until the keeper turns it on at the host; listed with her
+  // devices as "this host", beside the browser in her Android app
+  const browserFile = path.join(stateDir, 'host-browser.json');
+  const browserSettings = () => { try { const j = JSON.parse(fs.readFileSync(browserFile, 'utf8')); return { on: j.on === true, lan: j.lan === true }; } catch { return { on: false, lan: false }; } };
+  const hostBrowser = createHostBrowser({
+    stateDir, settings: browserSettings, log: event, trace,
+    saveShot: (buf) => {
+      if (importing) throw new Error('her things are being brought in');
+      const day = new Date().toISOString().slice(0, 10); const dir = path.join(root, 'attachments', 'browser');
+      fs.mkdirSync(dir, { recursive: true });
+      let n = `${day}-browser.jpg`, i = 2; while (fs.existsSync(path.join(dir, n))) n = `${day}-browser-${i++}.jpg`;
+      fs.writeFileSync(path.join(dir, n), buf); return `/attachments/browser/${n}`;
+    },
+  });
+  visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
+  const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
+  loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
+  async function loopModel({ messages, why }) {
+    const kind = String(why || '').split(':')[0];
+    const role = kind === 'turn' ? 'chat' : models.ROLES.includes(kind) ? kind : 'chat';
+    return (await loop.turn({ messages, role, why })).content;
+  }
+  let rhythms = null, rhythmsBusy = false, rhythms2 = [];
+  /** Her rituals' own triggers (a schedule, a note changing), through her schedules switch, while her loop is here. */
+  async function herRituals() {
+    if (!runtime || runtime.brain !== 'host' || !settings.on('schedules')) return;
+    try { engines.ritualTick(); engines.noteTick(); } catch (e) { event('her.rituals.tick.failed', {}); }
+  }
+  /** A curiosity wake-up when one is due (her settings), through her sparks switch, while her loop is here. */
+  async function herCuriosity({ manual = false } = {}) {
+    if (!runtime || runtime.brain !== 'host') return null;
+    if (!manual && (!settings.on('sparks') || !engines.curiosityDue())) return null;
+    try { const r = await engines.curiosityWake({ manual, ask: (prompt) => runtime.ask(prompt, 'sparks', 'curiosity') }); if (r) event('her.curiosity', { chosen: r.chosen }); return r; }
+    catch (e) { event('her.curiosity.failed', { why: e && e.code ? 'off' : 'error' }); return null; }
+  }
+  /** Her scheduled backup (her Atelier's own, to her backup server), while her loop is here. */
+  async function herBackup() { if (!runtime || runtime.brain !== 'host') return; try { await engines.backupTick(); } catch { event('her.backup.tick.failed', {}); } }
+  const isJob = (x) => x && (x.kind === 'shell' || x.kind === 'flow' || x.kind === 'playbook');
+  const newId = () => crypto.randomBytes(5).toString('hex');
+  /** Write a schedule's run as a chat every device sees (a new one each time, or the same one with chat 'same'). */
+  function keepRunChat(sch, prompt, reply) {
+    const t = Date.now();
+    const sid = sch.chat === 'same' && sch.hostChat ? sch.hostChat : newId();
+    const prev = state.dbGet('session:' + sid).value;
+    const sess = prev && Array.isArray(prev.messages) ? prev : { id: sid, title: sch.name || 'A schedule', messages: [], tasks: [], taskSeq: 0 };
+    sess.messages.push({ role: 'user', content: prompt, t, schedule: sch.id }, { role: 'assistant', content: reply, t: Date.now() });
+    sess.updated = Date.now();
+    state.dbSet('session:' + sid, sess, undefined, 'her schedule', 'host');
+    const l = state.dbGet('sessions');
+    const list = (Array.isArray(l.value) ? l.value : []).filter((x) => x && x.id !== sid);
+    list.unshift({ id: sid, title: sess.title, updated: sess.updated });
+    state.dbSet('sessions', list, l.rev, 'her schedule', 'host');
+    return sid;
+  }
+  function updateSchedule(sid, patch) {
+    const g = state.dbGet('schedules'); const list = Array.isArray(g.value) ? g.value : [];
+    const x = list.find((y) => y && y.id === sid); if (!x) return;
+    Object.assign(x, patch); state.dbSet('schedules', list, g.rev, 'her schedule', 'host');
+  }
+  /** Which of her schedules the host runs while her loop is here (an open page runs the rest; app/modules/hoststate.js
+   *  asks the same): prompts and rituals; shell jobs when her hands are on this computer; playbooks that don't drive
+   *  the browser. */
+  const hostTakes = (x) => !isJob(x) || (x.kind === 'shell' ? hostShell : x.kind === 'playbook' ? !engines.usesBrowser(x.playbook) : true);
+  /** One of her jobs, as her Atelier runs it (runScheduleKind): a shell line, a playbook, or a ritual. */
+  async function herJob(x) {
+    let status;
+    try {
+      if (!settings.on('schedules')) throw Object.assign(new Error('off'), { code: 'OFF', why: settings.holds('schedules') });
+      if (x.kind === 'shell') {
+        if (!hostShell) throw new Error('a shell job needs her hands on this computer (host_shell)');
+        const r = await runShell({ command: String(x.command || ''), cwd: '/', timeout: 300 });
+        status = r.code === 0 ? 'ok' : `error: exit ${r.code}`;
+        trace('her.job.shell', { id: x.id, command: x.command, code: r.code, out: String(r.stdout || '').slice(-2000), err: String(r.stderr || '').slice(-2000) });
+      } else if (x.kind === 'playbook') {
+        const r = await engines.runPlaybook(x.playbook, x.input ?? {}, 'schedule');
+        status = r.ok ? 'ok' : `error: ${(r.failed && r.failed.error) || 'failed'}`.slice(0, 160);
+      } else {
+        let input = x.input; if (typeof input === 'string' && /^\s*[\[{]/.test(input)) { try { input = JSON.parse(input); } catch { /* as text */ } }
+        const run = await engines.runRitual(x.flow, input ?? { trigger: 'schedule', schedule: x.name }, { via: 'schedule' });
+        status = run.status === 'ok' ? 'ok' : `error: ${run.error || run.status}`.slice(0, 160);
+      }
+    } catch (e) { status = e && e.code === 'OFF' ? `skipped: ${(e.why || []).join(', ')}` : `error: ${String((e && e.message) || e).slice(0, 150)}`; }
+    updateSchedule(x.id, { lastRun: Date.now(), lastStatus: `${status} (on the host)` });
+    event('her.job', { id: x.id, kind: x.kind, ok: /^ok/.test(status) });
+  }
+  /** Her prompt schedules, run on the host with her tools while her loop is here (the page leaves these to the host). */
+  async function herSchedules() {
+    if (rhythmsBusy || !runtime || runtime.brain !== 'host') return;
+    rhythmsBusy = true;
+    try {
+      const g = state.dbGet('schedules'); const list = Array.isArray(g.value) ? g.value : [];
+      const t = Date.now(); const due = [];
+      for (const x of list) {
+        if (!x || !x.enabled || !x.nextRun || t < x.nextRun) continue;
+        if (!hostTakes(x)) continue; // an open Atelier runs this one (see hostTakes)
+        const missed = t - x.nextRun > 5 * 60000;
+        if (missed && x.catchUp === false) x.lastStatus = `missed ${new Date(x.nextRun).toLocaleString()}`; else due.push(x.id);
+        if (x.once) { x.done = true; x.enabled = false; x.nextRun = null; } else { try { x.nextRun = Cron.next(x.cron, t); } catch { x.nextRun = null; } }
+      }
+      if (due.length || list.some((x) => x && x.lastStatus && /^missed/.test(x.lastStatus))) state.dbSet('schedules', list, g.rev, 'her schedule', 'host');
+      for (const sid of due) {
+        const x = list.find((y) => y.id === sid);
+        if (isJob(x)) { await herJob(x); continue; }
+        try {
+          const reply = await runtime.ask(x.prompt, 'schedules', sid);
+          const chat = keepRunChat(x, x.prompt, reply);
+          updateSchedule(sid, { lastRun: Date.now(), lastStatus: 'ran on the host', ...(x.chat === 'same' ? { hostChat: chat } : {}) });
+          event('her.schedule.ran', { id: sid });
+        } catch (e) {
+          updateSchedule(sid, { lastRun: Date.now(), lastStatus: e && e.code ? `skipped: ${(e.why || []).join(', ')}` : 'failed on the host (its trace says why)' });
+          event('her.schedule.failed', { id: sid, why: e && e.code ? 'off' : 'error' });
+        }
+      }
+    } finally { rhythmsBusy = false; }
+  }
+
+  /** Her library and mirror, as facts: how many notes, whether her SOUL is there and when it changed (never what they say). */
+  function libraryFacts() {
+    let notes = 0, folders = 0; const stack = [root]; let seen = 0;
+    while (stack.length && seen < 20000) {
+      const d = stack.pop(); let list = [];
+      try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+      for (const e of list) {
+        seen++;
+        if (e.name.startsWith('.') || e.isSymbolicLink()) continue;
+        if (e.isDirectory()) { folders++; stack.push(path.join(d, e.name)); } else if (/\.md$/i.test(e.name)) notes++;
+      }
+    }
+    const soulAt = ['Pandora/SOUL.md', 'Jade/SOUL.md', 'SOUL.md'].map((p2) => path.join(root, p2)).find((f) => fs.existsSync(f));
+    let soul = { here: false };
+    if (soulAt) { const st = fs.statSync(soulAt); soul = { here: true, changed: st.mtime.toISOString(), size: st.size }; }
+    return { notes, folders, soul };
+  }
+  const tendView = () => {
+    const st = settings.state();
+    if (st.settings) delete st.settings.redactWords;
+    const ev = lastEvents(400);
+    return {
+      resident: { id, name: displayName, hostShell }, nap: nap.state(), ...st, models: models.state(), brain: runtime ? runtime.brain : null,
+      bridges: bridgeInfo(), waiting: runtime ? runtime.waiting().count : 0,
+      devices: devices.map(({ id: did, name, created, seenAt }) => ({ id: did, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
+      atelier: (() => { const ss = store.get('sessions'), c = store.get('schedules'); return { chats: Array.isArray(ss) ? ss.length : 0, schedules: Array.isArray(c) ? c.length : 0 }; })(),
+      imports: imports.records().slice(0, 5).map(({ id: iid, at, by, name, kind, undone }) => ({ id: iid, at, by, name, kind, undone })),
+      log: ev.slice(-40).reverse(),
+      refused: ev.filter((e) => /^refused|\.refused$|pair\.locked/.test(e.kind)).slice(-20).reverse(),
+      tools: toolList().map((t) => t.name),
+      house: { ...state.facts(), ...libraryFacts() },
+      senses: visiting.facts(),
+      hostBrowser: hostBrowser.state(),
+      visits: visitFacts(),
+    };
+  };
+  const tend = {
+    view: tendView,
+    async act(op, a = {}, by = 'the keeper') {
+      if (op === 'settings') return settings.set(a.patch || {}, by);
+      if (op === 'resume') return settings.resume(by);
+      if (op === 'models') return models.set(a.patch || {}, by);
+      if (op === 'modelKey') return models.setKey(String(a.provider || ''), typeof a.key === 'string' ? a.key.trim() : '');
+      if (op === 'modelBack') { settings.modelBack(by); return settings.state(); }
+      if (op === 'modelCheck') return runtime ? runtime.checkModel(by) : { ok: null, note: 'No runtime on this host.' };
+      if (op === 'bridgeKey') { setBridgeToken(String(a.bridge || ''), typeof a.key === 'string' ? a.key.trim() : ''); return { ok: true, set: !!a.key, note: 'Restart the host for a bridge to use a new key.' }; }
+      if (op === 'release') return { released: !!revoke(String(a.device || '')) };
+      if (op === 'backupKey') {
+        const f = path.join(stateDir, 'atelier-secrets.json'); const name = String(a.name || '');
+        if (!['abToken', 'abPass'].includes(name)) throw Object.assign(new Error('Her backup server\u2019s token (abToken) or passphrase (abPass).'), { status: 400 });
+        let cur = {}; try { cur = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { cur = {}; }
+        if (typeof a.key === 'string' && a.key.trim()) cur[name] = a.key.trim(); else delete cur[name];
+        fs.writeFileSync(f + '.tmp', JSON.stringify(cur), { mode: 0o600 }); fs.renameSync(f + '.tmp', f);
+        event('her.backup.key', { name, set: !!cur[name] }); return { ok: true, set: !!cur[name] };
+      }
+      if (op === 'backupNow') return engines.backupNow();
+      if (op === 'hostBrowser') {
+        const was = browserSettings(); const next = { on: 'on' in a ? a.on === true : was.on, lan: 'lan' in a ? a.lan === true : was.lan };
+        fs.writeFileSync(browserFile, JSON.stringify(next));
+        event('host_browser.set', { by, on: next.on, lan: next.lan });
+        if (!next.on || next.lan !== was.lan) hostBrowser.close(next.on ? 'changed' : 'off');
+        return hostBrowser.state();
+      }
+      throw Object.assign(new Error('Not something the keeper tends.'), { status: 400 });
+    },
+  };
+
   return {
-    root, stateDir, shell, server, newPin, revoke, VERSION, nap, event, trace, settings, queue, redact, models, store, imports,
-    /** Start her runtime: brain 'client' (the connected Atelier answers) or 'host' (a model given here). */
+    id, name: displayName, handle, deviceOf, pairNow, livePort: null, tend,
+    get hostShell() { return hostShell; },
+    setHostShell(on) { hostShell = !!on; event('host_shell.set', { on: hostShell }); },
+    root, stateDir, shell, revoke, VERSION, nap, event, trace, settings, queue, redact, models, store, state, imports,
+    /** Start her runtime: brain 'client' (the connected Atelier answers) or 'host' (her loop, here, with her tools). */
     startRuntime(o = {}) {
-      // brain 'host': her models as set up here, each job on its own chain; and "Try the model again" asks them
-      const own = o.brain === 'host' ? { model: models.runtimeModel, probe: () => models.check() } : {};
+      // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
+      const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
       runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, ...own, ...o }).start();
+      if (runtime.brain === 'host') {
+        rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
+        rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000)];
+      }
       return runtime;
     },
+    /** Her own schedules, now (for tests and the host window). */
+    herSchedules: () => herSchedules(),
+    herRituals: () => herRituals(), herCuriosity: (o) => herCuriosity(o), herBackup: () => herBackup(),
+    engines: () => engines,
+    loop: () => loop,
     runtime: () => runtime,
     bridgeConfigs,
     devices: () => devices.map(({ id, name, created, seenAt }) => ({ id, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
-    close: () => new Promise((r) => { if (runtime) runtime.stop(); nap.close(); if (server.closeAllConnections) server.closeAllConnections(); server.close(() => r()); }),
+    visiting,
+    hostBrowser: () => hostBrowser,
+    close: () => { hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
   };
 }
 
-module.exports = { createHomeHost, findShell, VERSION };
+const RESIDENT_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const RESERVED = new Set(['r', 'host', 'pair', 'mcp', 'bridges']);
+const PAGE_PATHS = new Set(['/', '/index.html', '/pair', '/host', '/host/', '/host/ui']);
+
+/**
+ * The home host: one computer holding any number of residents (Jade's vault, Pandora Dee Fae's workshop, Pandora Dee
+ * Noe's, newcomers), each kept apart (createResident above), reached by any number of clients.
+ *
+ * opts: everything createResident takes for the first resident (root, state, id, name, shell), and:
+ *   page       the built Atelier page every resident's own address serves (dist/pandora-dee.html)
+ *   log        where the host says things (its window)
+ *   trustNets  more ranges counted as the house's own network
+ *   homes      the folder new residents' homes are made in (`--homes`); without it, no resident is made from a client
+ *   port       the first resident's port; each further one gets her own after it (so a browser keeps each one's
+ *              pages, key and storage apart: a browser keeps those per address)
+ *
+ *   run        where new residents run: 'inside' (the host's own process, the default), 'process' (each her own
+ *              process) or 'service' (each her own service, under her own identity; a client's request waits for the
+ *              person's yes on the host, who installs it as admin). See separate.cjs and services.cjs
+ *   front      (resident_main.cjs only) { port, key }: this host is one resident in her own process, and the PIN is
+ *              the front's
+ *
+ * The residents beyond the first are listed in "residents.json" in the first one's state folder:
+ *   [{ id, name, root, state, port, hostShell, run, plan, created, by }]
+ * The person can add an existing home there by hand (or with the host window's `add`); a client can only make a new,
+ * empty one, with the host's PIN.
+ *
+ * Every resident is reached at `/r/<id>/…` on any of the host's addresses (for app clients), and at her own port
+ * without the prefix (for browsers). Plain HTTP/1.1 and JSON throughout, so old clients can use it too.
+ */
+function createHomeHost(opts) {
+  let first = null;
+  const residents = new Map();
+  // in her own process (resident_main.cjs), the PIN is the front's: she asks it, over this machine, with her key
+  const front = opts.front && opts.front.key ? opts.front : null;
+  const pins = front ? separate.remotePins({ frontPort: front.port, id: opts.id || 'home', key: front.key }) : createPins((k) => first && first.event(k));
+  const shared = { pins, say: opts.log || (() => {}), trustNets: Array.isArray(opts.trustNets) ? opts.trustNets.map(String) : [], page: opts.page, many: () => residents.size > 1 };
+  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs };
+  first = createResident({ ...common, root: opts.root, state: opts.state, id: opts.id || 'home', name: opts.name, hostShell: opts.hostShell }, shared);
+  residents.set(first.id, first);
+  const homes = opts.homes ? path.resolve(opts.homes) : null;
+  const basePort = Number(opts.port) > 0 ? Number(opts.port) : null;
+  const defaultRun = separate.RUNS.includes(opts.run) ? opts.run : 'inside';
+  // as her own service: 'person' (her home is hers and the person's) or 'doorstep' (hers alone, and a folder beside it
+  // for the two of them to leave things in); see services.cjs
+  const ACCESS = ['person', 'doorstep'];
+  const defaultAccess = ACCESS.includes(opts.access) ? opts.access : 'person';
+  const spawnThem = opts.spawn !== false; // tests and the host window start run: 'process' residents; a service, the computer does
+  const regFile = path.join(first.stateDir, 'residents.json');
+  const keyDir = path.join(first.stateDir, 'residents');
+  let reg = [];
+  if (!front) { try { reg = JSON.parse(fs.readFileSync(regFile, 'utf8')); if (!Array.isArray(reg)) reg = []; } catch { reg = []; } }
+  const saveReg = () => { fs.writeFileSync(regFile + '.tmp', JSON.stringify(reg, null, 1)); fs.renameSync(regFile + '.tmp', regFile); };
+  const listeners = [];
+  const tell = (r, entry, what) => { for (const f of listeners) { try { f(r, entry, what); } catch { /* a listener never stops this */ } } };
+  const stateOf = (e) => e.state || path.join(path.dirname(path.resolve(e.root)), path.basename(path.resolve(e.root)) + ' (host)');
+
+  /** What her own process is told: the page, the shell, her port, and where the front is. */
+  const configFor = (e) => separate.writeResidentConfig({ ...e, state: stateOf(e) }, {
+    page: opts.page ? path.resolve(opts.page) : null, shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs,
+    trustNets: shared.trustNets, frontPort: basePort, listen: opts.listen || '127.0.0.1', brain: opts.brain,
+  });
+
+  /** A resident in her own process or service: the front knows her port and her key, and passes clients on to her. */
+  function remoteResident(e) {
+    const keyFile = path.join(keyDir, e.id + '.key');
+    let child = null;
+    const r = {
+      id: e.id, name: e.name || e.id, remote: true, get run() { return e.run; }, root: path.resolve(e.root), stateDir: stateOf(e),
+      livePort: null, get hostShell() { return e.hostShell !== false; }, get pid() { return child ? child.pid : null; }, configFile: path.join(stateOf(e), 'resident.json'),
+      key: () => separate.readKey(keyFile),
+      event: (k, d) => first.event(k, { resident: e.id, ...(d || {}) }),
+      async up() { const h = await separate.call(e.port, '/host/hello', undefined, null, 1500); return h.status === 200 && h.body && h.body.resident && h.body.resident.id === e.id; },
+      start() { if (e.run === 'process' && spawnThem && !child) child = separate.spawnResident(r.configFile, { log: shared.say }); return r; },
+      restart: async () => { if (child) { await child.stop(); child = null; } r.start(); },
+      close: () => (child ? child.stop().then(() => { child = null; }) : Promise.resolve()),
+    };
+    return r;
+  }
+  /** Her key, in her state folder and the front's: made once, when she first runs on her own. */
+  function keysFor(e) {
+    const kf = path.join(keyDir, e.id + '.key');
+    let key = separate.readKey(kf);
+    if (!key) { key = separate.newKey(); separate.writeKey(kf, key); }
+    separate.writeKey(path.join(stateOf(e), 'front.key'), key);
+  }
+  const services = () => require('./services.cjs');
+  /** A service's install and remove steps, written in the front's state folder for the person to run as admin. */
+  const planFor = (e) => {
+    const dir = path.join(first.stateDir, 'services', e.id);
+    return services().writePlan(dir, services().plan({
+      entry: { ...e, state: stateOf(e), root: path.resolve(e.root) }, configFile: path.join(stateOf(e), 'resident.json'),
+      page: opts.page ? path.resolve(opts.page) : null, dir, access: e.access || defaultAccess,
+      // kept out: the host's own records (its keys to each resident), and the homes and records of residents who
+      // aren't walled services themselves (a service resident's are already hers alone)
+      walls: [first.stateDir, path.resolve(first.root), ...reg.filter((x) => x.id !== e.id && x.run !== 'service' && x.root).flatMap((x) => [path.resolve(x.root), stateOf(x)])],
+      ...(opts.person !== undefined ? { person: opts.person } : {}),
+    }));
+  };
+
+  for (const e of reg) {
+    if (!RESIDENT_ID.test(String(e.id)) || residents.has(e.id) || !e.root) { first.event('resident.skipped', { id: String(e.id) }); continue; }
+    try {
+      if (e.run === 'process' || e.run === 'service') residents.set(e.id, remoteResident(e).start());
+      else residents.set(e.id, createResident({ ...common, ...e }, shared));
+    } catch (err) { first.event('resident.unavailable', { id: e.id, why: err.message }); shared.say(`Resident ${e.id}: not available (${err.message}).`); }
+  }
+  const cleanName = (s) => String(s || '').replace(/[\x00-\x1f<>]/g, '').trim().slice(0, 60);
+  const fail = (status, error) => Object.assign(new Error(error), { status });
+  /** Whether a new resident by this id could be made from a client (before the PIN is taken). */
+  function checkNew(id) {
+    id = String(id || '').trim().toLowerCase();
+    if (!RESIDENT_ID.test(id) || RESERVED.has(id)) throw fail(400, 'A resident\'s id is lowercase letters, digits and dashes (up to 40), like "noe" or "jade-vault".');
+    if (residents.has(id)) throw fail(409, `There is already a resident "${id}" on this host.`);
+    if (!homes) throw fail(409, 'This host was started without a folder for new residents (--homes), so none can be made from a client.');
+    const home = path.join(homes, id);
+    if (fs.existsSync(home) && fs.readdirSync(home).length) throw fail(409, `A folder named "${id}" is already there with things in it. A client never takes over a folder; the person can add it on the host itself.`);
+    return { id, home };
+  }
+
+  /**
+   * A new resident. From a client (with the PIN): a new, empty home in `homes`, named by them, without host_shell
+   * (unless she runs as her own service, where the shell is walled off). From the host itself (local: true): may name
+   * an existing folder as her home, and give her the shell.
+   * run: 'inside' (in the host's own process, as before), 'process' (her own process, the host's account), or
+   * 'service' (her own service under her own identity: the person installs it as admin; see services.cjs).
+   */
+  function addResident({ id, name, root, hostShell, local = false, run, access } = {}, by = 'the host') {
+    id = String(id || '').trim().toLowerCase();
+    run = separate.RUNS.includes(run) ? run : defaultRun;
+    let home;
+    if (local && root) {
+      if (!RESIDENT_ID.test(id) || RESERVED.has(id)) throw fail(400, 'A resident\'s id is lowercase letters, digits and dashes (up to 40), like "noe" or "jade-vault".');
+      if (residents.has(id)) throw fail(409, `There is already a resident "${id}" on this host.`);
+      home = path.resolve(root);
+    } else ({ home } = checkNew(id));
+    if (run !== 'inside' && !basePort) throw fail(409, 'A resident in her own process needs her own port, and this host was started without one.');
+    fs.mkdirSync(home, { recursive: true });
+    const ports = [basePort, ...reg.map((e) => e.port)].filter((n) => Number(n) > 0);
+    const entry = {
+      id, name: cleanName(name) || id, root: home, state: local && root ? undefined : path.join(path.dirname(home), id + ' (host)'),
+      port: basePort ? Math.max(...ports) + 1 : null,
+      hostShell: run === 'service' ? hostShell !== false : local ? hostShell !== false : false,
+      run, created: new Date().toISOString(), by: cleanName(by) || 'a device',
+    };
+    if (run === 'service') entry.access = ACCESS.includes(access) ? access : defaultAccess;
+    let r;
+    if (run === 'inside') { r = createResident({ ...common, ...entry }, shared); entry.state = r.stateDir; }
+    else {
+      entry.state = stateOf(entry);
+      keysFor(entry); configFor(entry);
+      if (run === 'service') entry.plan = planFor(entry).dir;
+      r = remoteResident(entry);
+    }
+    reg.push(entry); saveReg();
+    residents.set(id, r);
+    if (run !== 'inside') r.start();
+    first.event('resident.new', { id, by: entry.by, fromClient: !local, run });
+    r.event('resident.new', { id, by: entry.by, fromClient: !local, run });
+    shared.say(`New resident: ${entry.name} (${id})${entry.port ? `, at port ${entry.port}` : ''}${run === 'inside' ? '' : run === 'process' ? ', in her own process' : ', as her own service once it is installed'}.`);
+    tell(r, entry, 'new');
+    return r;
+  }
+  /** host_shell on or off for a resident beyond the first (the person, on the host itself); kept in residents.json. */
+  async function setHostShell(rid, on) {
+    const e = reg.find((x) => x.id === rid);
+    if (!e) throw fail(404, rid === first.id ? `${first.name} is the host's first resident: her host_shell is always on.` : `No resident ${rid}.`);
+    const r = residents.get(rid);
+    if (e.run === 'service') {
+      // before her service is installed, her folder is still the host's to write; after, it's hers (and the admins')
+      if (await r.up()) throw fail(409, `${e.name}'s service is running, so her folder is hers now: run its remove step, change this, and install it again.`);
+      const was = e.hostShell; e.hostShell = !!on;
+      try { configFor(e); } catch (err) { e.hostShell = was; throw fail(409, `${e.name}'s folder is hers now (her service is installed): run its remove step, change this, and install it again.`); }
+      saveReg(); return r;
+    }
+    e.hostShell = !!on; saveReg();
+    if (e.run === 'process') { configFor(e); await r.restart(); } else r.setHostShell(on);
+    return r;
+  }
+  /**
+   * Move a resident beyond the first between the host's own process, her own process, and her own service. A move
+   * away from 'service' waits until the person has run its remove step (her folders are hers until then).
+   */
+  async function setRun(rid, run) {
+    const e = reg.find((x) => x.id === rid);
+    if (!e) throw fail(404, rid === first.id ? `${first.name} is the host's first resident: she stays in the host's own process.` : `No resident ${rid}.`);
+    if (!separate.RUNS.includes(run)) throw fail(400, 'inside, process or service.');
+    if (e.run === run || (!e.run && run === 'inside')) return residents.get(rid);
+    if (run !== 'inside' && !e.port) throw fail(409, 'She needs her own port for that, and this host was started without one.');
+    const old = residents.get(rid);
+    if (e.run === 'service' && await old.up()) throw fail(409, `${e.name}'s service is still running: run its remove step first (as admin), then move her.`);
+    if (old.remote) await old.close(); else { old.close(); const s = servers.get(rid); if (s) { await closeServer(s); servers.delete(rid); } }
+    const was = e.run || 'inside';
+    e.run = run;
+    // as her own service, her shell is walled off from the other homes: so she has it (the person can turn it off)
+    if (run === 'service') { e.hostShell = true; if (!ACCESS.includes(e.access)) e.access = defaultAccess; }
+    let r;
+    if (run === 'inside') r = createResident({ ...common, ...e }, shared);
+    else { e.state = stateOf(e); keysFor(e); configFor(e); if (run === 'service') e.plan = planFor(e).dir; r = remoteResident(e); }
+    saveReg(); residents.set(rid, r);
+    if (run !== 'inside') r.start();
+    first.event('resident.run', { id: rid, from: was, to: run });
+    tell(r, e, 'moved');
+    return r;
+  }
+  /** How the person reaches a service resident's home: through it ('person'), or a doorstep beside it. Before install. */
+  async function setAccess(rid, access) {
+    const e = reg.find((x) => x.id === rid);
+    if (!e || e.run !== 'service') throw fail(404, `${rid} isn't set to run as her own service (run ${rid} service).`);
+    if (!ACCESS.includes(access)) throw fail(400, 'person or doorstep.');
+    if (await residents.get(rid).up()) throw fail(409, `${e.name}'s service is running: run its remove step first (as admin), then change this and install again.`);
+    const was = e.access; e.access = access;
+    const p = planFor(e);
+    if (!p.written) { e.access = was; throw fail(409, p.why); }
+    saveReg(); first.event('resident.access', { id: rid, access });
+    return p;
+  }
+  const entryOf = (rid) => reg.find((e) => e.id === rid) || {};
+  const residentList = () => [...residents.values()].map((r) => ({ id: r.id, name: r.name, port: r.livePort || entryOf(r.id).port || (r === first ? basePort : null), hostShell: r.hostShell, run: r === first ? 'inside' : entryOf(r.id).run || 'inside', ...(entryOf(r.id).access ? { access: entryOf(r.id).access } : {}), first: r === first }));
+
+  // ---- a fresh client asking for a resident that will run as her own service: the person says yes on the host ----
+  const tickets = new Map(); // ticket → { id, name, device, state: waiting|approved|declined, at }
+  const TICKET_MS = 24 * 3600e3;
+  const sweep = () => { for (const [t, v] of tickets) if (Date.now() - v.at > TICKET_MS) tickets.delete(t); };
+  const waiting = () => { sweep(); return [...tickets.values()].filter((v) => v.state === 'waiting').map(({ id, name, device, at }) => ({ id, name, device, asked: new Date(at).toISOString() })); };
+  function answer(rid, yes) {
+    sweep();
+    const t = [...tickets.entries()].find(([, v]) => v.id === rid && v.state === 'waiting');
+    if (!t) throw fail(404, `No one is waiting for a resident "${rid}".`);
+    if (!yes) { t[1].state = 'declined'; first.event('resident.declined', { id: rid }); return null; }
+    const r = addResident({ id: rid, name: t[1].name, run: 'service' }, t[1].device);
+    t[1].state = 'approved';
+    return r;
+  }
+  /** Pair the client that asked with a resident in her own process, once she answers (her process makes the key). */
+  async function pairRemote(r, device, waitMs = 15000) {
+    const until = Date.now() + waitMs;
+    for (;;) {
+      if (await r.up()) {
+        const p = await separate.call(entryOf(r.id).port, '/host/front/pair', { name: device }, r.key());
+        if (p.status === 200) return p.body;
+        return null;
+      }
+      if (Date.now() > until) return null;
+      await new Promise((ok) => setTimeout(ok, 300));
+    }
+  }
+
+  const send = (res, status, body, headers = {}) => {
+    res.writeHead(status, { 'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
+    res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  };
+  const fromElsewhere = (req) => { const s = String(req.headers['sec-fetch-site'] || ''); return s && s !== 'same-origin' && s !== 'none'; };
+  const readJson = (req) => new Promise((resolve) => { const parts = []; let n = 0; req.on('data', (d) => { n += d.length; if (n <= 8192) parts.push(d); }); req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch { resolve({}); } }); req.on('error', () => resolve({})); });
+
+  /** Tend a resident: in this process directly, or in hers over this machine with her key. */
+  async function tendOf(rid, op, args, by) {
+    const r = residents.get(rid); if (!r) throw fail(404, `No island "${rid}".`);
+    if (!r.remote) return op === 'view' ? r.tend.view() : r.tend.act(op, args, by);
+    const t = await separate.call(entryOf(rid).port, '/host/front/tend', { op, args, by }, r.key(), 8000);
+    if (t.status === 0) throw fail(503, `${r.name} isn\u2019t running right now.`);
+    if (t.status !== 200) throw fail(t.status, (t.body && t.body.error) || 'She didn\u2019t take that.');
+    return t.body;
+  }
+  const servicePlan = (rid) => { const e = reg.find((x) => x.id === rid); if (!e || e.run !== 'service') throw fail(404, `${rid} isn't set to run as her own service (run ${rid} service).`); return planFor(e); };
+  // the host's own page for everything its window does (harbor.cjs): the front only
+  const harbor = front ? null : createHarbor({
+    first, stateDir: first.stateDir, pins, version: VERSION, residents: () => residentList(), resident: (rid) => residents.get(rid) || null,
+    entryOf, addResident, setRun, setHostShell, setAccess, waiting, answer, servicePlan, tendOf, send, readJson, fromElsewhere,
+    trustNets: shared.trustNets, elevate: opts.elevate,
+  });
+
+  async function route(defaultId, req, res) {
+    const url = new URL(req.url || '/', 'http://host');
+    const p = url.pathname;
+    const here = residents.get(defaultId) || first;
+    try {
+      if (harbor && (defaultId === first.id) && await harbor(req, res, url)) return;
+      // ---- between the front and a resident in her own process: this machine only, with her key ----
+      if (p === '/host/front/pin' && req.method === 'POST' && !front) {
+        const b = await readJson(req);
+        const r = residents.get(String(b.id || ''));
+        if (!r || !r.remote || !separate.keyOk(req, r.key())) { first.event('refused.front', { path: p }); return send(res, 403, { error: 'Not for you.' }); }
+        const t = pins.take(b.code);
+        return t.ok ? send(res, 200, { ok: true }) : send(res, t.status, t.body);
+      }
+      if (p === '/host/front/tend' && req.method === 'POST' && front) {
+        if (!separate.keyOk(req, front.key)) { first.event('refused.front', { path: p }); return send(res, 403, { error: 'Not for you.' }); }
+        const b = await readJson(req);
+        try { return send(res, 200, b.op === 'view' ? first.tend.view() : await first.tend.act(b.op, b.args || {}, String(b.by || 'the keeper').slice(0, 60))); }
+        catch (e) { return send(res, e.status || 500, { error: e.message }); }
+      }
+      if (p === '/host/front/pair' && req.method === 'POST' && front) {
+        if (!separate.keyOk(req, front.key)) { first.event('refused.front', { path: p }); return send(res, 403, { error: 'Not for you.' }); }
+        const b = await readJson(req);
+        return send(res, 200, first.pairNow(b.name).body);
+      }
+      // ---- the residents themselves: who lives here, and a new one ----
+      if (p === '/host/residents/wait' && req.method === 'GET' && !front) {
+        if (fromElsewhere(req)) return send(res, 403, { error: 'Only pages from this host may ask it.' });
+        sweep();
+        const t = tickets.get(String(url.searchParams.get('ticket') || ''));
+        if (!t) return send(res, 404, { error: 'No such request, or it has run out (a day).' });
+        if (t.state === 'declined') return send(res, 410, { error: 'The person at the host said no to this one.' });
+        if (t.state === 'waiting') return send(res, 202, { waiting: 'for the person at the host to say yes' });
+        const r = residents.get(t.id);
+        const paired = r && await pairRemote(r, t.device, 0);
+        if (!paired) return send(res, 202, { waiting: 'for her service to be installed and started' });
+        tickets.delete(url.searchParams.get('ticket'));
+        return send(res, 200, { resident: residentList().find((x) => x.id === r.id), ...paired });
+      }
+      if (p === '/host/residents') {
+        if (fromElsewhere(req)) { here.event('refused.cross-site', { path: p }); return send(res, 403, { error: 'Only pages from this host may ask it.' }); }
+        const where = requestPlace(req, shared.trustNets);
+        if (req.method === 'GET') {
+          const dev = here.deviceOf(req);
+          if (!dev) return send(res, 401, { error: 'This device is not paired with the host.' });
+          if (!mayChange(where)) return send(res, 403, { error: "Who lives on this host can only be seen from the house's own network or the tailnet." });
+          return send(res, 200, residentList().map((r) => ({ ...r, you: r.id === here.id })));
+        }
+        if (req.method === 'POST') {
+          // a fresh client with no backup: the host's PIN (the person, at the host) is the yes for a new home
+          if (!mayChange(where)) { here.event('refused.settings-from-elsewhere', { path: p, via: where.via }); return send(res, 403, { error: "A new resident can only be made from the house's own network or the tailnet." }); }
+          const b = await readJson(req);
+          if (defaultRun === 'service' && !front) {
+            // her own service needs the person at the host to install it, as admin: so the PIN asks, and they say yes there
+            let id; try { ({ id } = checkNew(b.id)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+            if ([...tickets.values()].some((v) => v.id === id && v.state === 'waiting')) return send(res, 409, { error: `Someone is already waiting for a resident "${id}".` });
+            const t = await pins.take(b.pin);
+            if (!t.ok) return send(res, t.status, t.body);
+            const ticket = crypto.randomBytes(24).toString('base64url');
+            tickets.set(ticket, { id, name: cleanName(b.name) || id, device: cleanName(b.device) || 'a device', state: 'waiting', at: Date.now() });
+            first.event('resident.asked', { id });
+            shared.say(`A device asks for a new resident: ${cleanName(b.name) || id} (${id}), as her own service. Type "approve ${id}" (or "decline ${id}").`);
+            return send(res, 202, { waiting: 'for the person at the host to say yes, and install her service', ticket, ask: `/host/residents/wait?ticket=${ticket}` });
+          }
+          const t = await pins.take(b.pin);
+          if (!t.ok) return send(res, t.status, t.body);
+          let r;
+          try { r = addResident({ id: b.id, name: b.name }, b.device); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+          const paired = r.remote ? await pairRemote(r, b.device) : r.pairNow(b.device).body;
+          if (!paired) return send(res, 202, { resident: residentList().find((x) => x.id === r.id), waiting: 'She is made, but her process hasn\'t answered yet: pair with her at /pair on her own address.' });
+          return send(res, 200, { resident: residentList().find((x) => x.id === r.id), ...paired });
+        }
+        return send(res, 405, { error: 'GET to list, POST to make a new one.' });
+      }
+      // ---- one resident by name, from any of the host's addresses (app clients) ----
+      const m = /^\/r\/([^/]+)(\/.*)?$/.exec(p);
+      if (m) {
+        const r = residents.get(m[1]);
+        if (!r) return send(res, 404, { error: 'No resident by that name on this host.' });
+        const rest = m[2] || '/';
+        // her pages belong at her own address, so a browser keeps her key and storage apart from everyone else's
+        if (req.method === 'GET' && PAGE_PATHS.has(rest)) {
+          const port = residentList().find((x) => x.id === r.id).port;
+          if (!port) return send(res, 409, `${r.name}'s pages are at her own address, and the host hasn't opened one for her yet.`);
+          const hostName = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, '');
+          return send(res, 302, '', { Location: `http://${hostName}:${port}${rest}${url.search}` });
+        }
+        // in her own process or service: passed on to her, at her port on this machine
+        if (r.remote) return separate.proxy(req, res, entryOf(r.id).port, rest + url.search);
+        req.url = rest + url.search;
+        return r.handle(req, res);
+      }
+      return here.handle(req, res);
+    } catch (e) {
+      return send(res, 500, { error: e && e.message ? e.message : String(e) });
+    }
+  }
+
+  const servers = new Map();
+  const closeServer = (s) => new Promise((ok) => { if (!s.listening) return ok(); if (s.closeAllConnections) s.closeAllConnections(); s.close(() => ok()); });
+  /** The server for one resident's own address: everything there is hers, without the /r/<id> prefix. */
+  function serverFor(rid) {
+    if (!residents.has(rid)) throw new Error(`No resident ${rid}.`);
+    if (residents.get(rid).remote) throw new Error(`${rid} runs in her own process, which opens her own address.`);
+    if (!servers.has(rid)) {
+      const s = http.createServer((q, w) => { route(rid, q, w); });
+      s.on('listening', () => { const a = s.address(); if (a && typeof a === 'object' && residents.get(rid)) residents.get(rid).livePort = a.port; });
+      servers.set(rid, s);
+    }
+    return servers.get(rid);
+  }
+  const server = serverFor(first.id);
+
+  const { id: _id, name: _name, handle: _h, deviceOf: _d, pairNow: _p, livePort: _l, close: _c, hostShell: _s, setHostShell: _ss, ...firstApi } = first;
+  return {
+    ...firstApi,
+    id: first.id, name: first.name, server, newPin: pins.newPin, VERSION,
+    residents: residentList,
+    resident: (rid) => residents.get(rid) || null,
+    addResident,
+    setHostShell,
+    setRun,
+    setAccess,
+    /** Fresh clients waiting for the person's yes to a resident as her own service; and that yes (or no). */
+    waiting,
+    approve: (rid) => answer(rid, true),
+    decline: (rid) => { answer(rid, false); },
+    /** Her service's install and remove steps, written again (the person runs them as admin). */
+    servicePlan,
+    serverFor,
+    /** Called with (resident, entry, 'new' | 'moved') for each resident made or moved while the host runs. */
+    onResident: (f) => listeners.push(f),
+    close: async () => {
+      await Promise.all([...residents.values()].map((r) => r.close()));
+      await Promise.all([...servers.values()].map(closeServer));
+    },
+  };
+}
+
+module.exports = { createHomeHost, createResident, findShell, VERSION };

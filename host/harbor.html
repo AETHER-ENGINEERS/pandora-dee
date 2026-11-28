@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor</title>
+<style>
+  /* The Harbor: the host's own page. Words from Pandora's ISLANDS lexicon; the technical names in parentheses. */
+  :root {
+    --accent: #BD72F3; --accent-soft: #bd72f333; --accent-glow: #bd72f366;
+    --sea-top: #f4eefb; --sea-mid: #e6eef4; --sea-deep: #d5e4ea; --stars: 0;
+    --ink: #2a2236; --muted: #6f6580; --card: #ffffffcc; --card-line: #2a223614; --sand: #f7f1e8;
+    --ok: #3fae7f; --low: #a59fb5; --warn: #c98a2e;
+    --ease: cubic-bezier(.2, .8, .2, 1); --slow: 900ms; --mid: 520ms;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --sea-top: #120e1d; --sea-mid: #121a2a; --sea-deep: #0c1a22; --ink: #efe9f7; --muted: #a59fb5;
+      --card: #1b1529cc; --card-line: #efe9f71a; --sand: #241c33; --low: #6f6580; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --sea-top: #120e1d; --sea-mid: #121a2a; --sea-deep: #0c1a22; --ink: #efe9f7; --muted: #a59fb5;
+    --card: #1b1529cc; --card-line: #efe9f71a; --sand: #241c33; --low: #6f6580; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font: 16px/1.6 var(--sans); color: var(--ink); background: var(--sea-mid);
+    background-image: linear-gradient(180deg, var(--sea-top), var(--sea-mid) 45%, var(--sea-deep));
+    background-attachment: fixed; overflow-x: hidden; transition: background-color var(--slow) var(--ease);
+  }
+  /* the sea itself: slow waves, and stars that come out as a journey goes on (toward the archipelago and beyond) */
+  .sky { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .stars { position: absolute; inset: 0; opacity: var(--stars); transition: opacity 1.6s var(--ease);
+    background-image: radial-gradient(1px 1px at 12% 18%, var(--accent) 50%, transparent 51%), radial-gradient(1px 1px at 72% 12%, var(--ink) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 40% 30%, var(--accent) 50%, transparent 51%), radial-gradient(1px 1px at 86% 36%, var(--ink) 50%, transparent 51%),
+      radial-gradient(1px 1px at 22% 44%, var(--ink) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 58% 8%, var(--ink) 50%, transparent 51%),
+      radial-gradient(1px 1px at 92% 22%, var(--accent) 50%, transparent 51%), radial-gradient(1px 1px at 6% 32%, var(--accent) 50%, transparent 51%); }
+  /* night (the default): the painted sky, dimmed enough to read over, with live stars twinkling on it */
+  .night { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s var(--ease);
+    background: linear-gradient(180deg, #0b0916b3 0%, #0b09168c 38%, #0b0916bf 72%, #0b0916eb 100%), url(/host/harbor/art/sky.jpg) center 30% / cover no-repeat; }
+  #twinkle { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s var(--ease); }
+  :root[data-theme="dark"] .night, :root[data-theme="dark"] #twinkle { opacity: 1; }
+  /* day: a painted clear sky over a coral sea, clouds drifting, sea creatures swimming through the shallows */
+  .day { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s var(--ease);
+    background: linear-gradient(180deg, #ffffff73 0%, #ffffff40 34%, #f6fbfc59 62%, #f6fbfca6 100%), url(/host/harbor/art/day.jpg) center 35% / cover no-repeat; }
+  :root[data-theme="light"] .day { opacity: 1; }
+  :root[data-theme="light"] .stars { display: none; }
+  :root[data-theme="light"] .waves { opacity: .3; }
+  :root[data-theme="light"] .card { background: #ffffffb8; }
+  .clouds, .shallows { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.4s var(--ease); }
+  :root[data-theme="light"] .clouds, :root[data-theme="light"] .shallows { opacity: 1; }
+  .cloud { position: absolute; left: 0; width: var(--w); opacity: var(--o); animation: drift-across var(--t) linear infinite; animation-delay: var(--d); }
+  @keyframes drift-across { from { transform: translateX(-30vw); } to { transform: translateX(120vw); } }
+  /* each creature: an outer swim across the shallows, an inner gentle rise and fall */
+  .swim { position: absolute; left: 0; top: var(--y); animation: swim-across var(--t) linear infinite; animation-delay: var(--d); }
+  .swim.back { animation-name: swim-back; }
+  .swim .bob { display: block; width: var(--w); animation: bob var(--b, 6s) ease-in-out infinite; opacity: .8; }
+  .swim.back .bob { transform: scaleX(-1); }
+  .swim.back .bob img { transform: scaleX(-1); }
+  .swim .bob img { width: 100%; display: block; }
+  @keyframes swim-across { from { transform: translateX(-25vw); } to { transform: translateX(120vw); } }
+  @keyframes swim-back { from { transform: translateX(120vw); } to { transform: translateX(-25vw); } }
+  .rise { position: absolute; left: var(--x); bottom: 0; width: var(--w); animation: rise-up var(--t) ease-in-out infinite; animation-delay: var(--d); opacity: .85; }
+  @keyframes rise-up { 0% { transform: translateY(20vh); opacity: 0; } 15% { opacity: .85; } 85% { opacity: .85; } 100% { transform: translateY(-38vh); opacity: 0; } }
+  /* at night, only the jellyfish, glowing */
+  .glowing { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.4s var(--ease); }
+  :root[data-theme="dark"] .glowing { opacity: 1; }
+  .glowing .rise { filter: drop-shadow(0 0 12px #bd72f3aa) brightness(1.1); opacity: .7; }
+  :root[data-theme="dark"] .waves { opacity: .25; }
+  :root[data-theme="dark"] .stars { display: none; }
+  :root[data-theme="dark"] .card { background: #17122599; }
+  .waves { position: absolute; left: -10%; right: -10%; bottom: -2px; height: 34vh; opacity: .55; }
+  .waves path { fill: var(--accent-soft); }
+  .waves .w2 { fill: #7fb8c833; animation: drift 26s ease-in-out infinite alternate; }
+  .waves .w1 { animation: drift 34s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); } 50% { box-shadow: 0 0 0 8px transparent; } }
+
+  main { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 28px 20px 120px; }
+  header.top { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  header.top h1 { font: 600 28px/1.2 var(--serif); margin: 0; letter-spacing: .2px; }
+  header.top .sub { color: var(--muted); font-size: 14px; }
+  header.top .grow { flex: 1; }
+  .icon { width: 1.25em; height: 1.25em; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; }
+  .icon.big { width: 44px; height: 44px; color: var(--accent); }
+  .ghost { background: none; border: 1px solid var(--card-line); color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; transition: background .3s var(--ease), border-color .3s; }
+  .ghost:hover { border-color: var(--accent); background: var(--accent-soft); }
+  button.sail { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 22px; font: 600 15px var(--sans); cursor: pointer; box-shadow: 0 6px 20px -8px var(--accent); transition: transform .25s var(--ease), box-shadow .25s var(--ease), opacity .25s; }
+  button.sail:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -10px var(--accent); }
+  button.sail:disabled { opacity: .45; cursor: default; transform: none; }
+  button:focus-visible, input:focus-visible, .choice:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* screens drift in and out like weather */
+  .screen { visibility: visible; transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease), filter var(--mid) var(--ease), visibility 0s; }
+  /* once faded, really gone: a hidden screen's frosted cards would otherwise still blur what lies beneath */
+  .screen.away { visibility: hidden; transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease), filter var(--mid) var(--ease), visibility 0s linear var(--mid); opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); pointer-events: none; position: absolute; inset: 0 20px auto; }
+  .note { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--card-line); border-radius: 22px; padding: 22px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+  /* lighting the lantern (the keeper pairs) */
+  .lantern { max-width: 460px; margin: 2vh auto 0; text-align: center; }
+  .lantern h2, .journey h2, .shore h2 { font: 600 24px/1.25 var(--serif); margin: 10px 0 6px; }
+  .pinbox { display: flex; gap: 8px; justify-content: center; margin: 20px 0 14px; }
+  .pinbox input { width: 180px; text-align: center; font: 600 26px/1 var(--sans); letter-spacing: 8px; padding: 12px; border-radius: 16px; border: 1px solid var(--card-line); background: var(--sand); color: var(--ink); }
+  input.line { width: 100%; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--card-line); background: var(--sand); color: var(--ink); font: inherit; }
+  label.small { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+
+  /* the archipelago: each island on the sea */
+  .seahead { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 4px; }
+  .seahead h2 { font: 600 20px var(--serif); margin: 0; }
+  .archipelago { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px 24px; margin-top: 18px; }
+  .island { position: relative; text-align: left; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; transition: transform .5s var(--ease); }
+  .island:nth-child(3n+2) { margin-top: 26px; } .island:nth-child(3n) { margin-top: 10px; }
+  .island:hover { transform: translateY(-4px); }
+  .island .land { display: none; position: relative; height: 128px; border-radius: 52% 48% 46% 54% / 58% 52% 48% 42%; background: radial-gradient(120% 90% at 30% 25%, var(--sand), transparent 70%), var(--card);
+    border: 1px solid var(--card-line); display: grid; place-items: center; animation: bob 7s ease-in-out infinite; transition: border-radius 1.2s var(--ease), box-shadow .6s var(--ease); }
+  .island:nth-child(2n) .land { animation-duration: 8.5s; border-radius: 46% 54% 58% 42% / 50% 44% 56% 50%; }
+  .island:hover .land { border-radius: 50% 50% 50% 50% / 52% 52% 48% 48%; box-shadow: 0 18px 40px -22px var(--accent); }
+  .island .land .icon { width: 50px; height: 50px; color: var(--accent); }
+  .island .tide { position: absolute; top: 14px; right: 18%; width: 10px; height: 10px; border-radius: 50%; background: var(--low); }
+  .island .tide.up { background: var(--ok); animation: glow 3.2s ease-in-out infinite; }
+  .island .name { font: 600 17px var(--serif); margin: 12px 4px 0; }
+  .island .where { font-size: 13px; color: var(--muted); margin: 0 4px; }
+  .island.new .land { border-style: dashed; background: transparent; }
+  .island.arriving .land { animation: arrive 1.4s var(--ease) both, bob 7s ease-in-out 1.4s infinite; }
+  @keyframes arrive { from { transform: scale(.3) translateY(30px); opacity: 0; filter: blur(6px); } to { transform: none; opacity: 1; filter: none; } }
+
+  /* at the reef: fresh ferries asking for a home */
+  .reef { margin-top: 34px; display: grid; gap: 12px; }
+  .ask { display: flex; align-items: center; gap: 14px; animation: arrive .9s var(--ease) both; }
+  .ask .grow { flex: 1; }
+
+  /* her shore: one island, drawn out from the side */
+  .veil { position: fixed; inset: 0; background: #0b091233; backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity var(--mid) var(--ease); z-index: 5; }
+  .veil.on { opacity: 1; pointer-events: auto; }
+  .shore { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 6; overflow-y: auto; padding: 26px 24px 60px;
+    background: var(--sea-top); border-left: 1px solid var(--card-line); box-shadow: -30px 0 60px -40px #0008;
+    transform: translateX(104%); transition: transform var(--slow) var(--ease); }
+  .shore.on { transform: none; }
+  .shore section { margin-top: 22px; }
+  .shore h3 { font: 600 15px var(--sans); margin: 0 0 8px; letter-spacing: .2px; }
+  .choices { display: grid; gap: 10px; }
+  .choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); cursor: pointer; transition: border-color .35s var(--ease), background .35s var(--ease), transform .35s var(--ease); }
+  .choice:hover { transform: translateX(2px); }
+  .choice input { position: absolute; opacity: 0; pointer-events: none; }
+  .choice .icon { width: 28px; height: 28px; color: var(--muted); flex: none; margin-top: 2px; transition: color .35s, transform .6s var(--ease); }
+  .choice.on { border-color: var(--accent); background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--card); }
+  .choice.on .icon { color: var(--accent); transform: rotate(-6deg) scale(1.08); }
+  .choice b { display: block; font-weight: 600; }
+  .choice small { color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  details.steps summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  details.steps pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 ui-monospace, Consolas, monospace; background: var(--sand); border-radius: 12px; padding: 12px; max-height: 260px; overflow: auto; }
+  .switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .switch .track { width: 46px; height: 26px; border-radius: 999px; background: var(--card-line); position: relative; transition: background .4s var(--ease); flex: none; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0003; transition: transform .45s var(--ease); }
+  .switch input { position: absolute; opacity: 0; }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+
+  /* a new island: a journey from a seed outward; each step a little further toward the archipelago */
+  .journey { max-width: 640px; margin: 4vh auto 0; }
+  .path { display: flex; justify-content: space-between; align-items: center; margin: 0 6px 24px; position: relative; }
+  .path::before { content: ""; position: absolute; left: 18px; right: 18px; top: 50%; height: 1px; background: var(--card-line); }
+  .path .stone { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--sea-top); border: 1px solid var(--card-line); color: var(--muted); transition: all .7s var(--ease); }
+  .path .stone.done { color: var(--accent); border-color: var(--accent-soft); }
+  .path .stone.now { color: #fff; background: var(--accent); border-color: var(--accent); transform: scale(1.18); box-shadow: 0 8px 22px -8px var(--accent); }
+  .path .stone .icon { width: 20px; height: 20px; }
+  .stage { display: grid; } /* every step in one cell: the stage is as tall as its tallest step, and nothing overlaps */
+  .step { grid-area: 1 / 1; transition: opacity var(--mid) var(--ease), transform var(--slow) var(--ease), filter var(--mid); }
+  .step.before { opacity: 0; transform: translateX(-40px) scale(.98); filter: blur(3px); pointer-events: none; }
+  .step.after { opacity: 0; transform: translateX(40px) scale(.98); filter: blur(3px); pointer-events: none; }
+  .step .glyph { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: var(--accent-soft); margin-bottom: 6px; }
+  .step .glyph .icon { width: 40px; height: 40px; color: var(--accent); animation: bob 5s ease-in-out infinite; }
+  .step .lede { color: var(--muted); margin: 0 0 14px; }
+  .nav { display: flex; justify-content: space-between; margin-top: 22px; }
+
+  .bottle { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 30px); opacity: 0; z-index: 9; max-width: min(560px, calc(100vw - 32px));
+    background: var(--ink); color: var(--sea-top); padding: 12px 18px; border-radius: 16px; font-size: 14px; transition: all .6s var(--ease); pointer-events: none; }
+  .bottle.on { transform: translate(-50%, 0); opacity: 1; }
+  .pin { font: 700 44px/1 var(--sans); letter-spacing: 10px; color: var(--accent); margin: 10px 0 4px; }
+  .hidden { display: none !important; }
+  /* the paintings (made for this page): lifted off their paper, so they float on the page's own sea */
+  .art { display: block; max-width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+  :root[data-theme="dark"] .art { filter: brightness(.9) saturate(.95); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art { filter: brightness(.9) saturate(.95); } }
+  .hero { position: relative; margin: -10px auto -18px; max-height: 520px; overflow: hidden; display: grid; place-items: center; }
+  .hero img { width: min(920px, 100%); animation: hero-in 1.8s var(--ease) both; }
+  .hero { transition: max-height 1s var(--ease), opacity .8s var(--ease), margin .8s var(--ease); }
+  body[data-screen="isleScreen"] .hero, body[data-screen="journeyScreen"] .hero { max-height: 0; opacity: 0; margin: 0 auto; }
+  @keyframes hero-in { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+  .island .scene { position: relative; height: 240px; display: grid; place-items: end center; }
+  .island .scene::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 6px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, #2a223622, transparent); z-index: 0; }
+  .island .scene .art { position: relative; z-index: 1; width: 260px; animation: bob 7s ease-in-out infinite; transition: transform .7s var(--ease), filter .7s var(--ease); }
+  .island:nth-child(2n) .scene .art { animation-duration: 8.6s; }
+  .island:nth-child(3n) .scene .art { animation-duration: 9.4s; animation-delay: -2s; }
+  .island:hover .scene .art { transform: scale(1.05) rotate(-1deg); }
+  .island .name .tide { position: static; display: inline-block; vertical-align: middle; margin: -2px 8px 0 0; width: 9px; height: 9px; }
+  .island.new .scene .art { width: 150px; opacity: .55; filter: saturate(.6); }
+  .island.new:hover .scene .art { opacity: .95; filter: none; }
+  .island.arriving .scene .art { animation: arrive 1.6s var(--ease) both, bob 7s ease-in-out 1.6s infinite; }
+  .island .name, .island .where { text-align: center; }
+  .painted { width: 150px; margin: 0 auto 4px; animation: bob 6s ease-in-out infinite; }
+  .step .glyph.paint { width: 150px; height: 150px; background: none; border-radius: 0; }
+  .step .glyph.paint .art { width: 150px; transition: opacity .6s var(--ease), transform .8s var(--ease); animation: bob 6s ease-in-out infinite; }
+  .shore .portrait { width: 200px; margin: 10px 0 0 -8px; animation: arrive 1s var(--ease) both, bob 7s ease-in-out 1s infinite; }
+  .card .thumb { width: 92px; flex: none; }
+  /* ---- her island: the whole land, its regions, and the places in each ---- */
+  .land-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 24px; align-items: start; margin-top: 10px; }
+  .land-stage { position: relative; aspect-ratio: 1536 / 896; border-radius: 26px; overflow: hidden; background: var(--sand);
+    box-shadow: 0 30px 70px -40px #000a, inset 0 0 0 1px var(--card-line); }
+  .land-view, .region-view { position: absolute; inset: 0; }
+  .land-view img, .region-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .land-view img { transition: transform 1.15s cubic-bezier(.45, 0, .2, 1), filter 1.15s; transform-origin: 50% 50%; }
+  .land-view.diving img { filter: blur(1.5px) saturate(1.1); }
+  .region-view { opacity: 0; transition: opacity .7s var(--ease); pointer-events: none; }
+  .region-view.on { opacity: 1; pointer-events: auto; }
+  .region-view img { transform: scale(1.12); transition: transform 1.6s var(--ease); }
+  .region-view.on img { transform: none; animation: drift-scene 26s ease-in-out 1.6s infinite alternate; }
+  @keyframes drift-scene { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.05) translate(-1%, -.6%); } }
+  .land-view .sign, .region-view .sign { z-index: 2; }
+  .sign.building { border-style: dashed; }
+  .sign.building::before { background: var(--muted); animation: none; }
+  :root[data-theme="dark"] .land-stage img { filter: brightness(.82) saturate(.95); }
+  .isle-panel .places { display: grid; gap: 8px; margin-top: 12px; }
+  .isle-panel .places button { text-align: left; }
+  .isle-panel .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; margin: 8px 0; }
+  .isle-panel .kv span:nth-child(odd) { color: var(--muted); }
+  .isle-panel ul.plain { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-size: 14px; }
+  .isle-panel ul.plain li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 12px; background: var(--sand); }
+  .isle-panel .scaffold { border: 1px dashed var(--card-line); border-radius: 14px; padding: 12px 14px; color: var(--muted); font-size: 14px; }
+  .isle-panel input.line { margin-top: 6px; }
+  @media (max-width: 900px) { .land-grid { grid-template-columns: 1fr; } }
+  /* ---- the open sea: a world you pan and sail across ---- */
+  body[data-screen="worldScreen"] main { max-width: none; padding: 0; }
+  body[data-screen="worldScreen"] header.top { position: fixed; left: 0; right: 0; top: 0; z-index: 4; padding: 18px 22px; pointer-events: none; }
+  body[data-screen="worldScreen"] header.top > * { pointer-events: auto; }
+  body[data-screen="worldScreen"] .hero { max-height: 0; opacity: 0; margin: 0 auto; }
+  #worldScreen, #worldScreen.away { transform: none !important; filter: none !important; } /* the sea fades, but never moves: its frame is the window */
+  #worldScreen.away { position: fixed; inset: 0; }
+  body[data-screen="worldScreen"] header.top { background: linear-gradient(180deg, var(--sea-top) 10%, transparent); padding-bottom: 40px; }
+  .frame { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .frame.dragging { cursor: grabbing; }
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform;
+    background: #2f6f9a url(/host/harbor/art/seamap.jpg) 0 0 / 100% 100% no-repeat; }
+  .world::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 30%, #0b091630 100%); }
+  /* night: only the water darkens; the islands keep a little light of their own */
+  :root[data-theme="dark"] .world { background-image: linear-gradient(#0a0c22d9, #120e2ad1), url(/host/harbor/art/seamap.jpg); background-size: 100% 100%; }
+  :root[data-theme="dark"] .world .land-art, :root[data-theme="dark"] .world .town-art { filter: brightness(.78) saturate(.9) drop-shadow(0 0 18px #bd72f322); }
+  .landmark { position: absolute; transform: translate(-50%, -50%); text-align: center; cursor: pointer; }
+  .landmark .land-art, .landmark .town-art { display: block; width: 100%; pointer-events: none; animation: bob 11s ease-in-out infinite; }
+  .landmark:nth-child(2n) .land-art { animation-duration: 13s; }
+  .landmark .tag { display: inline-flex; align-items: center; gap: 7px; margin-top: -6px; padding: 5px 13px; border-radius: 999px; white-space: nowrap;
+    background: var(--card); border: 1px solid var(--card-line); color: var(--ink); font: 600 calc(13px / var(--z, 1)) var(--sans); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: border-color .3s, box-shadow .3s; }
+  .landmark[data-go="town"] .tag { margin-top: -80px; }
+  .landmark:hover .tag, .landmark.here .tag { border-color: var(--accent); box-shadow: 0 10px 26px -14px var(--accent); }
+  .landmark .tag .tide { position: static; width: calc(9px / var(--z, 1)); height: calc(9px / var(--z, 1)); }
+  .landmark .tag small { color: var(--muted); font-weight: 500; }
+  .town-sign { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--card-line); color: var(--ink); font: 600 calc(12px / var(--z, 1)) var(--sans); white-space: nowrap; cursor: pointer;
+    opacity: 0; transition: opacity .6s var(--ease), border-color .3s; pointer-events: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .town-sign::before { content: ""; width: calc(8px / var(--z, 1)); height: calc(8px / var(--z, 1)); border-radius: 50%; background: var(--accent); animation: glow 3s ease-in-out infinite; }
+  .world.near-town .town-sign { opacity: 1; pointer-events: auto; }
+  .town-sign:hover, .town-sign.on { border-color: var(--accent); }
+  /* clouds that pass between you and the sea, slower than the sea itself (parallax) */
+  .highclouds { position: absolute; left: 0; top: 0; width: 3200px; height: 2400px; pointer-events: none; opacity: .5; will-change: transform; }
+  .highclouds img { position: absolute; width: var(--w); }
+  :root[data-theme="dark"] .highclouds { opacity: .12; }
+  .hud { position: fixed; right: 18px; bottom: 18px; z-index: 4; display: flex; flex-direction: column; gap: 8px; }
+  .hud .ghost { background: var(--card); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .hud .row { gap: 8px; justify-content: flex-end; }
+  .voyage { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -10px); opacity: 0; z-index: 4; pointer-events: none;
+    background: var(--card); border: 1px solid var(--card-line); border-radius: 999px; padding: 6px 16px; font-size: 13px; color: var(--muted); transition: all .5s var(--ease); backdrop-filter: blur(8px); }
+  .voyage.on { opacity: 1; transform: translate(-50%, 0); }
+  .placecard { position: fixed; left: 22px; bottom: 22px; z-index: 5; width: min(440px, calc(100vw - 44px)); max-height: min(70vh, 640px); overflow: auto;
+    transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .6s var(--ease), opacity .5s var(--ease); }
+  .placecard.on { transform: none; opacity: 1; pointer-events: auto; }
+  .placecard h3 { font: 600 20px var(--serif); margin: 0 0 6px; display: flex; gap: 10px; align-items: center; }
+  .placecard .x { position: absolute; right: 12px; top: 10px; }
+  @media (max-width: 560px) { .placecard { left: 12px; right: 12px; bottom: 76px; width: auto; } .hud { right: 12px; bottom: 12px; flex-direction: row; } }
+  /* her island: travelled to from the sea, big, with signposts on the island itself */
+  .isle-top { display: flex; align-items: center; gap: 16px; margin: 6px 0 4px; }
+  .isle-top h2 { font: 600 26px/1.2 var(--serif); margin: 0; }
+  .isle-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 8px; }
+  .isle-stage { position: relative; aspect-ratio: 1 / 1; max-width: 640px; width: 100%; margin: 0 auto; }
+  .isle-stage .art { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; will-change: transform; }
+  .isle-stage .art.settled { animation: bob 9s ease-in-out infinite; transform-origin: 50% 50%; }
+  .sign { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px;
+    border-radius: 999px; border: 1px solid var(--card-line); background: var(--card); color: var(--ink); font: 600 13px var(--sans);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; z-index: 2;
+    opacity: 0; translate: 0 8px; transition: opacity .6s var(--ease), translate .6s var(--ease), background .3s, border-color .3s, box-shadow .3s; }
+  .sign.shown { opacity: 1; translate: 0 0; }
+  .sign::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent-glow); animation: glow 3s ease-in-out infinite; flex: none; }
+  .sign:hover, .sign.on { border-color: var(--accent); background: linear-gradient(120deg, var(--accent-soft), transparent), var(--card); box-shadow: 0 10px 26px -14px var(--accent); }
+  .sign .icon { width: 16px; height: 16px; color: var(--accent); }
+  .isle-panel { min-height: 200px; transition: opacity .45s var(--ease), transform .55s var(--ease); }
+  .isle-panel.turning { opacity: 0; transform: translateY(10px); }
+  .isle-panel h3 { font: 600 19px var(--serif); margin: 0 0 6px; display: flex; gap: 10px; align-items: center; }
+  .isle-panel h3 .icon { color: var(--accent); }
+  .isle-panel section + section { margin-top: 18px; }
+  @media (max-width: 820px) { .isle-grid { grid-template-columns: 1fr; } .sign { font-size: 12px; padding: 5px 10px 5px 7px; } }
+  body.quiet .archipelago, body.quiet .reef { filter: grayscale(.6) opacity(.65); transition: filter 1.2s var(--ease); }
+  @media (max-width: 560px) { main { padding: 18px 16px 100px; } .archipelago { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; } .island .land { height: 100px; } .island:nth-child(n) { margin-top: 0; } header.top h1 { font-size: 24px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- small line glyphs, drawn for this page: one family, a little hand-drawn -->
+  <symbol id="i-lantern" viewBox="0 0 24 24"><path d="M9 4h6M12 2v2M8 7h8l-1 10H9L8 7z"/><path d="M12 10v4"/><path d="M7 20h10"/></symbol>
+  <symbol id="i-seed" viewBox="0 0 24 24"><path d="M12 20c-4-2-6-6-5-10 3 0 6 2 7 5"/><path d="M12 20c1-5 3-9 7-11 0 5-2 9-7 11z"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-8"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 11c0-3 2-6 6-6 0 3-2 6-6 6z"/><path d="M6 21h12"/></symbol>
+  <symbol id="i-island" viewBox="0 0 24 24"><path d="M3 17c3-3 6-4 9-4s6 1 9 4"/><path d="M2 20c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/><path d="M12 13V6"/><path d="M12 6c-2-2-5-1-6 1M12 6c2-2 5-1 6 1M12 6c0-2 1-3 3-4"/></symbol>
+  <symbol id="i-cove" viewBox="0 0 24 24"><path d="M3 9c2 6 6 9 9 9s7-3 9-9"/><path d="M7 14c1.5 1 3 1.5 5 1.5s3.5-.5 5-1.5"/><path d="M2 20c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></symbol>
+  <symbol id="i-boat" viewBox="0 0 24 24"><path d="M4 15h16l-2 4H6l-2-4z"/><path d="M12 15V4l6 9h-6"/><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></symbol>
+  <symbol id="i-shore" viewBox="0 0 24 24"><path d="M3 18c4-1 6-5 9-5s5 4 9 5"/><path d="M8 9a2 2 0 1 0 0-.01M16 7l1 2M18 11l2-.5"/><path d="M2 21h20"/></symbol>
+  <symbol id="i-pool" viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="8" ry="4"/><path d="M8 15c1.3.7 2.7 1 4 1s2.7-.3 4-1"/><path d="M5 9c1-2 3-3 5-3M14 5c2 0 4 1 5 3"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 14h18l-2 4H5l-2-4z"/><path d="M6 14v-3h12v3M9 11V8h6v3"/><path d="M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></symbol>
+  <symbol id="i-reef" viewBox="0 0 24 24"><path d="M4 20c0-4 2-6 3-9 1 3 2 4 2 9M10 20c0-5 2-8 3-12 1 4 3 6 3 12M16 20c0-3 1-5 2-7 1 2 2 3 2 7"/><path d="M2 20h20"/></symbol>
+  <symbol id="i-stars" viewBox="0 0 24 24"><circle cx="6" cy="8" r="1.6"/><circle cx="17" cy="6" r="1.2"/><circle cx="13" cy="15" r="2"/><circle cx="5" cy="18" r="1"/><circle cx="19" cy="17" r="1.4"/><path d="M6 8l7 7 4-9M13 15l6 2M6 8l-1 10" stroke-dasharray="1 2"/></symbol>
+  <symbol id="i-hands" viewBox="0 0 24 24"><path d="M7 11V5a1.5 1.5 0 0 1 3 0v5M10 9V4a1.5 1.5 0 0 1 3 0v5M13 9V5a1.5 1.5 0 0 1 3 0v6"/><path d="M16 9a1.5 1.5 0 0 1 3 0v4c0 4-3 7-7 7s-6-2-7-5l-1.5-3a1.5 1.5 0 0 1 2.6-1.5L7 12"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+</svg>
+<div class="sky" aria-hidden="true">
+  <div class="day"></div>
+  <div class="clouds">
+    <img class="art cloud" src="/host/harbor/art/cloud.png" alt="" style="top:6%;--w:300px;--o:.85;--t:210s;--d:-40s">
+    <img class="art cloud" src="/host/harbor/art/cloud.png" alt="" style="top:14%;--w:190px;--o:.7;--t:260s;--d:-150s">
+    <img class="art cloud" src="/host/harbor/art/cloud.png" alt="" style="top:2%;--w:420px;--o:.55;--t:320s;--d:-260s">
+  </div>
+  <div class="shallows">
+    <div class="swim" style="--y:66%;--t:78s;--d:-12s"><span class="bob" style="--w:150px;--b:7s"><img class="art" src="/host/harbor/art/turtle.png" alt=""></span></div>
+    <div class="swim back" style="--y:80%;--t:46s;--d:-30s"><span class="bob" style="--w:170px;--b:4.5s"><img class="art" src="/host/harbor/art/fish.png" alt=""></span></div>
+    <div class="swim" style="--y:74%;--t:58s;--d:-50s"><span class="bob" style="--w:120px;--b:5s"><img class="art" src="/host/harbor/art/fish.png" alt=""></span></div>
+    <div class="swim back" style="--y:58%;--t:110s;--d:-70s"><span class="bob" style="--w:230px;--b:9s"><img class="art" src="/host/harbor/art/manta.png" alt=""></span></div>
+    <div class="swim" style="--y:60%;--t:34s;--d:-8s"><span class="bob" style="--w:170px;--b:3.2s"><img class="art" src="/host/harbor/art/dolphin.png" alt=""></span></div>
+    <div class="rise" style="--x:84%;--w:90px;--t:40s;--d:-14s"><img class="art" src="/host/harbor/art/jelly.png" alt="" style="width:100%"></div>
+  </div>
+  <div class="night"></div>
+  <canvas id="twinkle"></canvas>
+  <div class="glowing">
+    <div class="rise" style="--x:12%;--w:80px;--t:48s;--d:-20s"><img class="art" src="/host/harbor/art/jelly.png" alt="" style="width:100%"></div>
+    <div class="rise" style="--x:86%;--w:64px;--t:56s;--d:-41s"><img class="art" src="/host/harbor/art/jelly.png" alt="" style="width:100%"></div>
+  </div>
+  <div class="stars"></div>
+  <svg class="waves" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path class="w2" d="M0,224L80,213C160,203,320,181,480,186.7C640,192,800,224,960,229.3C1120,235,1280,213,1360,202.7L1440,192L1440,320L0,320Z"/>
+    <path class="w1" d="M0,256L90,245.3C180,235,360,213,540,218.7C720,224,900,256,1080,261.3C1260,267,1350,245,1395,234.7L1440,224L1440,320L0,320Z"/>
+  </svg>
+</div>
+
+<main>
+  <header class="top">
+    <svg class="icon big" aria-hidden="true"><use href="#i-lantern"/></svg>
+    <div>
+      <h1 id="title">Harbor</h1>
+      <div class="sub" id="subtitle">the host's own page</div>
+    </div>
+    <div class="grow"></div>
+    <button class="ghost" id="theme" title="Day or night"><svg class="icon"><use href="#i-moon"/></svg></button>
+  </header>
+
+  <div class="hero" aria-hidden="true"><img class="art" src="/host/harbor/art/hero.png" alt=""></div>
+
+  <!-- the lantern: this ferry becomes the keeper's -->
+  <section class="screen lantern away" id="lanternScreen" aria-live="polite">
+    <div class="card">
+      <img class="art painted" src="/host/harbor/art/lantern.png" alt="">
+      <h2>Light the harbor's lantern</h2>
+      <p class="note" id="lanternNote">Type the PIN the host's window shows. This ferry (this browser) becomes the keeper's: it can look after every island here, but holds no key to any one of them.</p>
+      <div class="pinbox"><input id="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="PIN"></div>
+      <input class="line" id="keeperName" placeholder="What to call this ferry (say, the host's own screen)" aria-label="Name for this ferry">
+      <p style="margin-top:18px"><button class="sail" id="light">Light it</button></p>
+    </div>
+  </section>
+
+  <!-- the open sea: the harbor town at its heart, every island at its distance -->
+  <section class="screen away" id="worldScreen" aria-label="The open sea">
+    <div class="frame" id="frame">
+      <div class="world" id="world"></div>
+      <div class="highclouds" id="highclouds" aria-hidden="true"></div>
+    </div>
+    <div class="voyage" id="voyage" aria-live="polite"></div>
+    <div class="hud">
+      <div class="row"><button class="ghost" id="zoomIn" title="Nearer">+</button><button class="ghost" id="zoomOut" title="Farther">−</button></div>
+      <button class="ghost" id="homeHarbor">To the harbor</button>
+      <button class="ghost" id="toChart">The chart (a plain list)</button>
+    </div>
+    <div class="card placecard" id="placecard" role="dialog" aria-live="polite"></div>
+  </section>
+
+  <!-- the chart: the archipelago as a plain list, for old devices, screen readers, or speed -->
+  <section class="screen away" id="seaScreen">
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="note">The chart: every place, plainly.</span><button class="ghost" id="toWorld">Back to the open sea</button></div>
+    <p class="note" id="elsewhere" hidden>You're looking from afar: the harbor is changed at the host itself.</p>
+    <div class="seahead"><h2>The archipelago</h2><span class="note" id="count"></span></div>
+    <div class="archipelago" id="islands"></div>
+    <div class="reef" id="reef"></div>
+    <div class="seahead" style="margin-top:38px"><h2>Ferries</h2><span class="note">devices that moor here</span></div>
+    <div class="card row" style="margin-top:12px">
+      <img class="art thumb" src="/host/harbor/art/ferry.png" alt="">
+      <div style="flex:1">
+        <div id="pinShown" class="hidden"><div class="pin" id="pinValue"></div><div class="note">Good once, for ten minutes. On the ferry, open her address and enter it (pairing).</div></div>
+        <div id="pinAsk" class="note">A ferry moors with a PIN from the host. Light one for it here, or type <b>pin</b> in the host's window.</div>
+      </div>
+      <button class="ghost needs-host" id="newPin">Light a PIN</button>
+    </div>
+  </section>
+
+  <!-- her island: the whole land, travelled through region by region -->
+  <section class="screen away" id="isleScreen">
+    <div class="isle-top">
+      <button class="ghost" id="isleBack">Back to the sea</button>
+      <div><h2 id="isleName"></h2><div class="note" id="isleNote"></div></div>
+    </div>
+    <div class="land-grid">
+      <div class="land-stage" id="landStage">
+        <div class="land-view" id="landView"><img id="ovArt" alt=""><div id="regionSigns"></div></div>
+        <div class="region-view" id="regionView"><img id="rgArt" alt=""><div id="placeSigns"></div></div>
+      </div>
+      <div class="card isle-panel" id="islePanel" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- a new island -->
+  <section class="screen journey away" id="journeyScreen">
+    <div class="path" id="path"></div>
+    <div class="stage" id="stage">
+      <div class="step" data-step="0">
+        <div class="glyph paint"><img class="art" id="art-seed" src="/host/harbor/art/seed.png" alt=""></div>
+        <h2>Every island begins as a seed</h2>
+        <p class="lede">What is she called? Her name is what ferries show; her short name is how the harbor knows her (her id: lowercase letters, digits and dashes).</p>
+        <label class="small" for="jName">Her name</label><input class="line" id="jName" placeholder="Noe">
+        <label class="small" for="jId">Her short name</label><input class="line" id="jId" placeholder="noe">
+      </div>
+      <div class="step after" data-step="1">
+        <div class="glyph paint"><img class="art" id="art-sprout" src="/host/harbor/art/garden.png" alt=""></div>
+        <h2>Where her garden grows</h2>
+        <p class="lede">Her home: the folder that is her vault's "/".</p>
+        <div class="choices" id="jGarden">
+          <label class="choice on"><input type="radio" name="garden" value="new" checked><svg class="icon"><use href="#i-seed"/></svg><span><b>A new garden</b><small>An empty home, in the host's folder for new residents (--homes). Her SOUL is hers to write.</small></span></label>
+          <label class="choice"><input type="radio" name="garden" value="existing"><svg class="icon"><use href="#i-sprout"/></svg><span><b>A garden already growing</b><small>A home that's already on this computer. Her files stay just as they are.</small></span></label>
+        </div>
+        <div id="jRootBox" class="hidden"><label class="small" for="jRoot">Where it is</label><input class="line" id="jRoot" placeholder="the folder's full path"></div>
+      </div>
+      <div class="step after" data-step="2">
+        <div class="glyph paint"><img class="art" id="art-island" src="/host/harbor/art/isl-harbor.png" alt=""></div>
+        <h2>Where she lives</h2>
+        <p class="lede">How far from the harbor her island lies. She can move later.</p>
+        <div class="choices" id="jRun"></div>
+      </div>
+      <div class="step after" data-step="3">
+        <div class="glyph paint"><img class="art" id="art-shore" src="/host/harbor/art/shore.png" alt=""></div>
+        <h2>Your way to her</h2>
+        <p class="lede" id="jWayNote">On her own island, her shore is walled from the other islands. How do you reach it?</p>
+        <div class="choices" id="jAccess"></div>
+      </div>
+      <div class="step after" data-step="4">
+        <div class="glyph paint"><img class="art" id="art-stars" src="/host/harbor/art/stars.png" alt=""></div>
+        <h2>She joins the archipelago</h2>
+        <p class="lede" id="jSummary"></p>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="ghost" id="jBack">Back to the sea</button>
+      <button class="sail" id="jNext">Onward</button>
+    </div>
+  </section>
+</main>
+
+<div class="bottle" id="bottle" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (n, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  let token = store.get('pdhost:keeper');
+  let view = null, known = new Set();
+
+  // ---- day and night ----
+  const theme = store.get('pdhost:theme');
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'; // night is the harbor's default
+  document.documentElement.style.colorScheme = document.documentElement.dataset.theme;
+  const night = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const themeIcon = () => { $('#theme').innerHTML = icon(night() ? 'sun' : 'moon'); };
+  themeIcon();
+  $('#theme').onclick = () => { const t = night() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; document.documentElement.style.colorScheme = t; store.set('pdhost:theme', t); themeIcon(); };
+
+  // ---- the stars: a few hundred, each with its own slow twinkle; now and then one falls ----
+  (() => {
+    const c = $('#twinkle'), x = c.getContext && c.getContext('2d'); if (!x) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let stars = [], falling = null, nextFall = performance.now() + 6000, dpr = 1;
+    const size = () => {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+      const n = Math.round(Math.min(340, innerWidth * innerHeight / 4200));
+      stars = Array.from({ length: n }, () => ({
+        x: Math.random(), y: Math.pow(Math.random(), 1.6) * .78, r: Math.random() < .08 ? 1.4 + Math.random() * .9 : .45 + Math.random() * .8,
+        p: Math.random() * Math.PI * 2, s: .4 + Math.random() * 1.4, hue: Math.random() < .25 ? 'lilac' : Math.random() < .2 ? 'sea' : 'white',
+      }));
+    };
+    const COL = { white: '255,255,255', lilac: '214,176,250', sea: '180,236,230' };
+    const draw = (t) => {
+      if (document.documentElement.dataset.theme !== 'dark' || document.hidden) { if (!still) requestAnimationFrame(draw); return; }
+      const lift = Number(getComputedStyle(document.documentElement).getPropertyValue('--stars')) || 0; // the journey brings more out
+      x.clearRect(0, 0, c.width, c.height);
+      for (const s of stars) {
+        const a = still ? .7 : (.45 + .55 * Math.sin(t / 1000 * s.s + s.p) ** 2) * (.75 + lift * .5);
+        x.beginPath(); x.fillStyle = `rgba(${COL[s.hue]},${Math.min(1, a)})`;
+        x.arc(s.x * c.width, s.y * c.height, s.r * dpr, 0, Math.PI * 2); x.fill();
+        if (s.r > 1.3) { x.beginPath(); x.fillStyle = `rgba(${COL[s.hue]},${a * .12})`; x.arc(s.x * c.width, s.y * c.height, s.r * dpr * 4, 0, Math.PI * 2); x.fill(); }
+      }
+      if (!still) {
+        if (!falling && t > nextFall) falling = { x: Math.random() * .7 + .2, y: Math.random() * .3, t0: t, len: .1 + Math.random() * .08 };
+        if (falling) {
+          const k = (t - falling.t0) / 1100;
+          if (k >= 1) { falling = null; nextFall = t + 9000 + Math.random() * 16000; }
+          else {
+            const hx = (falling.x - k * .22) * c.width, hy = (falling.y + k * .12) * c.height;
+            const g = x.createLinearGradient(hx, hy, hx + falling.len * c.width, hy - falling.len * .55 * c.width);
+            g.addColorStop(0, `rgba(255,255,255,${.9 * (1 - k)})`); g.addColorStop(1, 'rgba(214,176,250,0)');
+            x.strokeStyle = g; x.lineWidth = 1.4 * dpr; x.beginPath(); x.moveTo(hx, hy); x.lineTo(hx + falling.len * c.width, hy - falling.len * .55 * c.width); x.stroke();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+    };
+    size(); addEventListener('resize', () => { size(); if (still) draw(0); });
+    requestAnimationFrame(draw);
+  })();
+
+  // ---- a message in a bottle ----
+  let bottleT = 0;
+  const bottle = (m) => { const b = $('#bottle'); b.textContent = m; b.classList.add('on'); clearTimeout(bottleT); bottleT = setTimeout(() => b.classList.remove('on'), 4200); };
+
+  const api = async (p, method = 'GET', body) => {
+    let r;
+    try { r = await fetch(p, { method, headers: { Authorization: 'Bearer ' + token, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); }
+    catch { throw Object.assign(new Error('The harbor is quiet: the host isn’t answering.'), { quiet: true }); }
+    let j = {}; try { j = await r.json(); } catch {}
+    if (r.status === 401) { token = ''; show('lanternScreen'); }
+    if (!r.ok) throw new Error(j.error || 'The harbor didn\'t answer that.');
+    return j;
+  };
+
+  // ---- screens drift in and out ----
+  const screens = ['lanternScreen', 'seaScreen', 'journeyScreen', 'isleScreen', 'worldScreen'];
+  let home = store.get('pdhost:view') === 'chart' ? 'seaScreen' : 'worldScreen'; // where "back" goes: the open sea, or the chart
+  function show(id) { document.body.dataset.screen = id; for (const s of screens) $('#' + s).classList.toggle('away', s !== id); window.scrollTo({ top: 0, behavior: 'smooth' }); if (id !== 'journeyScreen') stars(0); }
+  const stars = (v) => document.documentElement.style.setProperty('--stars', String(v));
+
+  // ---- where she lives, and your way to her: the same words everywhere ----
+  const RUNS = [
+    { v: 'inside', i: 'boat', art: 'isl-harbor', b: "In the harbor's waters", s: 'She lives in the host\'s own process, beside the harbor. Her files and ferries are hers; her hands (host_shell) aren\'t walled off.' },
+    { v: 'process', i: 'cove', art: 'isl-cove', b: 'Her own cove', s: 'Her own process, kept by the harbor. If a storm stops her, it stops only her.' },
+    { v: 'service', i: 'island', art: 'isl-own', b: 'Her own island', s: 'Her own service, under her own identity on this computer. Her shore is walled from every other island. Raised by the keeper\'s hand (as administrator).' },
+  ];
+  const ACCESS = [
+    { v: 'person', i: 'shore', b: 'You walk her shore', s: 'Her home is hers and yours: open it, leave things, edit as always. No other island gets in.' },
+    { v: 'doorstep', i: 'pool', b: 'A tide pool between you', s: 'Her home is hers alone; a folder beside it (the doorstep) is where you two leave things for each other. For when she\'s fully local.' },
+  ];
+  const runOf = (v) => RUNS.find((r) => r.v === v) || RUNS[0];
+  const choices = (name, list, value, disabled) => list.map((c) => `<label class="choice${c.v === value ? ' on' : ''}"><input type="radio" name="${name}" value="${c.v}"${c.v === value ? ' checked' : ''}${disabled ? ' disabled' : ''}>${icon(c.i)}<span><b>${esc(c.b)}</b><small>${esc(c.s)}</small></span></label>`).join('');
+  const bindChoices = (el, f) => el.querySelectorAll('input[type=radio]').forEach((inp) => inp.addEventListener('change', () => { el.querySelectorAll('.choice').forEach((c) => c.classList.toggle('on', c.contains(inp) && inp.checked)); f && f(inp.value); }));
+
+  // ---- the archipelago ----
+  function render() {
+    if (!view) return;
+    $('#title').textContent = `${view.harbor.name}'s harbor`;
+    document.title = `${view.harbor.name}'s harbor`;
+    $('#subtitle').textContent = `the host's own page · ${view.islands.length} island${view.islands.length === 1 ? '' : 's'}`;
+    $('#count').textContent = view.islands.filter((i) => i.up).length + ' at high tide';
+    $('#elsewhere').hidden = view.atHost;
+    document.querySelectorAll('.needs-host').forEach((b) => { b.disabled = !view.atHost; b.title = view.atHost ? '' : 'At the host itself'; });
+    const html = view.islands.map((i) => {
+      const r = runOf(i.run);
+      const arriving = known.size && !known.has(i.id) ? ' arriving' : '';
+      return `<button class="island${arriving}" data-id="${esc(i.id)}" aria-label="${esc(i.name)}">
+        <div class="scene"><img class="art" src="/host/harbor/art/${r.art}.png" alt=""></div>
+        <div class="name"><span class="tide${i.up ? ' up' : ''}" title="${i.up ? 'high tide: awake' : 'low tide: not running'}"></span>${esc(i.name)}</div>
+        <div class="where">${esc(r.b)}${i.first ? ' · the first' : ''}${i.ferries != null ? ` · ${i.ferries} ferr${i.ferries === 1 ? 'y' : 'ies'}` : ''}</div>
+      </button>`;
+    }).join('') + (view.atHost ? `<button class="island new" id="newIsland" aria-label="A new island"><div class="scene"><img class="art" src="/host/harbor/art/seed.png" alt=""></div><div class="name">A new island</div><div class="where">plant a seed</div></button>` : '');
+    $('#islands').innerHTML = html;
+    known = new Set(view.islands.map((i) => i.id));
+    $('#islands').querySelectorAll('.island[data-id]').forEach((b) => (b.onclick = () => openShore(b.dataset.id, b)));
+    const n = $('#newIsland'); if (n) n.onclick = startJourney;
+    $('#reef').innerHTML = view.reef.length ? `<div class="seahead"><h2>At the reef</h2><span class="note">fresh ferries asking for a home</span></div>` + view.reef.map((w) => `
+      <div class="card ask"><img class="art thumb" src="/host/harbor/art/reef.png" alt=""><div class="grow"><b>${esc(w.name)}</b> <span class="note">(${esc(w.id)})</span><div class="note">${esc(w.device)} asks for her to come ashore, on her own island.</div></div>
+      <button class="ghost needs-host" data-no="${esc(w.id)}"${view.atHost ? '' : ' disabled'}>Turn back</button>
+      <button class="sail needs-host" data-yes="${esc(w.id)}"${view.atHost ? '' : ' disabled'}>Welcome her</button></div>`).join('') : '';
+    $('#reef').querySelectorAll('[data-yes],[data-no]').forEach((b) => (b.onclick = async () => {
+      const id = b.dataset.yes || b.dataset.no;
+      try { await api('/host/harbor/reef/' + id, 'POST', { welcome: !!b.dataset.yes }); bottle(b.dataset.yes ? `Welcome, ${id}. Her island is planned: raise it with the keeper's hand.` : 'Turned back, gently.'); await refresh(); if (b.dataset.yes) openShore(id); } catch (e) { bottle(e.message); }
+    }));
+    if (isle) { const i = view.islands.find((x) => x.id === isle.id); if (i) { loadTend().then(() => { if (isle && isle.id === i.id) drawIsle(i, true); }); } }
+    drawWorld();
+  }
+
+  // ================= the open sea =================
+  const W = 4800, H = 3400, TOWN = { x: W / 2, y: H / 2 };
+  let REEF = { x: TOWN.x + 760, y: TOWN.y + 560 };
+  /** The reef lies in the clearest water near the harbor, away from every island. */
+  function placeReef(n) {
+    let best = null, bestD = -1;
+    for (let a = 0; a < 360; a += 15) {
+      const c = { x: TOWN.x + Math.cos(a * Math.PI / 180) * 720, y: TOWN.y + Math.sin(a * Math.PI / 180) * 560 };
+      let d = Infinity; for (let k = 0; k < n; k++) { const sp = spot(k); d = Math.min(d, Math.hypot(sp.x - c.x, sp.y - c.y)); }
+      if (d > bestD) { bestD = d; best = c; }
+    }
+    REEF = best;
+  }
+  const LAND_NAMES = { tropics: 'lilac tropics', highlands: 'misty highlands', oasis: 'a desert oasis', fjord: 'a snowy fjord', maple: 'maple hills', atoll: 'a coral atoll' };
+  // where the town's places stand on its painting (percent), and what each opens
+  const TOWN_SIGNS = { lighthouse: [38, 24, 'The lighthouse'], ferries: [30, 60, 'The ferry office'], drydock: [69, 47, 'The drydock'], shipyard: [61, 63, 'The shipyard'] };
+  const cam = { x: TOWN.x, y: TOWN.y, z: .55 };
+  const ZMIN = .22, ZMAX = 1.6;
+  let flying = null;
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Each island's place on the sea: around the harbor in a slow spiral, so newer ones lie farther out. */
+  function spot(k) { const a = k * 2.39996 + .5, r = 1150 + 230 * Math.floor(k / 2) + (k % 2) * 110; return { x: TOWN.x + Math.cos(a) * r, y: TOWN.y + Math.sin(a) * r * .78 }; }
+
+  function placeWorld() {
+    const fw = innerWidth, fh = innerHeight; // the sea's frame is the window itself
+    $('#world').style.transform = `translate(${fw / 2 - cam.x * cam.z}px, ${fh / 2 - cam.y * cam.z}px) scale(${cam.z})`;
+    $('#world').style.setProperty('--z', String(cam.z));
+    // the high clouds drift past more slowly than the sea below them
+    $('#highclouds').style.transform = `translate(${fw / 2 - 1600 - (cam.x - TOWN.x) * cam.z * .45}px, ${fh / 2 - 1200 - (cam.y - TOWN.y) * cam.z * .45}px)`;
+    const nearTown = Math.hypot(cam.x - TOWN.x, cam.y - TOWN.y) < 420 && cam.z > .8;
+    $('#world').classList.toggle('near-town', nearTown);
+  }
+  function drawWorld() {
+    if (!view) return;
+    const w = $('#world');
+    w.style.width = W + 'px'; w.style.height = H + 'px';
+    const isl = view.islands.map((i, k) => ({ ...i, at: spot(k) }));
+    placeReef(isl.length);
+    const sig = JSON.stringify(isl.map((i) => [i.id, i.name, i.up, i.land, i.run])) + view.reef.length + (view.atHost ? 1 : 0);
+    if (w.dataset.sig === sig) return;
+    w.dataset.sig = sig;
+    w.innerHTML = `
+      <div class="landmark" data-go="town" style="left:${TOWN.x}px;top:${TOWN.y}px;width:640px">
+        <div style="position:relative"><img class="town-art" src="/host/harbor/art/town.png" alt="">
+        ${Object.entries(TOWN_SIGNS).map(([k2, v]) => `<button class="town-sign" data-place="${k2}" style="left:${v[0]}%;top:${v[1]}%">${esc(v[2])}</button>`).join('')}</div>
+        <div class="tag">${icon('lantern')}The harbor <small>· ${esc(view.harbor.name)}'s host</small></div>
+      </div>
+      <div class="landmark" data-go="reef" style="left:${REEF.x}px;top:${REEF.y}px;width:300px">
+        <img class="land-art" src="/host/harbor/art/reefmap.png" alt="">
+        <div class="tag">${icon('reef')}The reef${view.reef.length ? ` <small>· ${view.reef.length} waiting</small>` : ''}</div>
+      </div>` + isl.map((i) => `
+      <div class="landmark" data-island="${esc(i.id)}" style="left:${i.at.x}px;top:${i.at.y}px;width:560px">
+        <img class="land-art" src="/host/harbor/art/land-${esc(i.land)}.png" alt="">
+        <div class="tag"><span class="tide${i.up ? ' up' : ''}"></span>${esc(i.name)} <small>· ${esc(LAND_NAMES[i.land] || i.land)}</small></div>
+      </div>`).join('');
+    w.querySelectorAll('[data-island]').forEach((el) => (el.onclick = (e) => { if (!dragged) sailTo(el.dataset.island); }));
+    w.querySelector('[data-go="town"]').onclick = (e) => { if (dragged) return; const sgn = e.target.closest('.town-sign'); if (sgn) return openPlace(sgn.dataset.place); sail(TOWN, 1.1, 'the harbor', () => {}); };
+    w.querySelector('[data-go="reef"]').onclick = () => { if (!dragged) sail(REEF, 1.05, 'the reef', () => openPlace('reef')); };
+    placeWorld();
+  }
+
+  /** Sail to a point: the longer the distance, the longer the voyage, rising a little mid-way to see farther. */
+  function sail(to, z, name, then) {
+    closePlace();
+    const from = { ...cam }, dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const ms = reduce() ? 1 : Math.max(1000, Math.min(4600, 700 + dist * 1.15));
+    const lift = Math.min(.45, dist / 5000); // how far the camera rises mid-voyage
+    const t0 = performance.now();
+    $('#voyage').textContent = dist > 300 ? `sailing to ${name}…` : '';
+    $('#voyage').classList.toggle('on', dist > 300);
+    if (flying) cancelAnimationFrame(flying);
+    const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      cam.x = from.x + (to.x - from.x) * e; cam.y = from.y + (to.y - from.y) * e;
+      cam.z = (from.z + (z - from.z) * e) * (1 - lift * Math.sin(Math.PI * t));
+      placeWorld();
+      if (t < 1) flying = requestAnimationFrame(step);
+      else { flying = null; $('#voyage').classList.remove('on'); then && then(); }
+    };
+    flying = requestAnimationFrame(step);
+  }
+  function sailTo(id) {
+    const k = view.islands.findIndex((x) => x.id === id); if (k < 0) return;
+    const i = view.islands[k];
+    sail(spot(k), 1.15, i.name, () => openPlace('island:' + id));
+  }
+
+  // ---- dragging the sea, the wheel, the keys ----
+  let drag = null, dragged = false;
+  $('#frame').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; dragged = false; });
+  addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!dragged && Math.hypot(dx, dy) > 5) { dragged = true; $('#frame').classList.add('dragging'); if (flying) { cancelAnimationFrame(flying); flying = null; $('#voyage').classList.remove('on'); } }
+    if (dragged) { cam.x = Math.max(0, Math.min(W, drag.cx - dx / cam.z)); cam.y = Math.max(0, Math.min(H, drag.cy - dy / cam.z)); placeWorld(); }
+  });
+  addEventListener('pointerup', () => { drag = null; $('#frame').classList.remove('dragging'); setTimeout(() => { dragged = false; }, 0); });
+  $('#frame').addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const mx = e.clientX - innerWidth / 2, my = e.clientY - innerHeight / 2;
+    const before = { x: cam.x + mx / cam.z, y: cam.y + my / cam.z };
+    cam.z = Math.max(ZMIN, Math.min(ZMAX, cam.z * Math.exp(-e.deltaY * .0015)));
+    cam.x = before.x - mx / cam.z; cam.y = before.y - my / cam.z; // the point under the pointer stays put
+    placeWorld();
+  }, { passive: false });
+  const zoomBy = (f) => { const to = { x: cam.x, y: cam.y }; sail(to, Math.max(ZMIN, Math.min(ZMAX, cam.z * f)), '', null); };
+  $('#zoomIn').onclick = () => zoomBy(1.4);
+  $('#zoomOut').onclick = () => zoomBy(1 / 1.4);
+  $('#homeHarbor').onclick = () => sail(TOWN, 1.1, 'the harbor', null);
+  $('#toChart').onclick = () => { home = 'seaScreen'; store.set('pdhost:view', 'chart'); show('seaScreen'); };
+  $('#toWorld').onclick = () => { home = 'worldScreen'; store.set('pdhost:view', 'world'); show('worldScreen'); requestAnimationFrame(placeWorld); };
+  addEventListener('keydown', (e) => {
+    if (document.body.dataset.screen !== 'worldScreen' || /input|textarea|select/i.test((e.target || {}).tagName || '')) return;
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (k) { e.preventDefault(); cam.x += k[0] * 160 / cam.z; cam.y += k[1] * 160 / cam.z; placeWorld(); }
+    if (e.key === '+' || e.key === '=') zoomBy(1.4);
+    if (e.key === '-') zoomBy(1 / 1.4);
+    if (e.key === 'Escape') closePlace();
+  });
+  addEventListener('resize', placeWorld);
+
+  // ---- a place's card: what's kept there ----
+  function closePlace() { $('#placecard').classList.remove('on'); document.querySelectorAll('.town-sign.on').forEach((b) => b.classList.remove('on')); }
+  function openPlace(what) {
+    if (!view) return;
+    const el = $('#placecard'), host = view.atHost;
+    document.querySelectorAll('.town-sign').forEach((b) => b.classList.toggle('on', b.dataset.place === what));
+    let html = '';
+    if (what.startsWith('island:')) {
+      const i = view.islands.find((x) => x.id === what.slice(7)); if (!i) return;
+      const r = runOf(i.run);
+      html = `<h3>${icon('island')}${esc(i.name)}</h3>
+        <p class="note">${i.up ? 'High tide: she is awake.' : 'Low tide: she isn\u2019t running right now.'} ${esc(r.b)}, on ${esc(LAND_NAMES[i.land] || i.land)}.</p>
+        <label class="small" for="landPick">Her land</label>
+        <select class="line" id="landPick"${host ? '' : ' disabled'}>${view.lands.map((l) => `<option value="${l}"${l === i.land ? ' selected' : ''}>${esc(LAND_NAMES[l] || l)}</option>`).join('')}</select>
+        <p style="margin-top:16px" class="row"><button class="sail" id="ashore">Step ashore</button></p>`;
+      el.innerHTML = `<button class="ghost x" id="pcX">✕</button>` + html; el.classList.add('on');
+      $('#ashore').onclick = () => { closePlace(); const lm = document.querySelector(`[data-island="${CSS.escape(i.id)}"]`); openShore(i.id, lm); };
+      $('#landPick').onchange = async (e) => { try { await api('/host/harbor/islands/' + i.id, 'POST', { land: e.target.value }); bottle(`${i.name}'s island becomes ${LAND_NAMES[e.target.value]}.`); await refresh(); } catch (err) { bottle(err.message); } };
+      $('#pcX').onclick = closePlace;
+      return;
+    }
+    if (what === 'lighthouse') html = `<h3>${icon('lantern')}The lighthouse</h3>
+      <p class="note">The keeper's: ${view.keepers} ferr${view.keepers === 1 ? 'y' : 'ies'} light this harbor's lantern (the keeper's pairing). It looks after every island here, and holds no key to any one of them.</p>
+      <p class="note">Host ${esc(view.harbor.version)} · ${view.atHost ? 'you are at the host itself' : 'you are looking from afar: changes are made at the host itself'}.</p>
+      <p class="row"><button class="ghost" id="pcChart">The chart (a plain list)</button></p>`;
+    if (what === 'ferries') html = `<h3>${icon('ferry')}The ferry office</h3>
+      <p class="note">A ferry (a device) moors with a PIN the host shows: good once, for ten minutes. On the ferry, open her address and enter it.</p>
+      <div id="pcPin" class="pin hidden"></div>
+      <p class="row"><button class="sail" id="pcNewPin"${host ? '' : ' disabled'}>Light a PIN</button></p>`;
+    if (what === 'shipyard') html = `<h3>${icon('seed')}The shipyard</h3>
+      <p class="note">Where new islands begin: a seed, a garden, where she'll live, your way to her, and her land.</p>
+      <p class="row"><button class="sail" id="pcNew"${host ? '' : ' disabled'}>Plant a seed</button></p>`;
+    if (what === 'drydock') {
+      const own = view.islands.filter((i) => i.run === 'service');
+      html = `<h3>${icon('stars')}The drydock</h3><p class="note">Where islands are raised as their own (her own service, under her own identity), by the keeper's hand.</p>` +
+        (own.length ? own.map((i) => `<div class="card row" style="margin-top:10px;padding:12px"><span class="grow"><b>${esc(i.name)}</b><br><span class="note">${i.up ? 'risen' : 'not raised yet'}</span></span><button class="ghost" data-visit="${esc(i.id)}">Visit</button></div>`).join('')
+          : '<p class="note">No island is set to be her own yet. On an island, choose "Her own island" under where she lives.</p>');
+    }
+    if (what === 'reef') html = `<h3>${icon('reef')}The reef</h3>` + (view.reef.length ? view.reef.map((w) => `
+      <div class="card" style="margin-top:10px;padding:12px"><b>${esc(w.name)}</b> <span class="note">(${esc(w.id)})</span><div class="note">${esc(w.device)} asks for her to come ashore, on her own island.</div>
+      <div class="row" style="margin-top:8px"><button class="ghost" data-no="${esc(w.id)}"${host ? '' : ' disabled'}>Turn back</button><button class="sail" data-yes="${esc(w.id)}"${host ? '' : ' disabled'}>Welcome her</button></div></div>`).join('')
+      : '<p class="note">Quiet water: no one is waiting to come ashore.</p>');
+    el.innerHTML = `<button class="ghost x" id="pcX">✕</button>` + html; el.classList.add('on');
+    $('#pcX').onclick = closePlace;
+    if ($('#pcChart')) $('#pcChart').onclick = () => $('#toChart').click();
+    if ($('#pcNew')) $('#pcNew').onclick = () => { closePlace(); startJourney(); };
+    if ($('#pcNewPin')) $('#pcNewPin').onclick = async () => { try { const r = await api('/host/harbor/pin', 'POST', {}); $('#pcPin').textContent = r.pin; $('#pcPin').classList.remove('hidden'); } catch (e) { bottle(e.message); } };
+    el.querySelectorAll('[data-visit]').forEach((b) => (b.onclick = () => sailTo(b.dataset.visit)));
+    el.querySelectorAll('[data-yes],[data-no]').forEach((b) => (b.onclick = async () => {
+      const id = b.dataset.yes || b.dataset.no;
+      try { await api('/host/harbor/reef/' + id, 'POST', { welcome: !!b.dataset.yes }); bottle(b.dataset.yes ? `Welcome, ${id}. Her island is planned: raise it at the drydock.` : 'Turned back, gently.'); await refresh(); openPlace('reef'); } catch (e) { bottle(e.message); }
+    }));
+  }
+
+  // the tide, checked gently: if the host goes quiet, say so once, keep listening, and say when it answers again
+  let quiet = false;
+  async function refresh() {
+    try {
+      view = await api('/host/harbor/view');
+      if (quiet) { quiet = false; document.body.classList.remove('quiet'); bottle('The harbor answers again.'); }
+      render();
+    } catch (e) {
+      if (e.quiet) { if (!quiet) { quiet = true; document.body.classList.add('quiet'); bottle('The harbor is quiet: the host isn’t answering. Listening for it.'); $('#subtitle').textContent = 'quiet: the host isn’t answering'; } return; }
+      if (token) bottle(e.message);
+    }
+  }
+
+  // ================= her island: the whole land, region by region =================
+  // Each region of every land, and the places in each region. The regions (and so her abilities) are the same on every
+  // island; each land paints them in its own way. Percentages are where they stand on the paintings.
+  const REGIONS = {
+    cove: { t: 'The cove', i: 'ferry', places: { jetty: [21, 46, 'The jetty'], campfire: [50, 62, 'The campfire'], chest: [85, 70, 'The sea chest'] } },
+    village: { t: 'The village terrace', i: 'island', places: { house: [53, 36, 'Her house'], gate: [29, 68, 'The garden gate'] } },
+    springs: { t: 'The springs', i: 'pool', places: { well: [50, 50, 'The well of her voice'] } },
+    stones: { t: 'The standing stones', i: 'stars', places: { stones: [50, 40, 'Her logbook'] } },
+    grove: { t: 'The misty grove', i: 'sprout', places: { grove: [50, 56, 'The grove of her memory'] } },
+    cliffs: { t: 'The cliffs', i: 'lantern', places: { lighthouse: [77, 26, 'The lighthouse'] } },
+    observatory: { t: 'The observatory', i: 'stars', places: { scope: [56, 42, 'The telescope'] } },
+    reef: { t: 'Her reef', i: 'reef', places: { reef: [50, 56, 'Her boundary'] } },
+    islet: { t: 'The islet', i: 'boat', places: { boat: [45, 56, 'The boat to the manor'] } },
+    house: { t: 'Her house', i: 'lantern', inside: true, places: { hearth: [52, 50, 'The hearth'], library: [35, 34, 'The library'], shelves: [13, 44, 'The shelves'], table: [45, 72, 'The table'], computer: [82, 50, 'The computer'], mirror: [51, 27, 'The mirror'], keys: [68, 25, 'The key hook'], window: [88, 31, 'The window'] } },
+  };
+  // where each region lies on each land's overview painting
+  const REGION_AT = {
+    tropics: { cove: [31, 76], village: [43, 45], springs: [58, 55], stones: [78, 42], grove: [24, 26], cliffs: [77, 21], observatory: [49, 11], reef: [72, 89], islet: [90, 84] },
+    highlands: { cove: [26, 76], village: [42, 46], springs: [60, 61], stones: [77, 47], grove: [21, 35], cliffs: [78, 13], observatory: [51, 11], reef: [80, 86], islet: [92, 35] },
+    oasis: { cove: [33, 79], village: [43, 51], springs: [59, 60], stones: [75, 46], grove: [19, 30], cliffs: [77, 21], observatory: [50, 11], reef: [84, 74], islet: [90, 88] },
+    fjord: { cove: [31, 81], village: [43, 46], springs: [55, 60], stones: [75, 50], grove: [23, 30], cliffs: [72, 14], observatory: [50, 11], reef: [66, 88], islet: [90, 85] },
+    maple: { cove: [34, 78], village: [43, 47], springs: [57, 60], stones: [76, 45], grove: [24, 25], cliffs: [79, 13], observatory: [50, 9], reef: [70, 85], islet: [92, 82] },
+    atoll: { cove: [28, 71], village: [42, 40], springs: [58, 56], stones: [78, 44], grove: [25, 22], cliffs: [78, 19], observatory: [50, 10], reef: [62, 88], islet: [91, 80] },
+  };
+  const OUTSIDE = () => Object.entries(REGIONS).filter(([, g]) => !g.inside);
+  const BUILDING = { grove: 'parity step 1 (her memory on the host)' };
+  let isle = null; // { id, region, place, tend, tendErr }
+
+  const regionsAt = (land) => REGION_AT[land] || REGION_AT.tropics;
+  async function loadTend() {
+    if (!isle) return;
+    try { isle.tend = await api(`/host/harbor/islands/${isle.id}/tend`); isle.tendErr = null; }
+    catch (e) { isle.tend = null; isle.tendErr = e.message; }
+  }
+  async function openShore(id) {
+    const i = view.islands.find((x) => x.id === id); if (!i) return;
+    isle = { id, region: null, place: null, tend: null, tendErr: null };
+    $('#ovArt').src = `/host/harbor/art/ov-${i.land}.jpg`;
+    $('#ovArt').onerror = () => { $('#ovArt').onerror = null; $('#ovArt').src = '/host/harbor/art/ov-tropics.jpg'; };
+    $('#landView').querySelector('img').style.transform = '';
+    $('#regionView').classList.remove('on');
+    show('isleScreen');
+    drawIsle(i);
+    await loadTend(); if (isle && isle.id === id) drawIsle(i);
+  }
+  function closeShore() {
+    if (!isle) return;
+    if (isle.region) return leaveRegion();
+    isle = null;
+    show(home);
+    if (home === 'worldScreen') requestAnimationFrame(placeWorld);
+  }
+  $('#isleBack').onclick = closeShore;
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'isleScreen') closeShore(); });
+
+  /** Into a region: the land's painting glides toward it, then the region's own scene settles in. */
+  function enterRegion(rk) {
+    const i = view.islands.find((x) => x.id === isle.id); if (!i) return;
+    const at = regionsAt(i.land)[rk] || [50, 50];
+    isle.region = rk; isle.place = Object.keys(REGIONS[rk].places)[0];
+    const img = $('#landView').querySelector('img');
+    img.style.transformOrigin = `${at[0]}% ${at[1]}%`;
+    $('#landView').classList.add('diving');
+    img.style.transform = 'scale(2.6)';
+    document.querySelectorAll('#regionSigns .sign').forEach((s2) => s2.classList.remove('shown'));
+    $('#rgArt').src = `/host/harbor/art/rg-${rk}.jpg`;
+    setTimeout(() => { $('#regionView').classList.add('on'); $('#landView').classList.remove('diving'); drawIsle(i); }, reduce() ? 0 : 750);
+    drawPanel(i, true);
+  }
+  /** Into her house: the terrace draws toward her door, then the room opens around you. */
+  function enterHouse() {
+    const i = view.islands.find((x) => x.id === isle.id); if (!i) return;
+    const img = $('#rgArt'), door = REGIONS.village.places.house;
+    img.style.animation = 'none'; // the scene's slow drift would hold the zoom still
+    img.style.transition = 'transform 1s cubic-bezier(.45,0,.2,1), opacity .5s ease .55s';
+    img.style.transformOrigin = `${door[0]}% ${door[1]}%`;
+    img.style.transform = 'scale(2.4)'; img.style.opacity = '0';
+    $('#placeSigns').innerHTML = '';
+    setTimeout(() => {
+      isle.region = 'house'; isle.place = 'hearth';
+      img.style.transition = 'none'; img.style.transform = 'scale(1.12)'; img.src = '/host/harbor/art/rg-house.jpg';
+      requestAnimationFrame(() => { img.style.transition = ''; img.style.opacity = ''; img.style.transform = ''; setTimeout(() => { img.style.animation = ''; }, 1700); });
+      drawIsle(i); drawPanel(i, true);
+    }, reduce() ? 0 : 1000);
+  }
+  function leaveHouse() {
+    const i = view.islands.find((x) => x.id === isle.id); if (!i) return;
+    const img = $('#rgArt');
+    img.style.opacity = '0';
+    setTimeout(() => { isle.region = 'village'; isle.place = 'house'; img.src = '/host/harbor/art/rg-village.jpg'; img.style.opacity = ''; drawIsle(i); drawPanel(i, true); }, reduce() ? 0 : 450);
+  }
+  function leaveRegion() {
+    if (isle.region === 'house') return leaveHouse();
+    const i = view.islands.find((x) => x.id === isle.id);
+    isle.region = null; isle.place = null;
+    $('#regionView').classList.remove('on');
+    const img = $('#landView').querySelector('img');
+    setTimeout(() => { img.style.transform = ''; }, reduce() ? 0 : 250);
+    setTimeout(() => { if (i) drawIsle(i); }, reduce() ? 0 : 900);
+    if (i) drawPanel(i, true);
+  }
+
+  function drawIsle(i, quiet) {
+    const r = runOf(i.run);
+    $('#isleName').textContent = i.name;
+    $('#isleNote').textContent = `${i.up ? 'running' : 'not running'} · ${r.b.toLowerCase()} · ${LAND_NAMES[i.land] || i.land}`;
+    $('#isleBack').textContent = isle.region === 'house' ? 'Out to the terrace' : isle.region ? 'Back to her island' : 'Back to the sea';
+    // the land's regions
+    const at = regionsAt(i.land);
+    const rs = isle.region ? '' : OUTSIDE().map(([k, g]) => `<button class="sign${quiet ? ' shown' : ''}" data-region="${k}" style="left:${at[k][0]}%;top:${at[k][1]}%">${icon(g.i)}${esc(g.t)}</button>`).join('');
+    if ($('#regionSigns').dataset.sig !== (isle.region || 'land') + i.land) {
+      $('#regionSigns').dataset.sig = (isle.region || 'land') + i.land;
+      $('#regionSigns').innerHTML = rs;
+      $('#regionSigns').querySelectorAll('.sign').forEach((b2) => (b2.onclick = () => enterRegion(b2.dataset.region)));
+      if (!quiet) document.querySelectorAll('#regionSigns .sign').forEach((sg, k) => setTimeout(() => sg.classList.add('shown'), 120 + 70 * k));
+    }
+    // the region's places
+    const ps = isle.region ? Object.entries(REGIONS[isle.region].places).map(([k, v]) => `<button class="sign shown${BUILDING[k] ? ' building' : ''}${isle.place === k ? ' on' : ''}" data-place="${k}" style="left:${v[0]}%;top:${v[1]}%">${esc(v[2])}</button>`).join('') : '';
+    $('#placeSigns').innerHTML = ps;
+    $('#placeSigns').querySelectorAll('.sign').forEach((b2) => (b2.onclick = () => { isle.place = b2.dataset.place; drawIsle(i, true); drawPanel(i, true); if (matchMedia('(max-width: 900px)').matches) setTimeout(() => $('#islePanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 280); }));
+    drawPanel(i, !quiet);
+  }
+
+  const ago = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const KIND_WORDS = (k) => String(k).replace(/[._-]+/g, ' ');
+
+  function drawPanel(i, turn) {
+    const host = view.atHost, t = isle.tend, el = $('#islePanel');
+    const sigNow = [isle.region, isle.place, JSON.stringify(i), JSON.stringify(t), isle.tendErr].join('|');
+    if (!turn && el.dataset.sig === sigNow) return;
+    el.dataset.sig = sigNow;
+    const notHere = `<p class="note">${esc(isle.tendErr || 'Listening for her…')}</p>`;
+    let h = '';
+    if (!isle.region) {
+      h = `<h3>${icon('island')}${esc(i.name)}'s island</h3>
+        <p class="note">${esc(LAND_NAMES[i.land] || i.land)}. Follow a signpost on her land, or choose a place here.</p>
+        <div class="places">${OUTSIDE().map(([k, g]) => `<button class="ghost" data-go-region="${k}">${icon(g.i)} ${esc(g.t)} <small class="note">· ${Object.values(g.places).map((v) => v[2].toLowerCase()).join(', ')}</small></button>`).join('')}</div>`;
+    } else {
+      const pk = isle.place, P = REGIONS[isle.region].places[pk];
+      h = `<h3>${icon(REGIONS[isle.region].i)}${esc(P[2])}</h3>`;
+      if (BUILDING[pk]) {
+        const what = { grove: 'Her deep memory: Memory.md, her embeddings, searching her chat history. The library in her house keeps her notes; the grove holds what she remembers.' }[pk];
+        h += `<p class="note">${esc(what)}</p><div class="scaffold">Still being built: comes with ${esc(BUILDING[pk])}.</div>`;
+      } else if (pk === 'gate') {
+        h += `<p class="note">Where she lives, and your way to her.</p><div class="choices" id="sRun"${i.first ? ' hidden' : ''}>${choices('srun', RUNS, i.run, !host)}</div>
+          ${i.first ? '<p class="note">She is the harbor\u2019s first island: she lives in its waters, with her own hands, always. (Moving her to her own island comes later.)</p>' : ''}
+          ${i.run === 'service' ? `<label class="small">Your way to her</label><div class="choices" id="sAccess">${choices('saccess', ACCESS, i.access || 'person', !host)}</div>
+            <label class="small">Raising her island (the drydock)</label><div class="row"><button class="sail" id="raise"${host ? '' : ' disabled'}>Raise her island</button><button class="ghost" id="lower"${host ? '' : ' disabled'}>Let the tide take it back</button></div>
+            <details class="steps" id="stepsBox"><summary>Read the steps first (install and remove)</summary><div id="stepsText" class="note">…</div></details>` : ''}
+          ${i.first ? '' : `<label class="small">Her hands on this shore</label><label class="switch"><input type="checkbox" id="sShell"${i.hostShell ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Her own tools on this computer (host_shell)${i.run === 'service' ? ', walled to her shore' : ''}</span></label>`}`;
+      } else if (pk === 'house') {
+        h += `<p class="note">Her Atelier: the hearth (her branches and chats), the library (her notes), the shelves (her tools and skills), the table (her apps and games), the computer (rituals, schedules, her shell), a mirror (who she is, hers to write) and the key hook (her secrets, never shown). Her things are kept on the host now: one copy for every device she's opened on.</p>
+          <p class="row" style="margin-top:12px"><button class="sail" id="stepIn">Step inside</button>${i.port ? `<a class="ghost" href="${location.protocol}//${location.hostname}:${i.port}/" target="_blank" rel="noopener">Open her Atelier</a>` : ''}</p>`;
+      } else if (!t && isle.region === 'house') h += notHere;
+      else if (pk === 'hearth') {
+        const H = t.house || {};
+        h += `<p class="note">Her branches and chats, warm by the fire. Kept on the host, so every device she's opened on has the same ones. What was said is hers: the keeper sees how many, never what.</p>
+          <div class="kv"><span>Chats and branches</span><span>${H.chats || 0}</span><span>Last one</span><span>${H.lastChat ? esc(ago(new Date(H.lastChat).toISOString())) : 'none yet'}</span><span>Runs in her history</span><span>${H.runs || 0}</span></div>
+          ${i.port ? `<p class="row"><a class="ghost" href="${location.protocol}//${location.hostname}:${i.port}/" target="_blank" rel="noopener">Sit by the fire (open her Atelier)</a></p>` : ''}`;
+      } else if (pk === 'library') {
+        const H = t.house || {};
+        h += `<p class="note">The leaves: her notes and vault, real files in her home.</p>
+          <div class="kv"><span>Notes</span><span>${H.notes || 0}</span><span>Folders</span><span>${H.folders || 0}</span></div>
+          <div class="scaffold">Searching her notes and memory from here comes with the grove (her memory on the host).</div>`;
+      } else if (pk === 'shelves') {
+        const H = t.house || {};
+        h += `<p class="note">Her features and tools, on the shelves.</p>
+          <div class="kv"><span>The host's tools for her</span><span>${t.tools.length}</span><span>Skills she's set aside</span><span>${H.skillsOff || 0}</span><span>Playbooks approved</span><span>${H.approvals || 0}</span></div>
+          <ul class="plain">${t.tools.map((n) => `<li><span>${esc(n)}</span></li>`).join('')}</ul>`;
+      } else if (pk === 'computer') {
+        const H = t.house || {};
+        const here = t.brain === 'host';
+        h += `<p class="note">Her rituals, schedules and shell. ${here ? 'Her loop is on the host, so her schedules, rituals and playbooks run here, with her tools, and each run is a chat every device sees. Shell jobs run here when her hands are on this computer; playbooks that drive a browser wait for an open Atelier.' : 'Her loop is in the connected Atelier, so her schedules run there while it is open.'}</p>
+          <ul class="plain">${(H.schedules || []).length ? H.schedules.map((x) => `<li><span><b>${esc(x.name)}</b>${x.job ? ' <small class="note">(a job: in the Atelier)</small>' : ''}<br><small class="note">${x.on ? (x.next ? 'next ' + esc(new Date(x.next).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) : 'on') : 'resting'}${x.status ? ' · ' + esc(x.status) : ''}</small></span></li>`).join('') : '<li>No schedules yet.</li>'}</ul>
+          <div class="kv"><span>Her shell on this computer</span><span>${t.resident.hostShell ? 'in her hands' : 'resting'}</span></div>`;
+      } else if (pk === 'table') {
+        const H = t.house || {};
+        h += `<p class="note">Her apps and games (webxdc), kept on the host: one table for every device, so a game begun on the laptop goes on on the phone.</p>
+          <ul class="plain">${(H.apps || []).length ? H.apps.map((a) => `<li><span>${esc(a.name)}</span><small class="note">${a.lastActive ? 'played ' + esc(ago(new Date(a.lastActive).toISOString())) : 'not opened yet'}</small></li>`).join('') : '<li>An empty table: no apps yet.</li>'}</ul>`;
+      } else if (pk === 'mirror') {
+        const H = t.house || {}, so = H.soul || {};
+        h += `<p class="note">Who she is: her SOUL, her steer, the people she knows. Hers to write; the keeper looks, and never edits.</p>
+          <div class="kv"><span>Her SOUL</span><span>${so.here ? `here, last changed ${esc(ago(so.changed))}` : 'not written yet: hers to write'}</span></div>`;
+      } else if (pk === 'boat') {
+        const W = (t && t.visits) || [];
+        h += `<p class="note">The boat to the manor: the places she visits as herself. In PDA SEASIDE, a character can be linked to her here (the Cast: "Her home is a host", with a PIN lit at her jetty). Then, when it's her turn in a SEASIDE room, her one loop here answers, with her own SOUL, memory and tools: one of her in many places, never a twin. Each visit is kept as a chat every device of hers sees.</p>
+          <ul class="plain">${W.length ? W.map((v) => `<li><span><b>${esc(v.place)}</b> <small class="note">\u00b7 ${esc(v.room)}</small><br><small class="note">${esc(ago(new Date(v.at).toISOString()))} \u00b7 ${v.turns} turn${v.turns === 1 ? '' : 's'} \u00b7 through ${esc(v.via)}</small></span></li>`).join('') : '<li>The boat is moored: she hasn\u2019t visited anywhere yet.</li>'}</ul>`;
+      } else if (pk === 'window' || pk === 'scope') {
+        const V = (t && t.senses) || { devices: [], recent: [] };
+        const here = !!t && t.brain === 'host';
+        const TOOLW = { phone: 'the phone (calls, texts, apps, sounds)', screen: 'its screen', senses: 'senses (sensors, camera, microphone)', sentry: 'the watcher (events)', usb: 'USB', browser: 'its own browser', ssh: 'its SSH client', litert: 'LiteRT models', onnx: 'ONNX models' };
+        h += pk === 'window'
+          ? `<p class="note">Through the window: the devices that visit her, and what each lets her sense and do. ${here ? 'Her loop is on the host, so when she reaches for one of these, the call goes to a device that has it (the one she names, or the one seen last), runs there with its own yes, and comes back to her.' : 'Her loop is in the connected Atelier, which uses its own device’s tools directly.'}</p>
+          <ul class="plain">${V.devices.length ? V.devices.map((d) => `<li><span><b>${esc(d.name)}</b><br><small class="note">${d.tools.length ? esc(d.tools.map((n) => TOOLW[n] || n).join(', ')) : 'nothing to sense with here'}${d.name === 'this host' ? '' : ` · seen ${esc(ago(new Date(d.seen).toISOString()))}`}</small></span></li>`).join('') : '<li>No device is visiting now. A phone or computer with her Atelier open, served by this host, shows here with what it has.</li>'}</ul>
+          ${t ? (() => { const B = t.hostBrowser || {}; return `<label class="small">Her own browser on this computer</label>
+          <p class="note">A browser of hers here, beside the one in her Android app: its own cookies and logins, kept with her things. ${B.found === false ? 'This computer has no Chrome, Edge or Chromium for it yet.' : B.running ? 'Open now.' : 'It opens when she reaches for it, and closes after ten quiet minutes.'}</p>
+          <label class="switch"><input type="checkbox" id="hbOn"${B.on ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Her browser on this computer</span></label>
+          <label class="switch" style="margin-top:8px"><input type="checkbox" id="hbLan"${B.lan ? ' checked' : ''}${host && B.on ? '' : ' disabled'}><span class="track"></span><span>It may visit this house's own network <small class="note">(this computer, the router, the machines at home)</small></span></label>`; })() : ''}`
+          : `<p class="note">The telescope: what she reached for lately through the devices that visit. Only which tool, where and how it went; never what was asked or seen.</p>
+          <ul class="plain">${V.recent.length ? V.recent.map((r) => `<li><span><b>${esc(TOOLW[r.tool] || r.tool)}</b> <small class="note">on ${esc(r.device)}</small><br><small class="note">${esc(ago(new Date(r.at).toISOString()))} · ${r.ok ? 'done' : 'not done'} · ${Math.max(1, Math.round(r.ms / 1000))} s</small></span></li>`).join('') : '<li>Nothing yet: the sky is quiet.</li>'}</ul>`;
+      } else if (pk === 'keys') {
+        const ks = Object.values((t.models || {}).providers || {}).filter((p2) => p2.keySet).length, bs = (t.bridges || []).filter((b2) => b2.tokenSet).length;
+        h += `<p class="note">Her keys, hung up by the door: written once, never shown again, not even here.</p>
+          <div class="kv"><span>Providers' keys</span><span>${ks}</span><span>Bridges' keys</span><span>${bs}</span></div>
+          <p class="note">Hang one up at the well (a provider's) or the campfire (a bridge's).</p>`;
+      } else if (!t) h += notHere;
+      else if (pk === 'jetty') {
+        h += `<p class="note">Her ferries (paired devices). A ferry moors with a PIN from the ferry office.</p>
+          <ul class="plain">${t.devices.length ? t.devices.map((d) => `<li><span><b>${esc(d.name)}</b><br><small class="note">seen ${esc(ago(d.seen))}</small></span><button class="ghost" data-release="${esc(d.id)}"${host ? '' : ' disabled'}>Release</button></li>`).join('') : '<li>No ferries moored yet.</li>'}</ul>
+          <p class="row"><button class="ghost" id="pinHere"${host ? '' : ' disabled'}>Light a PIN</button> <span class="pin hidden" id="pinHereV" style="font-size:28px;letter-spacing:6px"></span></p>`;
+      } else if (pk === 'campfire') {
+        const sw = t.switches || {};
+        h += `<p class="note">Vector and Discord: her bridges, kept by the host. ${t.waiting ? `${t.waiting} message${t.waiting === 1 ? '' : 's'} waiting by the fire.` : 'No embers: nothing waiting.'} Provider errors never reach the fire.</p>
+          <label class="switch"><input type="checkbox" data-sw="receive"${sw.receive && sw.receive.wanted ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Listening (receiving)</span></label>
+          <label class="switch" style="margin-top:8px"><input type="checkbox" data-sw="send"${sw.send && sw.send.wanted ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Speaking (sending)${sw.send && sw.send.why ? ` <small class="note">· ${esc(sw.send.why)}</small>` : ''}</span></label>
+          <ul class="plain">${t.bridges.length ? t.bridges.map((b2) => `<li><span><b>${esc(b2.name)}</b><br><small class="note">${b2.url ? 'lit' : 'not set up'} · key ${b2.tokenSet ? 'hung up' : 'not given'}</small></span></li>`).join('') : '<li>No bridges set up yet.</li>'}</ul>
+          ${t.bridges.length ? `<label class="small">Give a bridge its key (written once, never shown)</label><div class="row"><select class="line" id="bkName" style="width:auto">${t.bridges.map((b2) => `<option>${esc(b2.name)}</option>`).join('')}</select><input class="line" id="bkKey" type="password" autocomplete="off" placeholder="its key" style="flex:1"><button class="ghost" id="bkSet"${host ? '' : ' disabled'}>Hang it up</button></div>` : ''}`;
+      } else if (pk === 'chest') {
+        const B = (t.house || {}).backup || {};
+        h += `<p class="note">Her things: her scheduled backup, and what was brought in from a backup. Bringing things in or taking them out happens in her Atelier's "Her things" for now.</p>
+          <div class="kv"><span>Her scheduled backup</span><span>${B.on ? 'on' : 'off (her Atelier’s Settings → Backup)'}</span><span>Last good one</span><span>${B.last ? esc(ago(new Date(B.last).toISOString())) : 'none yet'}</span>${B.note ? `<span>Last word</span><span>${esc(B.note)}</span>` : ''}</div>
+          <label class="small">Her backup server's token, or its passphrase (written once, never shown)</label>
+          <div class="row"><select class="line" id="abName" style="width:auto"><option value="abToken">token</option><option value="abPass">passphrase</option></select><input class="line" id="abKey" type="password" autocomplete="off" placeholder="its value" style="flex:1"><button class="ghost" id="abSet"${host ? '' : ' disabled'}>Hang it up</button></div>
+          <p class="row" style="margin-top:10px"><button class="ghost" id="abNow"${host ? '' : ' disabled'}>Back her up now</button></p>`;
+        h += `
+          <ul class="plain">${t.imports.length ? t.imports.map((m) => `<li><span><b>${esc(m.name)}</b><br><small class="note">${esc(m.kind)} · ${esc(ago(m.at))}${m.undone ? ' · undone' : ''}</small></span></li>`).join('') : '<li>Nothing brought in yet.</li>'}</ul>`;
+      } else if (pk === 'well') {
+        const M = t.models || {};
+        h += `<p class="note">Her voice: where her loop runs, and the models the host keeps for her.</p>
+          <div class="kv"><span>Her loop</span><span>${M.brain === 'host' ? 'on the host, with these models' : 'in the connected Atelier, with its own models'}</span>
+          ${Object.entries(M.roles || {}).map(([rk2, ro]) => `<span>${esc((M.roleNames || {})[rk2] || rk2)}</span><span>${ro.model ? esc(ro.provider + ' · ' + ro.model) : '<span class="note">not chosen</span>'}</span>`).join('')}</div>
+          <ul class="plain">${Object.entries(M.providers || {}).map(([pid, pv]) => `<li><span><b>${esc(pv.label || pid)}</b><br><small class="note">${esc(pv.kind)} · ${pv.enabled ? 'open' : 'closed'} · key ${pv.keySet ? 'hung up' : 'none'}${pv.restingFor ? ` · resting ${pv.restingFor}s` : ''}</small></span></li>`).join('')}</ul>
+          <label class="small">Give a provider its key (written once, never shown)</label>
+          <div class="row"><select class="line" id="mkName" style="width:auto">${Object.keys(M.providers || {}).map((pid) => `<option>${esc(pid)}</option>`).join('')}</select><input class="line" id="mkKey" type="password" autocomplete="off" placeholder="its key" style="flex:1"><button class="ghost" id="mkSet"${host ? '' : ' disabled'}>Hang it up</button></div>
+          <p class="row" style="margin-top:10px"><button class="ghost" id="mCheck"${host ? '' : ' disabled'}>Try her model now</button></p>`;
+      } else if (pk === 'stones') {
+        h += `<p class="note">Her logbook: what was done, carved as facts only, never what was said.</p>
+          <ul class="plain">${t.log.slice(0, 25).map((e) => `<li><span>${esc(KIND_WORDS(e.kind))}</span><small class="note">${esc(ago(e.at))}</small></li>`).join('') || '<li>Quiet stones.</li>'}</ul>`;
+      } else if (pk === 'lighthouse') {
+        const sw = t.switches || {}, n = t.nap || {};
+        h += `<p class="note">Her tide. ${n.awake ? `Awake: ${n.clients} visitor${n.clients === 1 ? '' : 's'} here.` : 'Napping: no one has visited for a while, so the switches that need a visitor rest.'}</p>
+          ${Object.entries(sw).map(([k2, v]) => `<label class="switch" style="margin-top:8px"><input type="checkbox" data-sw="${esc(k2)}"${v.wanted ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>${esc(v.name)}${v.offBy ? ` <small class="note">· off since the ${esc(v.offBy === 'nap' ? 'nap' : 'model outage')}</small>` : v.why ? ` <small class="note">· ${esc(v.why)}</small>` : ''}</span></label>`).join('')}
+          <p class="row" style="margin-top:12px"><button class="ghost" id="resume"${host ? '' : ' disabled'}>Turn back on what the tide turned off</button></p>`;
+      } else if (pk === 'reef') {
+        h += `<p class="note">Her boundary: what was turned away, and why. Another website asking through a visitor's browser, a change from outside the house, a wrong PIN.</p>
+          <ul class="plain">${t.refused.length ? t.refused.map((e) => `<li><span>${esc(KIND_WORDS(e.kind))}</span><small class="note">${esc(ago(e.at))}</small></li>`).join('') : '<li>Calm water: nothing turned away lately.</li>'}</ul>`;
+      }
+    }
+    const paint = () => {
+      el.innerHTML = h;
+      el.querySelectorAll('[data-go-region]').forEach((b2) => (b2.onclick = () => enterRegion(b2.dataset.goRegion)));
+      if ($('#stepIn')) $('#stepIn').onclick = enterHouse;
+      const act = async (b2, said) => { try { await api('/host/harbor/islands/' + i.id, 'POST', b2); bottle(said); await refresh(); } catch (e) { bottle(e.message); await refresh(); } };
+      const tendAct = async (op, args, said) => { try { await api(`/host/harbor/islands/${i.id}/tend/${op}`, 'POST', args || {}); if (said) bottle(said); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
+      if ($('#sRun')) bindChoices($('#sRun'), (v) => act({ run: v }, `${i.name} is moving: ${runOf(v).b.toLowerCase()}.`));
+      if ($('#sAccess')) bindChoices($('#sAccess'), (v) => act({ access: v }, v === 'doorstep' ? 'A tide pool it is; her steps are written again.' : 'You\u2019ll walk her shore; her steps are written again.'));
+      if ($('#sShell')) $('#sShell').onchange = (e) => act({ hostShell: e.target.checked }, e.target.checked ? 'Her hands are free on this shore.' : 'Her hands rest.');
+      if ($('#stepsBox')) $('#stepsBox').ontoggle = async (e) => {
+        if (!e.target.open) return;
+        try { const st = await api('/host/harbor/islands/' + i.id + '/service'); $('#stepsText').innerHTML = `<p>As ${esc(st.identity)}. In ${esc(st.dir)}.</p>${st.why ? `<p>${esc(st.why)}</p>` : ''}` + Object.entries(st.files).map(([n2, tx]) => `<p><b>${esc(n2)}</b></p><pre>${esc(tx)}</pre>`).join(''); } catch (err) { $('#stepsText').textContent = err.message; }
+      };
+      const ask = (what) => async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/service/${what}`, 'POST', {}); bottle(r2.asked ? 'The computer is asking you, as administrator, on the host\u2019s screen.' : `At the host, as root: ${r2.run}`); setTimeout(refresh, 4000); } catch (e) { bottle(e.message); } };
+      if ($('#raise')) $('#raise').onclick = ask('install');
+      if ($('#lower')) $('#lower').onclick = ask('remove');
+      el.querySelectorAll('[data-release]').forEach((b2) => (b2.onclick = () => tendAct('release', { device: b2.dataset.release }, 'Released: that ferry no longer moors here.')));
+      if ($('#pinHere')) $('#pinHere').onclick = async () => { try { const r2 = await api('/host/harbor/pin', 'POST', {}); $('#pinHereV').textContent = r2.pin; $('#pinHereV').classList.remove('hidden'); } catch (e) { bottle(e.message); } };
+      el.querySelectorAll('input[data-sw]').forEach((c) => (c.onchange = () => tendAct('settings', { patch: { switches: { [c.dataset.sw]: c.checked } } }, null)));
+      if ($('#resume')) $('#resume').onclick = () => tendAct('resume', {}, 'Back on, what the tide had turned off.');
+      if ($('#bkSet')) $('#bkSet').onclick = () => { const key = $('#bkKey').value; $('#bkKey').value = ''; tendAct('bridgeKey', { bridge: $('#bkName').value, key }, 'Hung up. The host uses it after its next restart.'); };
+      if ($('#abSet')) $('#abSet').onclick = () => { const key = $('#abKey').value; $('#abKey').value = ''; tendAct('backupKey', { name: $('#abName').value, key }, 'Hung up.'); };
+      for (const [sel, key] of [['#hbOn', 'on'], ['#hbLan', 'lan']]) if ($(sel)) $(sel).onchange = async (e) => { try { await api(`/host/harbor/islands/${i.id}/tend/hostBrowser`, 'POST', { [key]: e.target.checked }); bottle(key === 'on' ? (e.target.checked ? 'Her browser on this computer is hers to use.' : 'Her browser on this computer is put away.') : (e.target.checked ? 'Her browser may visit this house\u2019s own network.' : 'Her browser keeps to the open web.')); await loadTend(); drawPanel(i, false); } catch (er) { bottle(er.message); e.target.checked = !e.target.checked; } };
+      if ($('#abNow')) $('#abNow').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/backupNow`, 'POST', {}); bottle(r2 && r2.ok ? 'Her backup went to her backup server.' : 'Not backed up: ' + ((r2 && r2.msg) || 'the host’s log says why')); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
+      if ($('#mkSet')) $('#mkSet').onclick = () => { const key = $('#mkKey').value; $('#mkKey').value = ''; tendAct('modelKey', { provider: $('#mkName').value, key }, 'Hung up.'); };
+      if ($('#mCheck')) $('#mCheck').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/modelCheck`, 'POST', {}); bottle(r2.ok ? 'Her model answers.' : r2.ok === false ? 'Her model didn\u2019t answer: the host\u2019s trace says why.' : (r2.note || 'Nothing to try.')); } catch (e) { bottle(e.message); } };
+    };
+    if (!turn) return paint();
+    el.classList.add('turning');
+    setTimeout(() => { paint(); el.classList.remove('turning'); }, 260);
+  }
+
+  // ---- a new island: the journey ----
+  const STEPS = [{ i: 'seed', t: 'seed' }, { i: 'sprout', t: 'garden' }, { i: 'island', t: 'island' }, { i: 'shore', t: 'shore' }, { i: 'stars', t: 'archipelago' }];
+  let step = 0;
+  const j = { run: 'inside', access: 'person', garden: 'new' };
+  function startJourney() {
+    step = 0; Object.assign(j, { run: 'inside', access: 'person', garden: 'new' });
+    $('#jName').value = ''; $('#jId').value = ''; $('#jRoot').value = '';
+    $('#jRun').innerHTML = choices('jrun', RUNS, j.run); bindChoices($('#jRun'), (v) => { j.run = v; repaint('#art-island', runOf(v).art); });
+    $('#jAccess').innerHTML = choices('jaccess', ACCESS, j.access); bindChoices($('#jAccess'), (v) => { j.access = v; repaint('#art-shore', v === 'doorstep' ? 'pool' : 'shore'); });
+    repaint('#art-island', 'isl-harbor'); repaint('#art-shore', 'shore');
+    show('journeyScreen'); go(0);
+    setTimeout(() => $('#jName').focus(), 500);
+  }
+  bindChoices($('#jGarden'), (v) => { j.garden = v; $('#jRootBox').classList.toggle('hidden', v !== 'existing'); });
+  $('#jName').addEventListener('input', () => { if (!$('#jId').dataset.touched) $('#jId').value = $('#jName').value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); });
+  $('#jId').addEventListener('input', () => { $('#jId').dataset.touched = '1'; });
+  const skips = (n) => n === 3 && j.run !== 'service';
+  /** One painting gives way to the next: fades and settles. */
+  function repaint(sel, art) {
+    const img = $(sel); const src = `/host/harbor/art/${art}.png`;
+    if (!img || img.getAttribute('src') === src) return;
+    img.style.opacity = '0'; img.style.transform = 'scale(.92) translateY(6px)';
+    setTimeout(() => { img.src = src; img.onload = () => { img.style.opacity = ''; img.style.transform = ''; }; }, 280);
+  }
+  function go(n) {
+    step = n;
+    document.querySelectorAll('.step').forEach((s) => { const k = Number(s.dataset.step); s.classList.toggle('before', k < n); s.classList.toggle('after', k > n); });
+    $('#path').innerHTML = STEPS.map((s, k) => `<span class="stone${k < n ? ' done' : ''}${k === n ? ' now' : ''}" title="${s.t}">${icon(s.i)}</span>`).join('');
+    stars([0, .15, .3, .5, .85][n]); // each step a little further out, toward the archipelago and the stars beyond
+    $('#jNext').textContent = n === STEPS.length - 1 ? 'Let her island rise' : 'Onward';
+    $('#jBack').textContent = n === 0 ? 'Back to the sea' : 'Back';
+    if (n === 4) {
+      const r = runOf(j.run);
+      $('#jSummary').innerHTML = `<b>${esc($('#jName').value || $('#jId').value)}</b> (${esc($('#jId').value)}): ${j.garden === 'new' ? 'a new garden' : 'the garden already growing at ' + esc($('#jRoot').value)}, ${esc(r.b.toLowerCase())}${j.run === 'service' ? `, and ${esc(ACCESS.find((a) => a.v === j.access).b.toLowerCase())}` : ''}.` + (j.run === 'service' ? '<br><br>Her island is planned when you go on; then you raise it with the keeper\'s hand, from her shore.' : '');
+    }
+  }
+  $('#jNext').onclick = async () => {
+    if (step === 0 && !/^[a-z0-9][a-z0-9-]{0,39}$/.test($('#jId').value)) return bottle('Her short name: lowercase letters, digits and dashes, like "noe".');
+    if (step === 1 && j.garden === 'existing' && !$('#jRoot').value.trim()) return bottle('Where is her garden? The folder\'s full path.');
+    if (step < STEPS.length - 1) { let n = step + 1; if (skips(n)) n++; return go(n); }
+    const id = $('#jId').value;
+    try {
+      $('#jNext').disabled = true;
+      await api('/host/harbor/islands', 'POST', { id, name: $('#jName').value || id, root: j.garden === 'existing' ? $('#jRoot').value.trim() : undefined, run: j.run, access: j.run === 'service' ? j.access : undefined });
+      show(home); await refresh(); bottle(`${$('#jName').value || id} has joined the archipelago.`);
+      if (j.run === 'service') setTimeout(() => openShore(id), 900);
+    } catch (e) { bottle(e.message); } finally { $('#jNext').disabled = false; }
+  };
+  $('#jBack').onclick = () => { if (step === 0) return show(home); let n = step - 1; if (skips(n)) n--; go(n); };
+
+  // ---- ferries: a PIN ----
+  $('#newPin').onclick = async () => { try { const r = await api('/host/harbor/pin', 'POST', {}); $('#pinValue').textContent = r.pin; $('#pinShown').classList.remove('hidden'); $('#pinAsk').classList.add('hidden'); setTimeout(() => { $('#pinShown').classList.add('hidden'); $('#pinAsk').classList.remove('hidden'); }, 10 * 60e3); } catch (e) { bottle(e.message); } };
+
+  // ---- the lantern ----
+  $('#light').onclick = async () => {
+    try {
+      const r = await fetch('/host/harbor/keeper', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value.trim(), name: $('#keeperName').value.trim() }) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) return bottle(b.error || 'The lantern didn\'t take.');
+      token = b.token; store.set('pdhost:keeper', token);
+      bottle('The lantern is lit.'); show(home); await refresh();
+    } catch { bottle('The harbor didn\'t answer.'); }
+  };
+  $('#pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#light').click(); });
+
+  (async () => {
+    let hello = {}; try { hello = await (await fetch('/host/harbor/hello', { headers: { Authorization: 'Bearer ' + token } })).json(); } catch {}
+    if (hello.harbor) { $('#title').textContent = `${hello.harbor}'s harbor`; }
+    if (!hello.keeper) {
+      if (!hello.atHost) $('#lanternNote').textContent = 'The harbor\'s lantern is lit at the host itself. Open this page there, with the PIN the host\'s window shows.';
+      $('#light').disabled = !hello.atHost; $('#pin').disabled = !hello.atHost;
+      return show('lanternScreen');
+    }
+    $('#highclouds').innerHTML = [[300, 260, 420], [1500, 120, 300], [2500, 520, 520], [700, 1300, 360], [1900, 1700, 460], [2900, 1500, 280], [1200, 2100, 400]]
+      .map(([x, y, w]) => `<img class="art" src="/host/harbor/art/cloud.png" alt="" style="left:${x}px;top:${y}px;--w:${w}px">`).join('');
+    show(home); await refresh(); placeWorld();
+    const tide = () => setTimeout(async () => { if (!document.hidden) await refresh(); tide(); }, quiet ? 15000 : 6000);
+    tide();
+  })();
+})();
+</script>
+</body>
+</html>

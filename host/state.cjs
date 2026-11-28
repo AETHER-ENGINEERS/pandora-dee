@@ -22,6 +22,9 @@ const LS_KEY = /^[A-Za-z0-9_:.\-]{1,80}$/;
 const RUN_ID = /^[A-Za-z0-9_.\-]{1,80}$/;
 const HISTORY = 30;
 
+// her keys: each device's own (host/bridge.js DEVICE_SETTINGS has them, with each device's model addresses and voice)
+const DEVICE_KEYS = ['ollamaKey', 'groqKey', 'oaiKey', 'lcppKey', 'ollayaKey', 'mcpSecrets', 'secrets', 'abToken', 'abPass'];
+
 function createState({ store, dir, log = () => {} }) {
   const runsDir = path.join(dir, 'runs');
   const rev = new Map();      // 'ls:<k>' | 'db:<k>' | 'runs' → n
@@ -39,7 +42,13 @@ function createState({ store, dir, log = () => {} }) {
   }
   function lsSet(key, value, by, page) {
     if (!LS_KEY.test(key)) throw Object.assign(new Error('Not a key the host keeps.'), { status: 400 });
-    if (key === 'settings') store.setSettings(value && typeof value === 'object' ? value : {});
+    if (key === 'settings') {
+      // her keys stay on each device (host/bridge.js keeps them there); the host never keeps them in what every device
+      // shares, whoever sends them
+      const v = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
+      for (const k of DEVICE_KEYS) delete v[k];
+      store.setSettings(v);
+    }
     else { const st = store.storage(); if (value === undefined || value === null) delete st[key]; else st[key] = value; store.setStorage(st); }
     const n = bump('ls:' + key);
     tell({ kind: 'ls', key, rev: n, page });
@@ -145,6 +154,7 @@ function createState({ store, dir, log = () => {} }) {
       runs: runCount(),
       skillsOff: Array.isArray(st.skillsOff) ? st.skillsOff.length : 0,
       approvals: st.pbApproved && typeof st.pbApproved === 'object' ? Object.keys(st.pbApproved).length : 0,
+      backup: { on: !!(store.settings() || {}).abOn, last: st.abLast || 0, ok: st.abStatus ? st.abStatus.ok : null, note: st.abStatus ? String(st.abStatus.msg || '').slice(0, 160) : '' },
       apps: xdcApps().map((a) => ({ name: String(a.name || 'an app').slice(0, 60), lastActive: a.lastActive || a.opened || a.installed || null })),
     };
   }
@@ -152,4 +162,4 @@ function createState({ store, dir, log = () => {} }) {
   return { lsAll, lsSet, dbGet, dbSet, dbDel, dbKeys, dbAll, xdcApps, xdcApp, xdcUpdates, xdcPut, xdcDel, xdcClear, runPut, runGet, runAll, runCount, runDel, runClear, facts, onChange: (f) => (listeners.add(f), () => listeners.delete(f)), mergeList };
 }
 
-module.exports = { createState, MERGED };
+module.exports = { createState, MERGED, DEVICE_KEYS };

@@ -2,7 +2,7 @@
 // the Atelier's own backup file and steps (a Jade Vault backup's /Jade paths become /Pandora, "everything" replaces,
 // "config" merges, the same question first), what was there kept so an import can be undone, keys left out, and the
 // host's things exported in that same file, which the page's own Import button takes. Synthetic homes and backups only.
-// Keys (Mrrowr-murrr, 2026-11-27): the ones the person configured in the Atelier come along only when they ticked
+// Keys: the ones the person configured in the Atelier come along only when they ticked
 // "Include API keys", and go into the host's write-only key files. Her own keys aren't in the Atelier at all: they're
 // with the tools she built, outside her home, and stay untouched. As a further guard, anything key-like inside her
 // home is never read, moved, copied, logged or overwritten by an import, an undo or an export either.

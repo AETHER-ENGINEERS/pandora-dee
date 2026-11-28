@@ -10,7 +10,7 @@
 //   - The way back: before anything is written, what was there is kept beside the home (never deleted), so an import
 //     can be undone; and the host's things export in this same file, which the HTML and APK versions import as they are.
 //
-// Two kinds of keys, kept apart (Mrrowr-murrr, 2026-11-27):
+// Two kinds of keys, kept apart:
 //   - The person's: the keys they configured in the Atelier's own settings (model providers, bridges, the backup
 //     server...). A backup carries them only when they ticked "Include API keys". Then, and only then, they go into
 //     the host's own write-only key files (her models', her bridges', and atelier-secrets.json for the rest), never

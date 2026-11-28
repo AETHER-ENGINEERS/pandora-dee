@@ -133,6 +133,10 @@ try {
     const door = services.plan({ entry: { id: 'ann', name: 'Ann', root: 'C:/homes/ann', state: 'C:/homes/ann (host)' }, configFile: 'C:/c.json', platform: 'win32', node: 'C:/n/node.exe', dir: 'C:/p', person: PERSON, access: 'doorstep' });
     const dl = door.files['install.cmd'].split('\r\n').filter((l) => l.includes('/inheritance:r'));
     ok(!dl.find((l) => l.includes('"C:/homes/ann"')).includes(PERSON) && dl.find((l) => l.includes('(doorstep)')).includes(PERSON) && door.files['remove.cmd'].includes('(doorstep)'), 'with a doorstep: her home is hers alone, and the doorstep is the two of theirs (remove gives it back too)');
+    const wl = services.plan({ entry: { id: 'bo', name: 'Bo', root: '/srv/first/homes/bo', state: '/srv/first/homes/bo (host)' }, configFile: '/c.json', platform: 'linux', node: '/usr/bin/node', person: 'someone', walls: ['/srv/front', '/srv/first'] });
+    const wm = services.plan({ entry: { id: 'bo', name: 'Bo', root: '/srv/bo', state: '/srv/bo (host)' }, configFile: '/c.json', platform: 'darwin', node: '/usr/bin/node', person: 'someone', dir: '/p', walls: ['/srv/front'] });
+    ok(wl.files['install.sh'].includes(`setfacl -m "u:$U:---" '/srv/front'`) && wl.files['remove.sh'].includes(`setfacl -x "u:$U" '/srv/front'`) && wm.files['install.sh'].includes("chmod +a '_pdee_bo deny list,search") && wm.files['remove.sh'].includes("chmod -a '_pdee_bo deny list,search"), 'on Linux and macOS too, she is kept out of the walls, and remove lets her back');
+    ok(wl.open.length === 1 && wl.open[0] === '/srv/first' && wl.files['install.sh'].includes('Note: /srv/first stays open to her') && !wl.files['install.sh'].includes(`'/srv/first'\n`), 'a wall her own home is inside stays open to her, and the steps say so');
     const lin = services.plan({ entry: { id: 'ann', name: 'Ann', root: '/srv/ann', state: '/srv/ann (host)' }, configFile: '/c.json', platform: 'linux', node: '/usr/bin/node', person: 'someone' });
     const mc = services.plan({ entry: { id: 'ann', name: 'Ann', root: '/srv/ann', state: '/srv/ann (host)' }, configFile: '/c.json', platform: 'darwin', node: '/usr/bin/node', person: 'someone', access: 'doorstep', dir: '/p' });
     ok(lin.files['install.sh'].includes('setfacl -R -m "u:$P:rwX"') && !lin.files['install.sh'].includes("(host)' -m") && mc.files['install.sh'].includes("'/srv/ann (doorstep)'") && /chmod -R \+a 'someone allow[^']*' '\/srv\/ann \(doorstep\)'/.test(mc.files['install.sh']), 'Linux and macOS: the same, with ACLs (or her group, where there are none)');
@@ -143,6 +147,16 @@ try {
     const inst = fs.readFileSync(plan.installFile, 'utf8');
     ok(inst.includes('obj= "NT SERVICE\\pdee-ann"') && inst.includes('/inheritance:r') && inst.includes(ann.root) && inst.includes('*S-1-5-32-544'), 'on Windows: her own service identity, and her home hers alone');
     ok(!/https?:\/\//.test(inst) && inst.includes('csc.exe'), 'its service program is built here, with nothing downloaded');
+    // (found by a real install: a drive that lets every signed-in account in let her into everything else too)
+    const rm = fs.readFileSync(plan.removeFile, 'utf8');
+    ok(inst.includes('sc.exe sidtype "pdee-ann" restricted'), 'her service is restricted: she writes only where she is named, not wherever a drive lets every account write');
+    const denied = inst.split('\r\n').filter((l) => l.includes('/deny "NT SERVICE\\pdee-ann:(OI)(CI)F"'));
+    ok(denied.some((l) => l.includes(path.resolve(FAE_STATE))) && denied.some((l) => l.includes(path.resolve(FAE))) && !denied.some((l) => l.includes(`"${ann.root}"`)), 'she is kept out of the host\'s own records and the first resident\'s home, never her own');
+    ok(denied.length && denied.every((l) => { const d = /"([^"]+)" \/deny/.exec(l)[1]; return rm.includes(`icacls "${d}" /remove:d "NT SERVICE\\pdee-ann"`); }), 'and remove takes each of those away again');
+  }
+  {
+    const w = services.plan({ entry: { id: 'bo', name: 'Bo', root: 'C:/homes/bo', state: 'C:/homes/bo (host)' }, configFile: 'C:/c.json', platform: 'win32', node: 'C:/n/node.exe', dir: 'C:/p', person: PERSON, walls: ['C:/front', 'C:/homes/bo', 'C:/homes', 'C:/first'] }).files['install.cmd'];
+    ok(w.includes('"C:\\front" /deny') && w.includes('"C:\\first" /deny') && !w.includes('"C:\\homes\\bo" /deny') && !w.includes('"C:\\homes" /deny'), 'a wall never closes her out of her own home, nor a folder her home is in');
   }
   let ap = await host.setAccess('ann', 'doorstep');
   ok(ap.written && fs.readFileSync(ap.installFile, 'utf8').includes('(doorstep)') && JSON.parse(fs.readFileSync(path.join(FAE_STATE, 'residents.json'), 'utf8')).find((e) => e.id === 'ann').access === 'doorstep', 'before she is installed, the person can choose a doorstep instead; her steps are written again, and it is kept');

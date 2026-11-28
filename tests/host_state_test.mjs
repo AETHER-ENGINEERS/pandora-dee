@@ -84,10 +84,10 @@ try {
   ok(await until(() => !(dbFile('sessions') || []).some((s) => s.id === idA)) && !!(await until(async () => !(await titles(B.page)).includes('From the laptop'))), 'a chat removed on one device is gone from both');
 
   // ---------- her settings: shared; her keys and each device's model address: not ----------
-  await A.page.evaluate(() => { S.temperature = 0.37; S.groqKey = 'made-up-key-on-laptop'; S.secrets = { TOKEN: 'made-up-secret-on-laptop' }; S.host ='http://localhost:11434'; saveSettings(); });
+  await A.page.evaluate(() => { S.temperature = 0.37; S.groqKey = 'made-up-key-on-laptop'; S.secrets = { TOKEN: 'made-up-secret-on-laptop' }; S.abToken = 'made-up-backup-token'; S.host ='http://localhost:11434'; saveSettings(); });
   await new Promise((r) => setTimeout(r, 600));
   const hs = store.settings();
-  ok(hs.temperature === 0.37 && !('groqKey' in hs) && !('secrets' in hs) && !('host' in hs), 'her settings go to the host; her API keys, her secrets and this device\'s model address do not');
+  ok(hs.temperature === 0.37 && !('groqKey' in hs) && !('secrets' in hs) && !('abToken' in hs) && !('host' in hs), 'her settings go to the host; her API keys, her secrets and this device\'s model address do not');
   ok((await browserOwn(A.page)).settings.groqKey === 'made-up-key-on-laptop', 'the laptop keeps its own key, as before');
   await B.page.reload(); await ready(B.page);
   const bS = await B.page.evaluate(() => ({ t: S.temperature, k: S.groqKey }));
@@ -125,6 +125,9 @@ try {
   ok(r.status === 403 && store.settings().temperature === 0.37, 'her settings can\'t be changed from outside the house');
   const r2 = await fetch(BASE + '/host/state/db/sessions', { headers: { 'Content-Type': 'application/json' } });
   ok(r2.status === 401, 'and nothing is read without a paired device');
+  const r3 = await fetch(BASE + '/host/state/ls/settings', { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ value: { temperature: 0.4, groqKey: 'made-up-key-from-a-script', secrets: { T: 'made-up' }, abPass: 'made-up-pass' } }) });
+  const s3 = store.settings();
+  ok(r3.status === 200 && s3.temperature === 0.4 && !('groqKey' in s3) && !('secrets' in s3) && !('abPass' in s3), 'whoever sends them, the host never keeps her keys in what every device shares');
 } catch (e) {
   fail.push('FAIL threw: ' + (e && e.stack || e));
 } finally {

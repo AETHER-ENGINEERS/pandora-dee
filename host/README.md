@@ -375,6 +375,22 @@ moves her; `--run` says where new ones go.
     computer. On Linux the person gets in through an ACL entry (or her group, where there are no ACLs); on macOS, an
     ACL entry.
   - The program she runs (`host/`, `desktop/`, node, the page) is made readable to her.
+  - **The walls go both ways.** Her own folders are closed to the others, and the others' are closed to her:
+    - **Windows:** her service is *restricted* (`sc sidtype … restricted`), so she writes only where her own identity
+      is named (her home, her records, the doorstep), never wherever a drive lets every signed-in account write. Her
+      install also denies her the host's own records (its keys to each resident) and the homes and records of the
+      residents who aren't walled services themselves (the first resident's, an `inside` or `process` one's). `remove`
+      takes those denials away again.
+    - Found by a real install on a second drive that lets every signed-in account change anything: before these walls,
+      her shell could read the first resident's home and the host's keys, and write into the host's code.
+    - **What stays readable to her:** ordinary folders elsewhere on the computer that every account may read (on such
+      a drive, most of it), as for any account there. Keep anything private where only you can read it. A resident
+      made after her install isn't in her denials (her service's steps are written again with `service <id>`).
+    - **Linux and macOS:** her install gives her a "no access" ACL entry on the same folders (`setfacl -m u:<her>:---`; on
+      a Mac, a deny entry), so she can't list or pass through them; `remove` takes it away. Without ACLs, the steps say
+      which folders to close by hand. These steps are written but not yet run on a real machine.
+    - A folder her own home or records sit inside (her home made inside the first resident's, say) can't be closed to
+      her without losing her own way in: the steps and the host's window say so, never silently.
   - Anything that reaches her through the host (the Atelier, the host's page, the person's tools) can always write
     her home, whichever way is chosen: her own process does the writing.
 - **Installing is the person's step, as admin.** The host writes her install and remove steps in its records folder
@@ -507,6 +523,34 @@ a text), and what happened comes back to her. Her codemode scripts can call them
   seconds, and a call for it says which of her devices have that tool, or that none is here.
 - A call waits two minutes for its answer (five for the browser, SSH and models), and says so when it doesn't come.
 
+**Her own browser on the host** (`host/browser.cjs`), an addition (the browser in her Android app stays hers): her
+Atelier's own browser tool and page agent (`browser_tool.js`, `browser_agent.js`) run unchanged in a sandbox, and
+where her Android app gives them a second WebView, the host gives them a headless Chrome, Edge or Chromium of this
+computer's (the person can name one with `PDHOST_BROWSER`), driven over the DevTools protocol, with no added packages.
+- It is listed with her devices as "this host", so she can name it or her phone's.
+- It is off until the keeper turns it on at the host, in her house's window; her own tools can't.
+- It has its own profile (cookies, logins) in her state folder, never in her vault or another resident's.
+- It doesn't visit this house's own network (this computer, the router, the machines at home) unless the keeper allows
+  that too. Everything it sends goes through a small proxy of the host's own on this computer's loopback, which looks
+  up where each connection would go and connects only to an address outside the house: pages, what they fetch, their
+  WebSockets, and names that point home.
+- A screenshot is kept in her vault under `/attachments/browser`, and she's told where.
+- It closes after ten quiet minutes, and when the keeper changes it.
+- Its own sandbox stays on. Where a computer doesn't let it start one (some Linux systems), it says so plainly; the
+  person can turn the sandbox off for that computer with `PDHOST_BROWSER_NO_SANDBOX=1`.
+
+**Her visits: the boat to SEASIDE** (piece F): she visits other places as herself, never as a copy. In PDA SEASIDE a
+character can be linked to her (the Cast: "Her home is a host", with a PIN lit at her jetty); SEASIDE pairs as one of
+her ferries and keeps that key in the character's own sealed keys. When it's her turn in a SEASIDE room, SEASIDE gives
+her host the room's recent lines (`POST /r/<her name>/host/visit/turn`), and her one loop here answers, with her own
+SOUL, memory and tools.
+- What she said before in the room is hers in the conversation; only what's new is asked of her.
+- Each visit is kept as one chat every device of hers sees (for example "PDA SEASIDE · the Room").
+- The boat on her islet shows where she's been, how often and through which ferry: never what was said.
+- With her loop switched off (or the host napping), the room hears plainly that she's resting. When her model fails,
+  the room hears only that she can't answer now, never what the provider said.
+- Her bridges (Vector, Discord) stay the host's own: SEASIDE doesn't speak for her there.
+
 **Her schedules, on the host:** while her loop is here, the host runs her prompt schedules from her schedule list
 (the same cron her Atelier reads, `host/cron.cjs`), through the loop's and the schedules' switches (and nap). Each run
 is a chat every device sees; each schedule says how it went and when it's next. A page served by this host leaves her
@@ -553,8 +597,9 @@ Everything typed into the host's window has a place here too, in Pandora's ISLAN
     window (the devices that visit her now, and what each has);
   - **the observatory:** the telescope (her latest device calls: which tool, on which device, how it went; never what
     was asked or seen);
-  - **the misty grove and the islet** stand under scaffolding, saying which step brings them (her memory, the boat to
-    SEASIDE).
+  - **the islet:** the boat to the manor (the places she visits as herself, like PDA SEASIDE's room: where, how often,
+    through which ferry);
+  - **the misty grove** stands under scaffolding, saying which step brings it (her memory).
 
   The keeper tends her through a narrow view of the host's own settings and facts: never her vault, her chats, a key's
   value, or the words she has the redactor hide. Changes are made at the host itself; an island in her own process or

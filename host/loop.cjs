@@ -250,8 +250,9 @@ function createLoop(opts) {
     const budget = (Number(c.numCtx) || 16384) * ((Number(c.compactPct) || 85) / 100);
     if (tokens(msgs) <= budget) return msgs;
     const keep = Math.max(2, (Number(c.compactKeep) || 2) * 2);
-    const head = msgs.filter((m) => m.role === 'system').slice(0, 1);
-    let cut = msgs.length - keep; while (cut > 1 && msgs[cut].role === 'tool') cut--; // never split a tool call from its result
+    let h = 0; while (h < msgs.length && msgs[h].role === 'system') h++;
+    const head = msgs.slice(0, h); // who she is, and a turn's own notes (where she's visiting, what's waiting): kept whole
+    let cut = msgs.length - keep; while (cut > h && msgs[cut].role === 'tool') cut--; // never split a tool call from its result
     const older = msgs.slice(head.length, cut), recent = msgs.slice(cut);
     if (!older.length) return msgs;
     const transcript = older.map((m) => `${m.role}: ${String(m.content || (m.tool_calls ? '[asked for ' + m.tool_calls.map((t) => t.function && t.function.name).join(', ') + ']' : '')).slice(0, 4000)}`).join('\n');
@@ -265,7 +266,8 @@ function createLoop(opts) {
 
   /** One of her turns: the model, her tools, until she answers in words. → { content, rounds, tools: [names] } */
   async function turn({ messages, role = 'chat', why = '', depth = 0 }) {
-    let msgs = messages.some((m) => m.role === 'system') ? [...messages] : [{ role: 'system', content: system() }, ...messages];
+    // who she is comes first, always; a caller's own notes (what's waiting, where she's visiting) follow it
+    let msgs = [{ role: 'system', content: system() }, ...messages];
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
     const tctx = { depth, why };
     const mcpAll = await codemodeTools(tctx);

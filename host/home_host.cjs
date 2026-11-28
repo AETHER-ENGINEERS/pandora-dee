@@ -727,7 +727,7 @@ function createResident(opts, shared) {
     const key = `${place}\u00b7${room}`;
     const all = readVisits(); const was = all[key] || {};
     let reply;
-    try { reply = String(await runtime.turn({ text, from: `visit:${place}`, history })); }
+    try { reply = String(await runtime.turn({ text, from: `visit:${place}:${room}`, history })); }
     catch (e) {
       event('visit.failed', { place, room, why: e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'resting' : 'error' });
       // never what a provider said: only that she can't answer now

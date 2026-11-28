@@ -386,7 +386,11 @@ moves her; `--run` says where new ones go.
     - **What stays readable to her:** ordinary folders elsewhere on the computer that every account may read (on such
       a drive, most of it), as for any account there. Keep anything private where only you can read it. A resident
       made after her install isn't in her denials (her service's steps are written again with `service <id>`).
-    - Linux and macOS steps are written but not yet run on a real machine.
+    - **Linux and macOS:** her install gives her a "no access" ACL entry on the same folders (`setfacl -m u:<her>:---`; on
+      a Mac, a deny entry), so she can't list or pass through them; `remove` takes it away. Without ACLs, the steps say
+      which folders to close by hand. These steps are written but not yet run on a real machine.
+    - A folder her own home or records sit inside (her home made inside the first resident's, say) can't be closed to
+      her without losing her own way in: the steps and the host's window say so, never silently.
   - Anything that reaches her through the host (the Atelier, the host's page, the person's tools) can always write
     her home, whichever way is chosen: her own process does the writing.
 - **Installing is the person's step, as admin.** The host writes her install and remove steps in its records folder

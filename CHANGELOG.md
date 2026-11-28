@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **Review fixes across the home host.**
+  - Ritual expressions on the host run in a context with nothing of the host's in it (an expression could reach the
+    host's process before).
+  - Her browser's gate knows this house's addresses in every IPv6 form that carries an IPv4 inside, as Chrome writes
+    them (`::ffff:7f00:1` got through before).
+  - The host never keeps her keys in her shared settings, whoever sends them (only the page kept them out before).
+  - Linux and macOS service steps keep her out of the same folders as on Windows, and a wall her home is inside is
+    said, never skipped silently.
+  - When a long conversation is compacted, a turn's own notes (where she's visiting, what's waiting) stay whole.
+  - Each SEASIDE room is its own conversation on the host.
 - **Walls both ways for a resident as her own service.** Found by a real install on Windows: a drive that lets every
   signed-in account change anything let her shell read the first resident's home and the host's keys, and write into
   the host's code. Her service is now restricted (she writes only where she is named), and her install denies her the

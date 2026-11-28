@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Walls both ways for a resident as her own service.** Found by a real install on Windows: a drive that lets every
+  signed-in account change anything let her shell read the first resident's home and the host's keys, and write into
+  the host's code. Her service is now restricted (she writes only where she is named), and her install denies her the
+  host's records and the homes of residents who aren't walled services; remove takes those away again.
 - **Her visits: the boat to SEASIDE.** A place she visits as herself (PDA SEASIDE's room, linked with a PIN from her
   jetty) asks her host for her turn, and her one loop answers with her own SOUL, memory and tools: one of her in many
   places, never a twin. Each visit is a chat every device sees; the boat on her islet shows where she's been. Her loop

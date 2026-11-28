@@ -1049,6 +1049,9 @@ function createHomeHost(opts) {
     return services().writePlan(dir, services().plan({
       entry: { ...e, state: stateOf(e), root: path.resolve(e.root) }, configFile: path.join(stateOf(e), 'resident.json'),
       page: opts.page ? path.resolve(opts.page) : null, dir, access: e.access || defaultAccess,
+      // kept out: the host's own records (its keys to each resident), and the homes and records of residents who
+      // aren't walled services themselves (a service resident's are already hers alone)
+      walls: [first.stateDir, path.resolve(first.root), ...reg.filter((x) => x.id !== e.id && x.run !== 'service' && x.root).flatMap((x) => [path.resolve(x.root), stateOf(x)])],
       ...(opts.person !== undefined ? { person: opts.person } : {}),
     }));
   };

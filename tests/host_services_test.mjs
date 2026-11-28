@@ -143,6 +143,16 @@ try {
     const inst = fs.readFileSync(plan.installFile, 'utf8');
     ok(inst.includes('obj= "NT SERVICE\\pdee-ann"') && inst.includes('/inheritance:r') && inst.includes(ann.root) && inst.includes('*S-1-5-32-544'), 'on Windows: her own service identity, and her home hers alone');
     ok(!/https?:\/\//.test(inst) && inst.includes('csc.exe'), 'its service program is built here, with nothing downloaded');
+    // (found by a real install: a drive that lets every signed-in account in let her into everything else too)
+    const rm = fs.readFileSync(plan.removeFile, 'utf8');
+    ok(inst.includes('sc.exe sidtype "pdee-ann" restricted'), 'her service is restricted: she writes only where she is named, not wherever a drive lets every account write');
+    const denied = inst.split('\r\n').filter((l) => l.includes('/deny "NT SERVICE\\pdee-ann:(OI)(CI)F"'));
+    ok(denied.some((l) => l.includes(path.resolve(FAE_STATE))) && denied.some((l) => l.includes(path.resolve(FAE))) && !denied.some((l) => l.includes(`"${ann.root}"`)), 'she is kept out of the host\'s own records and the first resident\'s home, never her own');
+    ok(denied.length && denied.every((l) => { const d = /"([^"]+)" \/deny/.exec(l)[1]; return rm.includes(`icacls "${d}" /remove:d "NT SERVICE\\pdee-ann"`); }), 'and remove takes each of those away again');
+  }
+  {
+    const w = services.plan({ entry: { id: 'bo', name: 'Bo', root: 'C:/homes/bo', state: 'C:/homes/bo (host)' }, configFile: 'C:/c.json', platform: 'win32', node: 'C:/n/node.exe', dir: 'C:/p', person: PERSON, walls: ['C:/front', 'C:/homes/bo', 'C:/homes', 'C:/first'] }).files['install.cmd'];
+    ok(w.includes('"C:\\front" /deny') && w.includes('"C:\\first" /deny') && !w.includes('"C:\\homes\\bo" /deny') && !w.includes('"C:\\homes" /deny'), 'a wall never closes her out of her own home, nor a folder her home is in');
   }
   let ap = await host.setAccess('ann', 'doorstep');
   ok(ap.written && fs.readFileSync(ap.installFile, 'utf8').includes('(doorstep)') && JSON.parse(fs.readFileSync(path.join(FAE_STATE, 'residents.json'), 'utf8')).find((e) => e.id === 'ann').access === 'doorstep', 'before she is installed, the person can choose a doorstep instead; her steps are written again, and it is kept');

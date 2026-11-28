@@ -1,0 +1,115 @@
+# The home host's client API
+
+Every client talks to the home host the same way: the browser Atelier, the Windows window, the Android app, and
+whatever comes next. This is the contract. It is plain on purpose, so old devices can take part:
+
+- **HTTP/1.1 and JSON.** No WebSockets are needed. HTTPS is optional (Tailscale's own HTTPS, `tailscale serve`, is
+  the easy way), so an old client without modern TLS can still talk on the home network or the tailnet.
+- **Live updates are a stream of JSON lines** on an ordinary long response. A client that can't hold one open asks
+  again instead (a long poll, or a plain poll).
+- **Errors** are a status code and `{ "error": "plain words" }`. The words are written for the person, and never
+  carry a provider's or model's own error text.
+
+## Where
+
+A host holds one or more residents, each her own person, with her own home, chats, keys and devices.
+
+- **Each resident** is reached at `/r/<id>/…` on any of the host's addresses, and at her own port
+  (`http://<host>:<her port>/…`). Below, paths are written without the `/r/<id>` prefix.
+- **The first resident** is also reached at the host's main address with no prefix.
+
+## Pairing: a device becomes one of hers
+
+| | |
+|---|---|
+| `GET /host/hello` | Who she is, and whether this device is paired: `{ ok, app: "pandora-dee-host", version, resident: { id, name }, paired, device, brain?, hostShell? }` |
+| `POST /host/pair` `{ pin, name }` | With the six-digit PIN the host shows (good once, for ten minutes): `{ token, id, name }`. Five wrong PINs and pairing rests for a while (429). |
+
+Every other call carries the device's key: `Authorization: Bearer <token>`. The host keeps only a SHA-256 of it.
+Without it, or once the device is released at her jetty: 401. A client that gets 401 should pair again.
+
+`X-Page: <any random id per window>` tells the host which window of the device is speaking: a window's own changes
+don't come back to it on the stream.
+
+**Settings change only from the house's own network or the tailnet.** From elsewhere a device can read, talk and
+watch, but not change her settings (403, with `where`).
+
+## Her chats
+
+Her chats are kept on the host, one copy for every device, in her Atelier's own shape.
+
+| | |
+|---|---|
+| `GET /host/state/db/sessions` | Her chat list: `{ value: [{ id, title, updated }], rev, exists }`, newest first |
+| `GET /host/state/db/session:<id>` | One chat: `{ value: { id, title, messages: [...], created, updated }, rev, exists }` |
+| `POST /host/chat` `{ text, chat?, title? }` | Say something to her, in a chat or a new one (`title` names a new one; else its first words). → `202 { turn, chat, state: "running", steps: 0 }` |
+| `GET /host/chat/turn/<turn>?wait=<ms>&steps=<n>` | The turn as it stands: `{ turn, chat, state, steps, reply?, error? }`. With `wait` (up to 30000), it answers once something changes: a new step (more than `steps`), or the turn's end. A turn is kept for an hour after it ends. |
+| `POST /host/chat/turn/<turn>/stop` | Stop it. She stops between steps, and the chat says so. |
+
+- **`state`** is one of these:
+  - `running`;
+  - `done` (`reply` holds her answer);
+  - `stopped`;
+  - `failed` (`error` says why in plain words: she's resting, or she can't answer right now).
+- **One turn at a time in a chat.** Another message to a chat she's still answering in is 409. Different chats can
+  each have a turn, and they're answered in order.
+- **Her loop must be on the host.** While it runs in her Atelier (her `brain` is `client`), a chat turn is 409, saying
+  so; the keeper moves it at her well in the Harbor.
+
+**Messages** in a chat, in order:
+
+- `{ role: "user", content, t, via? }`: what someone said (`via`: the device it came from).
+- `{ role: "assistant", content, model?, t, tool_calls?: [{ function: { name, arguments }, _id }], thinking? }`: what
+  she said, and the tools she reached for in that step.
+- `{ role: "tool", tool_name, content, _for, _err? }`: what a tool gave back. `_for` is the `_id` of the call it
+  answers.
+- `{ role: "assistant", content: "", _error }`: a turn that didn't finish (stopped, or she couldn't answer).
+
+Show a tool's result as what it is: text from her tools, which may quote web pages and other untrusted things.
+
+## Watching: the live stream
+
+`GET /host/state/stream` (with the device's key and `X-Page`) is a long response of JSON lines:
+
+- `{ "hello": true }` first;
+- `{}` every 25 s or so (a heartbeat: ignore it);
+- `{ kind, key, rev, page?, deleted?, merged? }` whenever something of hers changes:
+  - `kind: "db", key: "sessions"`: her chat list;
+  - `kind: "db", key: "session:<id>"`: a chat (a turn's every step arrives this way);
+  - `kind: "ls"`: her settings or small things;
+  - `kind: "xdc"`: her apps on the table.
+
+On a change, fetch what changed again (`GET /host/state/db/<key>`). If the stream drops, open it again after a
+moment, then fetch the chat list and the open chat once, in case something was missed.
+
+**Without a stream**, ask `GET /host/chat/turn/<turn>?wait=25000&steps=<n>` while a turn runs, and
+`GET /host/state/db/sessions` now and then for the rest. `rev` only grows: an unchanged `rev` means unchanged.
+
+## The rest of her things
+
+| | |
+|---|---|
+| `GET /host/state` | Her settings and small things: `{ values, revs }`. Her keys are never here: they stay on each device. |
+| `PUT /host/state/ls/<key>` `{ value }` | Change one (settings: from home or the tailnet only). The host never keeps her keys in what every device shares, whoever sends them. |
+| `PUT /host/state/db/<key>` `{ value, base? }` | Write one (a chat, a schedule). With `base` (the `rev` you read), a list two devices changed at once is merged: `{ rev, merged: true, value }`. |
+| `GET /host/state/runs` | Her run history. |
+| `GET /host/presence/stream` | Holding this open keeps the host awake (it naps a minute after the last client goes). Lines: `{ awake, waiting, model, switches, accent, … }` every 3 s. |
+| `GET /host/waiting` | What came on her bridges while she napped (counts; choices in `POST /host/waiting/<what>`). |
+| `GET /host/residents` | Who lives on this host: `[{ id, name, port, run, first, you }]`. |
+
+## A device's own tools
+
+A client that has device tools (a phone's calls and texts, its screen, sensors, camera, USB, models on its own chip)
+can offer them to her loop on the host. See `host/devices.cjs`:
+
+- `PUT /host/devices/offer` `{ tools: [definitions] }`;
+- `GET /host/devices/next?wait=25000` (a long poll for her next call);
+- `POST /host/devices/result` `{ id, ok, out }`.
+
+Only device tools travel this way. The client runs each call itself, with its own checks and the person's own yes.
+
+## Not for clients
+
+- `/host/harbor/…` is the keeper's: tending the residents, at the host itself.
+- `/host/front/…` is between the host and a resident running on her own, on this machine only.
+- `/mcp` is the host's own tool server, for her Atelier.

@@ -47,7 +47,7 @@ const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clean = (s) => String(s).replace(/[\x00-\x1f"%<>|&^]/g, '').slice(0, 60);
 
-function windows({ entry, configFile, page, node, dir, person, access, walls = [] }) {
+function windows({ entry, configFile, page, node, dir, person, access, walls = [], open = [] }) {
   const svc = serviceName(entry.id), who = `NT SERVICE\\${svc}`;
   const SYS = '*S-1-5-18', ADM = '*S-1-5-32-544', USERS = '*S-1-5-32-545';
   const readable = [...CODE_DIRS, path.win32.dirname(node), ...(page ? [path.win32.dirname(page)] : [])].filter((d, i, a) => a.indexOf(d) === i);
@@ -91,6 +91,7 @@ function windows({ entry, configFile, page, node, dir, person, access, walls = [
     `icacls "${cmdq(dir)}" /inheritance:r /grant:r ${SYS}:(OI)(CI)F ${ADM}:(OI)(CI)F ${USERS}:(OI)(CI)RX "${who}:(OI)(CI)RX" /Q >nul`,
     `sc.exe start "${svc}" >nul || goto :failed`,
     `echo ${clean(entry.name)} runs as her own service now (${svc}).`,
+    ...open.map((d) => `echo Note: "${cmdq(d)}" stays open to her for reading: her own home is inside it.`),
     'exit /b 0',
     ':failed', `echo Something didn't work. remove.cmd undoes what was done.`, 'exit /b 1', '',
   ].join('\r\n');
@@ -115,7 +116,7 @@ function windows({ entry, configFile, page, node, dir, person, access, walls = [
   };
 }
 
-function linux({ entry, configFile, node, person, access }) {
+function linux({ entry, configFile, node, person, access, walls = [], open = [] }) {
   const door = doorOf(entry.root, path.posix), withDoor = access === 'doorstep' ? ' ' + shq(door) : '';
   const svc = serviceName(entry.id), user = svc;
   const unit = [
@@ -148,6 +149,16 @@ function linux({ entry, configFile, node, person, access }) {
     `chown -R "$U:$(id -gn "$U")" ${shq(entry.root)} ${shq(entry.state)}${withDoor}`,
     `chmod -R go-rwx ${shq(entry.root)} ${shq(entry.state)}${withDoor}`,
     ...(person ? linuxYou(person, access === 'doorstep' ? door : entry.root) : []),
+    ...(walls.length ? [
+      '# kept out: the host\'s own records (its keys to each resident), and the homes of residents who aren\'t walled services',
+      '# (no way through a folder she can\'t search means nothing inside it either)',
+      'if command -v setfacl >/dev/null 2>&1; then',
+      ...walls.map((d) => `  [ -e ${shq(d)} ] && setfacl -m "u:$U:---" ${shq(d)}`),
+      'else',
+      `  echo "This system has no ACLs (setfacl), so she isn't kept out of these; close them to others yourself (chmod o-rwx): ${walls.map((d) => d.replace(/"/g, '')).join(', ')}"`,
+      'fi',
+    ] : []),
+    ...open.map((d) => `echo ${shq(`Note: ${d} stays open to her for reading: her own home is inside it.`)}`),
     'if [ -d /run/systemd/system ]; then',
     `  cat > /etc/systemd/system/${svc}.service <<'UNIT'`, unit + 'UNIT',
     `  systemctl daemon-reload && systemctl enable --now ${svc}`,
@@ -165,6 +176,7 @@ function linux({ entry, configFile, node, person, access }) {
     `if [ -f /etc/systemd/system/${svc}.service ]; then systemctl disable --now ${svc}; rm -f /etc/systemd/system/${svc}.service; systemctl daemon-reload; fi`,
     `if [ -f /etc/init.d/${svc} ]; then /etc/init.d/${svc} stop || true; (update-rc.d -f ${svc} remove || chkconfig --del ${svc}) >/dev/null 2>&1 || true; rm -f /etc/init.d/${svc}; fi`,
     `command -v setfacl >/dev/null 2>&1 && setfacl -R -b ${shq(entry.root)}${withDoor} 2>/dev/null || true`,
+    ...walls.map((d) => `command -v setfacl >/dev/null 2>&1 && [ -e ${shq(d)} ] && setfacl -x "u:$U" ${shq(d)} 2>/dev/null || true`),
     `if [ -n "$SUDO_USER" ]; then chown -R "$SUDO_USER:$(id -gn "$SUDO_USER")" ${shq(entry.root)} ${shq(entry.state)}${withDoor}; else echo "Give her folders back to whoever should have them (chown -R)."; fi`,
     'id "$U" >/dev/null 2>&1 && userdel "$U" 2>/dev/null || true',
     `echo "${clean(entry.name)}'s service is gone. On the host: run ${entry.id} inside (or process)."`, '',
@@ -184,7 +196,10 @@ function linuxYou(person, d) {
   ];
 }
 
-function mac({ entry, configFile, node, dir, person, access }) {
+// what keeps her out of a folder on a Mac: no listing, no way through, no reading
+const MAC_DENY = 'deny list,search,read,readattr,readextattr,readsecurity';
+
+function mac({ entry, configFile, node, dir, person, access, walls = [], open = [] }) {
   const door = doorOf(entry.root, path.posix), withDoor = access === 'doorstep' ? ' ' + shq(door) : '';
   const user = macUser(entry.id), lab = label(entry.id);
   const plist = `/Library/LaunchDaemons/${lab}.plist`;
@@ -216,6 +231,9 @@ function mac({ entry, configFile, node, dir, person, access }) {
     `chown -R "$U:$U" ${shq(entry.root)} ${shq(entry.state)}${withDoor}`,
     `chmod -R go-rwx ${shq(entry.root)} ${shq(entry.state)}${withDoor}`,
     ...(person ? [`chmod -R +a ${shq(person + ' allow list,add_file,search,delete,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,read,write,append,execute,file_inherit,directory_inherit')} ${shq(access === 'doorstep' ? door : entry.root)}`] : []),
+    ...(walls.length ? ['# kept out: the host\'s own records (its keys to each resident), and the homes of residents who aren\'t walled services'] : []),
+    ...walls.map((d) => `[ -e ${shq(d)} ] && chmod +a ${shq(user + ' ' + MAC_DENY)} ${shq(d)}`),
+    ...open.map((d) => `echo ${shq(`Note: ${d} stays open to her for reading: her own home is inside it.`)}`),
     `cp ${shq(path.posix.join(dir, lab + '.plist'))} ${shq(plist)}; chown root:wheel ${shq(plist)}; chmod 644 ${shq(plist)}`,
     `launchctl bootstrap system ${shq(plist)} 2>/dev/null || launchctl load -w ${shq(plist)}`,
     `echo "${clean(entry.name)} runs as her own service now (${lab})."`, '',
@@ -226,6 +244,7 @@ function mac({ entry, configFile, node, dir, person, access }) {
     `launchctl bootout system/${lab} 2>/dev/null || launchctl unload -w ${shq(plist)} 2>/dev/null || true`,
     `rm -f ${shq(plist)}`,
     `chmod -R -N ${shq(entry.root)}${withDoor} 2>/dev/null || true`,
+    ...walls.map((d) => `[ -e ${shq(d)} ] && chmod -a ${shq(user + ' ' + MAC_DENY)} ${shq(d)} 2>/dev/null || true`),
     `if [ -n "$SUDO_USER" ]; then chown -R "$SUDO_USER" ${shq(entry.root)} ${shq(entry.state)}${withDoor}; else echo "Give her folders back to whoever should have them (chown -R)."; fi`,
     'dscl . -delete "/Users/$U" 2>/dev/null || true; dscl . -delete "/Groups/$U" 2>/dev/null || true',
     `echo "${clean(entry.name)}'s service is gone. On the host: run ${entry.id} inside (or process)."`, '',
@@ -247,11 +266,13 @@ function plan({ entry, configFile, page = null, platform = process.platform, nod
   // walls: folders she is kept out of (the host's records; the homes and records of residents who aren't services)
   const P = platform === 'win32' ? path.win32 : path.posix;
   const mine = [entry.root, entry.state].map((d) => P.resolve(String(d)));
-  walls = [...new Set((walls || []).map((d) => P.resolve(String(d))))].filter((d) => !mine.includes(d) && !mine.some((m) => m.startsWith(d + P.sep)));
-  const o = { entry, configFile, page, node, dir, person: person ? String(person).replace(/[\x00-\x1f"%<>|&^]/g, '') : '', access, walls };
-  if (platform === 'win32') return windows(o);
-  if (platform === 'darwin') return mac(o);
-  return linux(o);
+  const all = [...new Set((walls || []).map((d) => P.resolve(String(d))))].filter((d) => !mine.includes(d));
+  // a folder her own home or records sit inside can't be closed to her (she'd lose her own way in): said, never silent
+  const open = all.filter((d) => mine.some((m) => m.startsWith(d + P.sep)));
+  walls = all.filter((d) => !open.includes(d));
+  const o = { entry, configFile, page, node, dir, person: person ? String(person).replace(/[\x00-\x1f"%<>|&^]/g, '') : '', access, walls, open };
+  const p = platform === 'win32' ? windows(o) : platform === 'darwin' ? mac(o) : linux(o);
+  return { ...p, open };
 }
 
 /** Write the steps where the person can read and run them. After an install, the folder is the administrators'. */

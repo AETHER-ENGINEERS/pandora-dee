@@ -72,6 +72,15 @@ try {
   r = await post('/r/fae/host/visit/turn', room([{ name: 'Ann', text: 'Still there?' }]), T);
   ok(r.json.ok === false && /resting/.test(r.json.error), 'with her loop switched off, the room hears plainly that she\'s resting');
   fae.settings.set({ switches: { loop: true } }, 'test');
+  fae.state.lsSet('settings', { compactPct: 50, compactKeep: 1 }, 'test', 'test');
+  fae.models.set({ roles: { chat: { provider: 'standin', model: 'stand-in', numCtx: 400 } } }, 'test');
+  seen.length = 0;
+  r = await post('/r/fae/host/visit/turn', room([{ me: true, name: 'Fae', text: 'x'.repeat(900) }, { name: 'Bo', text: 'y'.repeat(900) }, { me: true, name: 'Fae', text: 'z'.repeat(900) }, { name: 'Ann', text: 'And now?' }]), T);
+  const lastReq = seen.filter((x) => !/Summarise this earlier part/.test(((x.messages || [])[0] || {}).content || '')).at(-1) || {};
+  const sysAll = (lastReq.messages || []).filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+  ok(r.json.ok && seen.some((x) => /Summarise this earlier part/.test(((x.messages || [])[0] || {}).content || '')) && /loves lighthouses/.test(sysAll) && /visiting PDA SEASIDE, in the Room/.test(sysAll), 'when a long visit is compacted, who she is and where she is visiting both stay whole');
+  fae.state.lsSet('settings', {}, 'test', 'test');
+  fae.models.set({ roles: { chat: { provider: 'standin', model: 'stand-in' } } }, 'test');
   broken = true;
   r = await post('/r/fae/host/visit/turn', room([{ name: 'Ann', text: 'Hello?' }]), T);
   ok(r.json.ok === false && !JSON.stringify(r.json).includes('quota') && !JSON.stringify(r.json).includes('org-123') && /can.t answer right now/.test(r.json.error), 'when her model fails, the room hears only that she can\'t answer now: never what the provider said');

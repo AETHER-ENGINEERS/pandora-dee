@@ -557,6 +557,21 @@ function createResident(opts, shared) {
         if (!r) { res.writeHead(202); return res.end(); }
         return send(res, 200, r);
       }
+      // ---- her chats, from any client (host/API.md) ----
+      if (p === '/host/chat' && req.method === 'POST') {
+        let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { error: 'Not JSON.' }); }
+        const r = await chatTurn(b, dev.name); return send(res, r.status, r.body);
+      }
+      const tk = /^\/host\/chat\/turn\/([a-f0-9]{6,40})(\/stop)?$/.exec(p);
+      if (tk && !tk[2] && req.method === 'GET') {
+        const v = await turnNow(tk[1], Number(url.searchParams.get('wait')) || 0, Number(url.searchParams.get('steps')) || 0);
+        return v ? send(res, 200, v) : send(res, 404, { error: 'No such turn (a finished one is kept for an hour).' });
+      }
+      if (tk && tk[2] && req.method === 'POST') {
+        const t = turns.get(tk[1]); if (!t) return send(res, 404, { error: 'No such turn.' });
+        if (t.state === 'running') { t.ctl.abort(); event('chat.turn.stopped', { chat: t.chat, device: dev.id }); }
+        return send(res, 200, turnView(t));
+      }
       // ---- her visits: a place she visits (SEASIDE) asks for her turn in its room ----
       if (p === '/host/visit/turn' && req.method === 'POST') {
         let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { ok: false, error: 'Not JSON.' }); }
@@ -706,6 +721,75 @@ function createResident(opts, shared) {
     },
     buildBackup: (kind) => backup.build({ root, store, kind: kind === 'config' ? 'config' : 'full', isHers: isHers() }),
   });
+  // ---------- her chats, from any client (the client API: host/API.md) ----------
+  // A client (the Windows window, the Android app, any device) talks with her here: it sends a message into one of her
+  // chats (or a new one), and her loop on the host answers, with her own SOUL, memory and tools. Each step is written
+  // into the chat as it happens, in her Atelier's own shape, so every device sees the same chat live (the state
+  // stream) and the browser Atelier shows it as its own. Old devices follow a turn by asking (a long poll).
+  const turns = new Map(); // turn id → { id, chat, state, steps, reply, error, at, ctl, wake }
+  const chatBusy = new Set();
+  const sessionOf = (sid) => { try { const v = state.dbGet('session:' + sid).value; return v && Array.isArray(v.messages) ? v : null; } catch { return null; } };
+  function keepSession(sess, by) {
+    sess.updated = Date.now();
+    state.dbSet('session:' + sess.id, sess, undefined, by, 'host');
+    const l = state.dbGet('sessions');
+    const list = (Array.isArray(l.value) ? l.value : []).filter((x) => x && x.id !== sess.id);
+    list.unshift({ id: sess.id, title: sess.title, updated: sess.updated });
+    state.dbSet('sessions', list, l.rev, by, 'host');
+  }
+  /** What was said before, for her model: the words, in order (her tool steps stay in the chat, not in what's re-sent). */
+  const historyOf = (messages) => messages
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && !m._error && typeof m.content === 'string' && m.content.trim())
+    .map((m) => ({ role: m.role, content: m.content }));
+  const turnView = (t) => ({ turn: t.id, chat: t.chat, state: t.state, steps: t.steps, ...(t.reply !== undefined ? { reply: t.reply } : {}), ...(t.error ? { error: t.error } : {}) });
+  function wakeTurn(t) { const w = t.wake; t.wake = []; for (const f of w) f(); }
+  async function chatTurn(b, devName) {
+    if (!runtime) return { status: 503, body: { error: 'Her loop isn\u2019t running on the host right now.' } };
+    if (runtime.brain !== 'host') return { status: 409, body: { error: 'Her loop runs in her Atelier right now. The keeper can move it to the host at her well, so every client can talk with her.' } };
+    const text = String((b && b.text) || '').trim();
+    if (!text) return { status: 400, body: { error: 'Say something to her.' } };
+    if (text.length > 100000) return { status: 413, body: { error: 'That\u2019s too long for one message.' } };
+    let sess = null;
+    if (b.chat) { sess = sessionOf(String(b.chat)); if (!sess) return { status: 404, body: { error: 'No such chat.' } }; }
+    if (!sess) sess = { id: newId(), title: String(b.title || text.split('\n')[0]).replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || 'A chat', messages: [], tasks: [], taskSeq: 0, created: Date.now() };
+    if (chatBusy.has(sess.id)) return { status: 409, body: { error: 'She\u2019s still answering in this chat. Wait for her, or stop that turn first.', chat: sess.id } };
+    const history = historyOf(sess.messages);
+    const who = String(devName || 'a device').slice(0, 60);
+    sess.messages.push({ role: 'user', content: text, t: Date.now(), via: who });
+    keepSession(sess, who);
+    const t = { id: newId(), chat: sess.id, state: 'running', steps: 0, at: Date.now(), ctl: new AbortController(), wake: [] };
+    turns.set(t.id, t); chatBusy.add(sess.id);
+    const add = (m) => { const s = sessionOf(t.chat) || sess; s.messages.push(m); keepSession(s, 'her chat'); t.steps++; wakeTurn(t); };
+    (async () => {
+      try {
+        const reply = String(await runtime.turn({
+          text, from: `chat:${t.chat}`, history, signal: t.ctl.signal,
+          onStep: (m) => add(m.role === 'tool'
+            ? { role: 'tool', tool_name: m.name, content: String(m.content), _for: m.tool_call_id, t: Date.now() }
+            : { role: 'assistant', content: m.content || '', model: 'on the host', t: Date.now(), tool_calls: (m.tool_calls || []).map((c) => { let a = c.function && c.function.arguments; if (typeof a === 'string') { try { a = JSON.parse(a || '{}'); } catch { a = {}; } } return { function: { name: c.function && c.function.name, arguments: a || {} }, _id: c.id }; }) }),
+        }));
+        if (t.ctl.signal.aborted) { t.state = 'stopped'; add({ role: 'assistant', content: '', _error: 'Stopped.', t: Date.now() }); }
+        else { t.reply = reply; t.state = 'done'; add({ role: 'assistant', content: reply, model: 'on the host', t: Date.now() }); }
+      } catch (e) {
+        // never what a provider said: only that she can't answer now, or that she's resting
+        t.error = e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'She\u2019s resting right now (her loop is switched off on the host, or the host is napping).' : 'She can\u2019t answer right now. The keeper can see why at her well.';
+        t.state = 'failed'; add({ role: 'assistant', content: '', _error: t.error, t: Date.now() });
+        event('chat.turn.failed', { chat: t.chat, why: e && e.code ? e.code : 'error' });
+      } finally {
+        chatBusy.delete(t.chat); wakeTurn(t);
+        for (const [k, x] of turns) if (x.state !== 'running' && Date.now() - x.at > 3600000) turns.delete(k);
+      }
+    })();
+    event('chat.turn', { chat: t.chat, device: who });
+    return { status: 202, body: turnView(t) };
+  }
+  /** A turn as it stands; with wait, once something changes (a step, or its end), up to 30 s. */
+  function turnNow(tid, waitMs, seenSteps) {
+    const t = turns.get(String(tid)); if (!t) return Promise.resolve(null);
+    if (!waitMs || t.state !== 'running' || t.steps !== seenSteps) return Promise.resolve(turnView(t));
+    return new Promise((res) => { const done = () => { clearTimeout(timer); res(turnView(t)); }; const timer = setTimeout(() => { t.wake = t.wake.filter((f) => f !== done); res(turnView(t)); }, Math.min(30000, waitMs)); t.wake.push(done); });
+  }
+
   // ---------- her visits (piece F, the boat): she visits other places (SEASIDE) as herself ----------
   // A place she visits (PDA SEASIDE's room, a paired ferry of hers) gives her the room's recent lines; her one loop here
   // answers, with her own SOUL, memory and tools, so there is one of her wherever she is, never a copy that drifts. Each
@@ -760,10 +844,10 @@ function createResident(opts, shared) {
   visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
   const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
-  async function loopModel({ messages, why }) {
+  async function loopModel({ messages, why, onStep, signal }) {
     const kind = String(why || '').split(':')[0];
     const role = kind === 'turn' ? 'chat' : models.ROLES.includes(kind) ? kind : 'chat';
-    return (await loop.turn({ messages, role, why })).content;
+    return (await loop.turn({ messages, role, why, onStep, signal })).content;
   }
   let rhythms = null, rhythmsBusy = false, rhythms2 = [];
   /** Her rituals' own triggers (a schedule, a note changing), through her schedules switch, while her loop is here. */

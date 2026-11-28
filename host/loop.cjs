@@ -264,8 +264,12 @@ function createLoop(opts) {
     return [...head, { role: 'system', content: `Earlier in this conversation (a summary, made when it grew long):\n${summary}` }, ...recent];
   }
 
-  /** One of her turns: the model, her tools, until she answers in words. → { content, rounds, tools: [names] } */
-  async function turn({ messages, role = 'chat', why = '', depth = 0 }) {
+  /** One of her turns: the model, her tools, until she answers in words. → { content, rounds, tools: [names] }
+   *  onStep(message): each assistant message (with its tool calls) and each tool result, as it happens (for a chat
+   *  every device watches); signal: an AbortSignal that stops her between steps. */
+  async function turn({ messages, role = 'chat', why = '', depth = 0, onStep, signal }) {
+    const step = (m) => { if (onStep) { try { onStep(m); } catch { /* a watcher never stops her */ } } };
+    const stopped = () => !!(signal && signal.aborted);
     // who she is comes first, always; a caller's own notes (what's waiting, where she's visiting) follow it
     let msgs = [{ role: 'system', content: system() }, ...messages];
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
@@ -276,13 +280,16 @@ function createLoop(opts) {
     const loaded = new Map(); // tools found with tool_search, declared from the next step
     const used = [];
     for (let round = 1; round <= MAX_ROUNDS; round++) {
+      if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
       msgs = await guard(msgs, why);
       const tools = [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
       const r = await opts.chat(role, { messages: msgs, tools });
       const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
       if (!calls.length) return { content: r.content, rounds: round, tools: used };
       msgs.push({ role: 'assistant', content: r.content || '', tool_calls: calls });
+      step({ role: 'assistant', content: r.content || '', tool_calls: calls });
       for (const c of calls) {
+        if (stopped()) { msgs.push({ role: 'tool', tool_call_id: c.id, name: c.function && c.function.name, content: 'Stopped before this ran.' }); continue; }
         const name = c.function && c.function.name; let args = c.function && c.function.arguments;
         if (typeof args === 'string') { try { args = JSON.parse(args || '{}'); } catch { args = {}; } }
         trace('her.tool', { why, name, args });
@@ -290,6 +297,7 @@ function createLoop(opts) {
         trace('her.tool.result', { why, name, out: out.slice(0, 4000) });
         used.push(name);
         msgs.push({ role: 'tool', tool_call_id: c.id, name, content: out });
+        step({ role: 'tool', tool_call_id: c.id, name, content: out });
       }
     }
     log('loop.rounds', { why, rounds: MAX_ROUNDS });

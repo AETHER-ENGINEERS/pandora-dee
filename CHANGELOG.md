@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her chats from any client.** With her loop on the host, any paired client says something into one of her chats
+  and her loop answers with her tools; each step is written into the chat in her Atelier's own shape as it happens,
+  watched live on the state stream (or followed by a long poll on old devices), and any client can stop a turn. The
+  client API is written down in `host/API.md`, the contract every client follows.
 - **Review fixes across the home host.**
   - Ritual expressions on the host run in a context with nothing of the host's in it (an expression could reach the
     host's process before).

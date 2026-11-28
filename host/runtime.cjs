@@ -75,11 +75,12 @@ function createRuntime(opts) {
   });
 
   // ---------- the model ----------
-  async function callModel(messages, why, ...sw) {
+  async function callModel(messages, why, ...sw) { return callModelWith({}, messages, why, ...sw); }
+  async function callModelWith(extra, messages, why, ...sw) {
     need(why, 'loop', ...sw);
     trace('model.request', { why, messages });
     try {
-      const reply = String(await opts.model({ messages, why }));
+      const reply = String(await opts.model({ messages, why, ...extra }));
       trace('model.reply', { why, text: reply });
       return reply;
     } catch (e) {
@@ -97,9 +98,9 @@ function createRuntime(opts) {
     for (const m of list) { const k = `${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge} from ${m.from || 'someone'}`; by.set(k, (by.get(k) || 0) + 1); }
     return `${list.length} message${list.length === 1 ? '' : 's'} came while you were away and ${list.length === 1 ? 'is' : 'are'} waiting for you: ${[...by].map(([k, n]) => `${k}${n > 1 ? ` (${n})` : ''}`).join(', ')}. Look at them with waiting_messages whenever you choose.`;
   }
-  async function turn({ text, from = 'client', history = [] }) {
+  async function turn({ text, from = 'client', history = [], onStep, signal }) {
     const n = notice();
-    return callModel([...(n ? [{ role: 'system', content: n }] : []), ...history, { role: 'user', content: String(text) }], `turn:${from}`);
+    return callModelWith({ onStep, signal }, [...(n ? [{ role: 'system', content: n }] : []), ...history, { role: 'user', content: String(text) }], `turn:${from}`);
   }
 
   // ---------- bridges: out ----------

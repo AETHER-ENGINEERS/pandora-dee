@@ -33,6 +33,14 @@ While it runs, type into its window: `pin` (a new PIN), `devices`, `revoke <name
 
 For the tailnet, Tailscale's own HTTPS (`tailscale serve`) is better than plain HTTP on the network.
 
+## Clients
+
+Every client (the browser Atelier, the Windows window, the Android app) talks to the host the same way, over plain
+HTTP/1.1 and JSON with a live stream of JSON lines (and asking instead, for devices that can't hold one open). The
+contract is [API.md](API.md). With her loop on the host, a client says something into one of her chats
+(`POST /host/chat`) and her loop answers with her own SOUL, memory and tools; each step is written into the chat as
+it happens, in her Atelier's own shape, so every device, the browser Atelier too, watches the same chat live.
+
 ## Pairing
 
 A browser that isn't paired is sent to `/pair` before the Atelier starts, so it never begins on that browser's own

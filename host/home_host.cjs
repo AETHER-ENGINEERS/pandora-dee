@@ -37,6 +37,9 @@ const { createState } = require('./state.cjs');
 const { createLoop } = require('./loop.cjs');
 const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
+const { createEngines } = require('./engines.cjs');
+const { createDevices } = require('./devices.cjs');
+const { createHostBrowser } = require('./browser.cjs');
 const { Cron } = require('./cron.cjs');
 
 const VERSION = '0.1.0';
@@ -129,6 +132,8 @@ function createResident(opts, shared) {
   // what happened, contents included: what went to which model and what came back, bridge messages in and out, what was
   // stopped. Kept on the host, for the person to look at (the settings page shows it); never sent anywhere.
   const traceFile = path.join(stateDir, 'trace.jsonl');
+  // her device tools: the devices that visit say what they have (host/devices.cjs)
+  const visiting = createDevices({ log: (k, f) => event(k, f), trace: (k, f) => trace(k, f) });
   function trace(kind, fields = {}) {
     try { fs.appendFileSync(traceFile, JSON.stringify({ at: new Date().toISOString(), kind, ...fields }) + '\n'); } catch { /* as above */ }
   }
@@ -218,6 +223,7 @@ function createResident(opts, shared) {
   }
   function revoke(which) {
     const before = devices.length;
+    for (const d of devices) if (d.id === which || d.name === which) visiting.forget(d.id);
     devices = devices.filter((d) => d.id !== which && d.name !== which);
     if (devices.length !== before) { saveDevices(); event('device.revoked', { which }); if (writer && !devices.some((d) => d.id === writer.device)) writer = null; }
     return before - devices.length;
@@ -373,7 +379,7 @@ function createResident(opts, shared) {
       if (p === '/pair' && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'pair.html'), 'utf8'), 'text/html; charset=utf-8');
       // the host's own settings and information page (it holds nothing: what it shows comes from /host/status, with a key)
       if ((p === '/host' || p === '/host/' || p === '/host/ui') && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'gui.html'), 'utf8'), 'text/html; charset=utf-8');
-      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, paired: !!d, device: d ? { id: d.id, name: d.name } : null, ...(d ? { brain: runtime ? runtime.brain : null } : {}) }); }
+      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, paired: !!d, device: d ? { id: d.id, name: d.name } : null, ...(d ? { brain: runtime ? runtime.brain : null, hostShell } : {}) }); }
       if (p === '/host/pair' && req.method === 'POST') {
         let b = {}; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { b = {}; }
         const r = await pair(b.pin, b.name); return send(res, r.status, r.body);
@@ -551,6 +557,34 @@ function createResident(opts, shared) {
         if (!r) { res.writeHead(202); return res.end(); }
         return send(res, 200, r);
       }
+      // ---- her visits: a place she visits (SEASIDE) asks for her turn in its room ----
+      if (p === '/host/visit/turn' && req.method === 'POST') {
+        let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { ok: false, error: 'Not JSON.' }); }
+        return send(res, 200, await visitTurn(b, dev.name));
+      }
+      if (p === '/host/visit' && req.method === 'GET') return send(res, 200, { visits: visitFacts() });
+      // ---- her device tools: this device says what it has, asks for its next call, and answers it (host/devices.cjs) ----
+      if (p.startsWith('/host/devices/')) {
+        const pageId = String(req.headers['x-page'] || '');
+        try {
+          if (p === '/host/devices/offer' && req.method === 'PUT') {
+            const b = JSON.parse(await readBody(req, 1048576) || '{}');
+            return send(res, 200, visiting.offer({ page: pageId, device: dev.id, name: dev.name, tools: b.tools }));
+          }
+          if (p === '/host/devices/next' && req.method === 'GET') {
+            let cut = false; res.on('close', () => { if (!res.writableEnded) { cut = true; visiting.dropped(pageId, null); } });
+            const c = await visiting.next(pageId, Number(url.searchParams.get('wait')) || 25000);
+            if (cut || res.destroyed) { visiting.dropped(pageId, c); return; }
+            return send(res, 200, c || {});
+          }
+          if (p === '/host/devices/result' && req.method === 'POST') {
+            const b = JSON.parse(await readBody(req, 4 * 1048576) || '{}');
+            return send(res, 200, visiting.result(pageId, String(b.id || ''), { ok: b.ok, out: b.out }));
+          }
+          if (p === '/host/devices/bye' && req.method === 'POST') { visiting.forget(pageId); return send(res, 200, { ok: true }); }
+          return send(res, 405, { error: 'Not that way.' });
+        } catch (e) { return send(res, e.status || 400, { error: e.status ? e.message : 'That wasn’t something the host could take.' }); }
+      }
       // ---- her things, one copy for every device (host/state.cjs) ----
       if (p === '/host/state' && req.method === 'GET') return send(res, 200, state.lsAll());
       if (p === '/host/state/stream' && req.method === 'GET') {
@@ -641,6 +675,8 @@ function createResident(opts, shared) {
   // ---------- her loop on the host (parity step 2) and her own schedules (step 3) ----------
   let mcpClient = null;
   const loop = createLoop({
+    // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
+    devices: () => visiting.defs().map((def) => ({ def, run: (a) => visiting.call(def.function.name, a) })),
     root, chat: (role, req) => models.chat(role, req), state,
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
@@ -654,12 +690,96 @@ function createResident(opts, shared) {
     // her context: from her own settings (kept on the host since step 1), and her chat job's context size
     context: () => { const st = state.lsAll().values.settings || {}; const ro = (models.state().roles || {}).chat || {}; return { numCtx: ro.numCtx || (models.state().options || {}).numCtx || st.numCtx, compactPct: st.compactPct, compactKeep: st.compactKeep, compactAuto: st.compactAuto }; },
   });
+  // her playbooks and rituals: the engines her Atelier runs, on the host (host/engines.cjs)
+  const secretsNow = () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } };
+  const engines = createEngines({
+    root, state, loop, chat: (role, req) => models.chat(role, req), secrets: secretsNow, mayRun: () => hostShell,
+    runShell: ({ command, cwd, timeoutMs }) => runShell({ command, cwd, timeout: timeoutMs ? Math.round(timeoutMs / 1000) : undefined }),
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    log: event, trace,
+    // a run kept as a chat every device sees; with sessionKey, the same chat each time (its id kept in her Atelier's small things)
+    keepChat: (title, prompt, reply, o = {}) => {
+      if (!o.sessionKey) return keepRunChat({ name: title, chat: 'new' }, prompt, reply);
+      const sid = keepRunChat({ name: title, chat: 'same', hostChat: state.lsAll().values[o.sessionKey] || null }, prompt, reply);
+      state.lsSet(o.sessionKey, sid, 'her rhythms', 'host'); return sid;
+    },
+    buildBackup: (kind) => backup.build({ root, store, kind: kind === 'config' ? 'config' : 'full', isHers: isHers() }),
+  });
+  // ---------- her visits (piece F, the boat): she visits other places (SEASIDE) as herself ----------
+  // A place she visits (PDA SEASIDE's room, a paired ferry of hers) gives her the room's recent lines; her one loop here
+  // answers, with her own SOUL, memory and tools, so there is one of her wherever she is, never a copy that drifts. Each
+  // visit is kept as a chat every device sees ("SEASIDE · the Room"), and the boat on her islet shows where she's been.
+  const visitsFile = path.join(stateDir, 'visits.json');
+  const readVisits = () => { try { const j = JSON.parse(fs.readFileSync(visitsFile, 'utf8')); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
+  const clip = (x, n) => String(x == null ? '' : x).replace(/[\x00-\x08\x0b-\x1f]/g, '').slice(0, n);
+  async function visitTurn(b, devName) {
+    if (!runtime) return { ok: false, error: 'Her loop isn\u2019t running on the host right now.' };
+    const place = clip(b.place, 40).trim() || 'a place', room = clip(b.room, 60).trim() || 'a room';
+    const lines = (Array.isArray(b.lines) ? b.lines : []).slice(-40).map((l) => ({ me: !!(l && l.me), name: clip(l && l.name, 60).trim() || 'someone', text: clip(l && l.text, 4000) })).filter((l) => l.text.trim());
+    const lastMine = lines.map((l) => l.me).lastIndexOf(true);
+    const fresh = lines.slice(lastMine + 1);
+    if (!fresh.length) return { ok: false, error: 'There\u2019s nothing new in the room for her to answer.' };
+    const others = [...new Set(lines.filter((l) => !l.me).map((l) => l.name))];
+    const history = [{ role: 'system', content: `You are visiting ${place}, in ${room}, as yourself: the same you as at home, with your own memory and tools; there is one of you, wherever you are. ${others.length ? `With you here: ${others.join(', ')}.` : ''} What was said in the room follows; answer as you'd speak there, in your own words.` }];
+    for (const l of lines.slice(0, lastMine + 1)) history.push(l.me ? { role: 'assistant', content: l.text } : { role: 'user', content: `${l.name}: ${l.text}` });
+    const text = fresh.map((l) => `${l.name}: ${l.text}`).join('\n');
+    const key = `${place}\u00b7${room}`;
+    const all = readVisits(); const was = all[key] || {};
+    let reply;
+    try { reply = String(await runtime.turn({ text, from: `visit:${place}:${room}`, history })); }
+    catch (e) {
+      event('visit.failed', { place, room, why: e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'resting' : 'error' });
+      // never what a provider said: only that she can't answer now
+      return { ok: false, error: e && (e.code === 'OFF' || e.code === 'NAPPING') ? 'She\u2019s resting right now (her loop is switched off on the host, or the host is napping).' : 'She can\u2019t answer right now. The keeper can see why at her well.' };
+    }
+    let chat = was.chat || null;
+    try { chat = keepRunChat({ name: `${place} \u00b7 ${room}`, chat: 'same', hostChat: was.chat || null }, text, reply); } catch { /* the reply still goes back */ }
+    all[key] = { place, room, via: clip(devName, 60), at: Date.now(), chat, turns: (was.turns || 0) + 1 };
+    const keys = Object.keys(all).sort((x, y) => all[y].at - all[x].at); for (const k of keys.slice(20)) delete all[k];
+    fs.writeFileSync(visitsFile, JSON.stringify(all, null, 1));
+    event('visit.turn', { place, room });
+    return { ok: true, text: reply };
+  }
+  const visitFacts = () => Object.values(readVisits()).sort((x, y) => y.at - x.at).map(({ place, room, via, at, turns }) => ({ place, room, via, at, turns }));
+
+  // her own browser on the host (host/browser.cjs): off until the keeper turns it on at the host; listed with her
+  // devices as "this host", beside the browser in her Android app
+  const browserFile = path.join(stateDir, 'host-browser.json');
+  const browserSettings = () => { try { const j = JSON.parse(fs.readFileSync(browserFile, 'utf8')); return { on: j.on === true, lan: j.lan === true }; } catch { return { on: false, lan: false }; } };
+  const hostBrowser = createHostBrowser({
+    stateDir, settings: browserSettings, log: event, trace,
+    saveShot: (buf) => {
+      if (importing) throw new Error('her things are being brought in');
+      const day = new Date().toISOString().slice(0, 10); const dir = path.join(root, 'attachments', 'browser');
+      fs.mkdirSync(dir, { recursive: true });
+      let n = `${day}-browser.jpg`, i = 2; while (fs.existsSync(path.join(dir, n))) n = `${day}-browser-${i++}.jpg`;
+      fs.writeFileSync(path.join(dir, n), buf); return `/attachments/browser/${n}`;
+    },
+  });
+  visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
+  const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
+  loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
   async function loopModel({ messages, why }) {
     const kind = String(why || '').split(':')[0];
     const role = kind === 'turn' ? 'chat' : models.ROLES.includes(kind) ? kind : 'chat';
     return (await loop.turn({ messages, role, why })).content;
   }
-  let rhythms = null, rhythmsBusy = false;
+  let rhythms = null, rhythmsBusy = false, rhythms2 = [];
+  /** Her rituals' own triggers (a schedule, a note changing), through her schedules switch, while her loop is here. */
+  async function herRituals() {
+    if (!runtime || runtime.brain !== 'host' || !settings.on('schedules')) return;
+    try { engines.ritualTick(); engines.noteTick(); } catch (e) { event('her.rituals.tick.failed', {}); }
+  }
+  /** A curiosity wake-up when one is due (her settings), through her sparks switch, while her loop is here. */
+  async function herCuriosity({ manual = false } = {}) {
+    if (!runtime || runtime.brain !== 'host') return null;
+    if (!manual && (!settings.on('sparks') || !engines.curiosityDue())) return null;
+    try { const r = await engines.curiosityWake({ manual, ask: (prompt) => runtime.ask(prompt, 'sparks', 'curiosity') }); if (r) event('her.curiosity', { chosen: r.chosen }); return r; }
+    catch (e) { event('her.curiosity.failed', { why: e && e.code ? 'off' : 'error' }); return null; }
+  }
+  /** Her scheduled backup (her Atelier's own, to her backup server), while her loop is here. */
+  async function herBackup() { if (!runtime || runtime.brain !== 'host') return; try { await engines.backupTick(); } catch { event('her.backup.tick.failed', {}); } }
   const isJob = (x) => x && (x.kind === 'shell' || x.kind === 'flow' || x.kind === 'playbook');
   const newId = () => crypto.randomBytes(5).toString('hex');
   /** Write a schedule's run as a chat every device sees (a new one each time, or the same one with chat 'same'). */
@@ -682,6 +802,32 @@ function createResident(opts, shared) {
     const x = list.find((y) => y && y.id === sid); if (!x) return;
     Object.assign(x, patch); state.dbSet('schedules', list, g.rev, 'her schedule', 'host');
   }
+  /** Which of her schedules the host runs while her loop is here (an open page runs the rest; app/modules/hoststate.js
+   *  asks the same): prompts and rituals; shell jobs when her hands are on this computer; playbooks that don't drive
+   *  the browser. */
+  const hostTakes = (x) => !isJob(x) || (x.kind === 'shell' ? hostShell : x.kind === 'playbook' ? !engines.usesBrowser(x.playbook) : true);
+  /** One of her jobs, as her Atelier runs it (runScheduleKind): a shell line, a playbook, or a ritual. */
+  async function herJob(x) {
+    let status;
+    try {
+      if (!settings.on('schedules')) throw Object.assign(new Error('off'), { code: 'OFF', why: settings.holds('schedules') });
+      if (x.kind === 'shell') {
+        if (!hostShell) throw new Error('a shell job needs her hands on this computer (host_shell)');
+        const r = await runShell({ command: String(x.command || ''), cwd: '/', timeout: 300 });
+        status = r.code === 0 ? 'ok' : `error: exit ${r.code}`;
+        trace('her.job.shell', { id: x.id, command: x.command, code: r.code, out: String(r.stdout || '').slice(-2000), err: String(r.stderr || '').slice(-2000) });
+      } else if (x.kind === 'playbook') {
+        const r = await engines.runPlaybook(x.playbook, x.input ?? {}, 'schedule');
+        status = r.ok ? 'ok' : `error: ${(r.failed && r.failed.error) || 'failed'}`.slice(0, 160);
+      } else {
+        let input = x.input; if (typeof input === 'string' && /^\s*[\[{]/.test(input)) { try { input = JSON.parse(input); } catch { /* as text */ } }
+        const run = await engines.runRitual(x.flow, input ?? { trigger: 'schedule', schedule: x.name }, { via: 'schedule' });
+        status = run.status === 'ok' ? 'ok' : `error: ${run.error || run.status}`.slice(0, 160);
+      }
+    } catch (e) { status = e && e.code === 'OFF' ? `skipped: ${(e.why || []).join(', ')}` : `error: ${String((e && e.message) || e).slice(0, 150)}`; }
+    updateSchedule(x.id, { lastRun: Date.now(), lastStatus: `${status} (on the host)` });
+    event('her.job', { id: x.id, kind: x.kind, ok: /^ok/.test(status) });
+  }
   /** Her prompt schedules, run on the host with her tools while her loop is here (the page leaves these to the host). */
   async function herSchedules() {
     if (rhythmsBusy || !runtime || runtime.brain !== 'host') return;
@@ -690,7 +836,8 @@ function createResident(opts, shared) {
       const g = state.dbGet('schedules'); const list = Array.isArray(g.value) ? g.value : [];
       const t = Date.now(); const due = [];
       for (const x of list) {
-        if (!x || !x.enabled || isJob(x) || !x.nextRun || t < x.nextRun) continue;
+        if (!x || !x.enabled || !x.nextRun || t < x.nextRun) continue;
+        if (!hostTakes(x)) continue; // an open Atelier runs this one (see hostTakes)
         const missed = t - x.nextRun > 5 * 60000;
         if (missed && x.catchUp === false) x.lastStatus = `missed ${new Date(x.nextRun).toLocaleString()}`; else due.push(x.id);
         if (x.once) { x.done = true; x.enabled = false; x.nextRun = null; } else { try { x.nextRun = Cron.next(x.cron, t); } catch { x.nextRun = null; } }
@@ -698,6 +845,7 @@ function createResident(opts, shared) {
       if (due.length || list.some((x) => x && x.lastStatus && /^missed/.test(x.lastStatus))) state.dbSet('schedules', list, g.rev, 'her schedule', 'host');
       for (const sid of due) {
         const x = list.find((y) => y.id === sid);
+        if (isJob(x)) { await herJob(x); continue; }
         try {
           const reply = await runtime.ask(x.prompt, 'schedules', sid);
           const chat = keepRunChat(x, x.prompt, reply);
@@ -742,6 +890,9 @@ function createResident(opts, shared) {
       refused: ev.filter((e) => /^refused|\.refused$|pair\.locked/.test(e.kind)).slice(-20).reverse(),
       tools: toolList().map((t) => t.name),
       house: { ...state.facts(), ...libraryFacts() },
+      senses: visiting.facts(),
+      hostBrowser: hostBrowser.state(),
+      visits: visitFacts(),
     };
   };
   const tend = {
@@ -755,6 +906,22 @@ function createResident(opts, shared) {
       if (op === 'modelCheck') return runtime ? runtime.checkModel(by) : { ok: null, note: 'No runtime on this host.' };
       if (op === 'bridgeKey') { setBridgeToken(String(a.bridge || ''), typeof a.key === 'string' ? a.key.trim() : ''); return { ok: true, set: !!a.key, note: 'Restart the host for a bridge to use a new key.' }; }
       if (op === 'release') return { released: !!revoke(String(a.device || '')) };
+      if (op === 'backupKey') {
+        const f = path.join(stateDir, 'atelier-secrets.json'); const name = String(a.name || '');
+        if (!['abToken', 'abPass'].includes(name)) throw Object.assign(new Error('Her backup server\u2019s token (abToken) or passphrase (abPass).'), { status: 400 });
+        let cur = {}; try { cur = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { cur = {}; }
+        if (typeof a.key === 'string' && a.key.trim()) cur[name] = a.key.trim(); else delete cur[name];
+        fs.writeFileSync(f + '.tmp', JSON.stringify(cur), { mode: 0o600 }); fs.renameSync(f + '.tmp', f);
+        event('her.backup.key', { name, set: !!cur[name] }); return { ok: true, set: !!cur[name] };
+      }
+      if (op === 'backupNow') return engines.backupNow();
+      if (op === 'hostBrowser') {
+        const was = browserSettings(); const next = { on: 'on' in a ? a.on === true : was.on, lan: 'lan' in a ? a.lan === true : was.lan };
+        fs.writeFileSync(browserFile, JSON.stringify(next));
+        event('host_browser.set', { by, on: next.on, lan: next.lan });
+        if (!next.on || next.lan !== was.lan) hostBrowser.close(next.on ? 'changed' : 'off');
+        return hostBrowser.state();
+      }
       throw Object.assign(new Error('Not something the keeper tends.'), { status: 400 });
     },
   };
@@ -769,16 +936,23 @@ function createResident(opts, shared) {
       // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
       const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
       runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, ...own, ...o }).start();
-      if (runtime.brain === 'host') rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
+      if (runtime.brain === 'host') {
+        rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
+        rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000)];
+      }
       return runtime;
     },
     /** Her own schedules, now (for tests and the host window). */
     herSchedules: () => herSchedules(),
+    herRituals: () => herRituals(), herCuriosity: (o) => herCuriosity(o), herBackup: () => herBackup(),
+    engines: () => engines,
     loop: () => loop,
     runtime: () => runtime,
     bridgeConfigs,
     devices: () => devices.map(({ id, name, created, seenAt }) => ({ id, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
-    close: () => { if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); if (mcpClient) mcpClient.close(); nap.close(); },
+    visiting,
+    hostBrowser: () => hostBrowser,
+    close: () => { hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
   };
 }
 
@@ -875,6 +1049,9 @@ function createHomeHost(opts) {
     return services().writePlan(dir, services().plan({
       entry: { ...e, state: stateOf(e), root: path.resolve(e.root) }, configFile: path.join(stateOf(e), 'resident.json'),
       page: opts.page ? path.resolve(opts.page) : null, dir, access: e.access || defaultAccess,
+      // kept out: the host's own records (its keys to each resident), and the homes and records of residents who
+      // aren't walled services themselves (a service resident's are already hers alone)
+      walls: [first.stateDir, path.resolve(first.root), ...reg.filter((x) => x.id !== e.id && x.run !== 'service' && x.root).flatMap((x) => [path.resolve(x.root), stateOf(x)])],
       ...(opts.person !== undefined ? { person: opts.person } : {}),
     }));
   };

@@ -77,18 +77,90 @@
 
         <!-- 1 · the license -->
         <DockPanel x:Name="PLicense" Visibility="Collapsed">
-          <TextBlock DockPanel.Dock="Top" Style="{StaticResource P}" Margin="0,8,0,8" Text="Pandora Dee is free software. Please read its license; Setup goes on once you accept it."/>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource P}" Margin="0,8,0,8" Text="Pandora Dee is open software under the AETHER-ENGINEERS license; the parts that came from Jade Vault keep their MIT license. Please read them; Setup goes on once you accept them."/>
           <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <RadioButton x:Name="Accept" Content="I accept the license" GroupName="lic" Checked="Lic_Changed"/>
-            <RadioButton x:Name="Decline" Content="I don't accept the license" GroupName="lic" IsChecked="True" Checked="Lic_Changed"/>
+            <RadioButton x:Name="Accept" Content="I accept the licenses" GroupName="lic" Checked="Lic_Changed"/>
+            <RadioButton x:Name="Decline" Content="I don't accept them" GroupName="lic" IsChecked="True" Checked="Lic_Changed"/>
           </StackPanel>
           <TextBox x:Name="LicenseText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
         </DockPanel>
 
+        <!-- · what to install -->
+        <StackPanel x:Name="PWhat" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource P}" Margin="0,8,0,4" Text="Pandora Dee comes in two parts: her home host (where she lives, with her home folder, her chats, her models and her keys), and her window (where you talk with her). They can live on the same computer, or the window on one and the host on another."/>
+          <RadioButton x:Name="WhatBoth" Content="Her home host, and her window for it, on this computer" GroupName="what" IsChecked="True"/>
+          <TextBlock Style="{StaticResource Small}" Text="The usual way for a first install: Setup sets up her host here, then her window, paired with it already."/>
+          <RadioButton x:Name="WhatHost" Content="Her home host only" GroupName="what"/>
+          <TextBlock Style="{StaticResource Small}" Text="For a computer that keeps her home (always on, say), with her windows on other computers, her phone, or a browser. You tend it in the Harbor."/>
+          <RadioButton x:Name="WhatClient" Content="Her window only, for a host somewhere else" GroupName="what"/>
+          <TextBlock Style="{StaticResource Small}" Text="Her host already runs on this computer or another in the house (or over the tailnet): Setup finds it, or you type its address."/>
+          <TextBlock x:Name="WhatNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <!-- · her new home host: where she lives -->
+        <ScrollViewer x:Name="PNewHost" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock x:Name="NodeNote" Style="{StaticResource P}" Margin="0,8,0,4"/>
+            <TextBlock Text="HER FIRST RESIDENT" Style="{StaticResource H}" Margin="0,8,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <TextBlock Text="Her name" VerticalAlignment="Center"/>
+              <TextBox x:Name="NewName" Grid.Column="1" Margin="0,2" Text="Pandora Dee Fae"/>
+              <TextBlock Grid.Row="1" Text="Her id (how the host knows her)" VerticalAlignment="Center"/>
+              <TextBox x:Name="NewId" Grid.Row="1" Grid.Column="1" Margin="0,2" Text="fae" Width="200" HorizontalAlignment="Left"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="More residents can live on the same host later: you make their islands in the Harbor's shipyard."/>
+            <TextBlock Text="HER HOME FOLDER (HER VAULT: NOTES, SOUL, MEMORY)" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseHome_Click"/><TextBox x:Name="NewHome"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Her own files. A folder that's already hers (from her Atelier on the desktop, say) works too; nothing in it is moved or removed."/>
+            <TextBlock Text="THE HOST'S RECORDS (HER CHATS, SETTINGS, DEVICES, KEYS)" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseState_Click"/><TextBox x:Name="StateDir"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Beside her home by default, never inside it."/>
+            <TextBlock Text="WHERE THE HOST'S PROGRAM GOES" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseHostDir_Click"/><TextBox x:Name="HostDir"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,12" Text="Your own app folder by default. Uninstalling the host takes only this away: never her home or the host's records."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- · her new home host: how it runs -->
+        <ScrollViewer x:Name="PHostOptions" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="WHO CAN REACH IT" Style="{StaticResource H}" Margin="0,8,0,6"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><TextBlock Text="Its port" VerticalAlignment="Center" Width="90"/><TextBox x:Name="NewPort" Width="90"/></StackPanel>
+            <RadioButton x:Name="ListenHere" Content="This computer only" GroupName="listen" IsChecked="True"/>
+            <TextBlock Style="{StaticResource Small}" Text="Her windows on this computer reach her; nothing else on the network does."/>
+            <RadioButton x:Name="ListenHouse" Content="This computer and the house's network" GroupName="listen"/>
+            <TextBlock Style="{StaticResource Small}" Text="Her phone, laptop and other windows at home pair with a PIN. Settings change only from home or the tailnet."/>
+            <RadioButton x:Name="ListenAddr" Content="One address only (a tailnet address, say)" GroupName="listen"/>
+            <TextBox x:Name="ListenAddress" Margin="22,4,0,0" Width="260" HorizontalAlignment="Left"/>
+            <TextBlock Text="MORE RANGES COUNTED AS THE HOUSE'S OWN (OPTIONAL, COMMA SEPARATED: 10.8.0.0/24)" Style="{StaticResource H}"/>
+            <TextBox x:Name="TrustBox"/>
+            <CheckBox x:Name="OptFind" Content="Let Setup and her windows find it on the house's network (names only; home and the tailnet only)" IsChecked="True" Margin="0,8,0,4"/>
+
+            <TextBlock Text="HOW SHE RUNS" Style="{StaticResource H}"/>
+            <ComboBox x:Name="BrainBox" MinWidth="520">
+              <ComboBoxItem Content="Her loop on the host: every window and device talks with her there (her models are chosen at her well)"/>
+              <ComboBoxItem Content="Her loop in her Atelier: the browser Atelier uses its own models; native windows can read but not talk"/>
+            </ComboBox>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Text="She naps after no window has been open for" VerticalAlignment="Center"/>
+              <ComboBox x:Name="NapBox" MinWidth="120" Margin="8,0,0,0"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Napping turns her switches off (her loop, heartbeat, schedules); messages on her bridges wait for her."/>
+
+            <TextBlock Text="STARTING, AND THE HARBOR" Style="{StaticResource H}"/>
+            <CheckBox x:Name="OptHostSignIn" Content="Start her host when I sign in to Windows" IsChecked="True"/>
+            <CheckBox x:Name="OptHarborMenu" Content="The Harbor (her host's own page) and its uninstaller in the Start Menu" IsChecked="True"/>
+            <CheckBox x:Name="OptHarborDesktop" Content="The Harbor on the desktop"/>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,12" Text="The Harbor is where you tend her: give her a model at her well, hang up her keys, light a PIN for a new device, raise more islands."/>
+          </StackPanel>
+        </ScrollViewer>
+
         <!-- 2 · her host -->
         <ScrollViewer x:Name="PHost" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
           <StackPanel>
-            <RadioButton x:Name="WayFound" Content="A home host found on this computer or your network" GroupName="way" IsChecked="True" Checked="Way_Changed"/>
+            <RadioButton x:Name="WayFound" Content="A home host found on this computer or your network" GroupName="way" IsChecked="True"/>
             <DockPanel Margin="22,4,0,0">
               <Button DockPanel.Dock="Right" Content="Search again" Margin="10,0,0,0" VerticalAlignment="Top" Click="Search_Click"/>
               <ListBox x:Name="FoundList" Height="96" DisplayMemberPath="Label" SelectionChanged="Found_Selected"
@@ -96,23 +168,7 @@
             </DockPanel>
             <TextBlock x:Name="FoundNote" Style="{StaticResource Small}" Text="Looking…"/>
 
-            <RadioButton x:Name="WayNew" Content="Set up a new home host on this computer" GroupName="way" Checked="Way_Changed"/>
-            <StackPanel x:Name="NewPanel" Margin="22,4,0,0">
-              <TextBlock x:Name="NodeNote" Style="{StaticResource Small}" Margin="0,0,0,6"/>
-              <TextBlock Text="Her home folder (her vault: notes, SOUL, memory)" Style="{StaticResource H}" Margin="0,4,0,4"/>
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseHome_Click"/>
-                <TextBox x:Name="NewHome"/>
-              </DockPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock Text="Its port" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox x:Name="NewPort" Width="80"/>
-              </StackPanel>
-              <CheckBox x:Name="NewLan" Content="Let her other devices in the house reach it (listen on the house's network, not just this computer)"/>
-              <CheckBox x:Name="NewAtSignIn" Content="Start her host when I sign in to Windows" IsChecked="True"/>
-            </StackPanel>
-
-            <RadioButton x:Name="WayTyped" Content="Type her host's address" GroupName="way" Checked="Way_Changed"/>
+            <RadioButton x:Name="WayTyped" Content="Type her host's address" GroupName="way"/>
             <TextBox x:Name="TypedUrl" Margin="22,4,0,0" ToolTip="Like http://the-host:8741 (or a Tailscale https address)"/>
             <TextBlock x:Name="HostNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Margin="0,10,0,0"/>
           </StackPanel>
@@ -129,10 +185,6 @@
               </ListBox>
               <TextBlock Text="Or another resident: her id on the host" Style="{StaticResource H}"/>
               <TextBox x:Name="OtherId" Width="220" HorizontalAlignment="Left" TextChanged="OtherId_Changed"/>
-            </StackPanel>
-            <StackPanel x:Name="WhoNew">
-              <TextBlock Text="HER ID ON THE HOST (short: letters, numbers, -)" Style="{StaticResource H}"/>
-              <TextBox x:Name="NewId" Width="220" HorizontalAlignment="Left" Text="fae"/>
             </StackPanel>
             <TextBlock Text="HER NAME, AS THIS WINDOW SHOWS IT" Style="{StaticResource H}"/>
             <TextBox x:Name="HerName" Width="320" HorizontalAlignment="Left"/>

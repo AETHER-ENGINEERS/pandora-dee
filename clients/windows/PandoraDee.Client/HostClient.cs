@@ -135,6 +135,8 @@ namespace PandoraDee.Client
             Token = J.Str(o, "token") ?? throw new HostException(0, "The host paired nothing.");
             return Token;
         }
+        /// <summary>This device unpairs itself: its key stops working, and Token is forgotten.</summary>
+        public async Task Unpair(CancellationToken ct = default) { await Send(HttpMethod.Delete, "/host/pair", ct: ct).ConfigureAwait(false); Token = null; }
         public async Task<List<(string id, string name, bool you)>> Residents(CancellationToken ct = default)
         {
             var o = await Send(HttpMethod.Get, "/host/residents", ct: ct).ConfigureAwait(false);

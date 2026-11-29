@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- **Setup for her home host too.** Pandora Dee Setup now installs her home host, her window, or both, in the same
+  old style (two new paintings with it). The host's own pages choose her first resident, her home folder, where the
+  host keeps its records, where its program goes, its port, who can reach it (this computer, the house's network, or
+  one address), more home ranges, being found on the network, where her loop runs, how soon she naps, starting at
+  sign-in, and the Harbor's shortcuts. The host gets its own Apps & Features entry and uninstaller, which never touch
+  her home or the host's records. A host alone can bring her things in from a backup: Setup pairs for a moment, then
+  unpairs (a device can now unpair itself: `DELETE /host/pair`).
+- **The AETHER-ENGINEERS license is the default.** Everything without a license of its own (the home host, the
+  clients, Setup and its paintings, and what comes next) is under the AETHER-ENGINEERS Multiversal License
+  (`LICENSE-AETHER-ENGINEERS.md`, `host/LICENSE.md`, `clients/LICENSE.md`). The parts that came from Jade Vault keep
+  their MIT license. Setup shows both.
 - **Pandora Dee Setup** (`clients/windows/PandoraDee.Setup`): her window's installer, in the old style. It goes page
   by page, every choice shown, with paintings from the house's own image model. One install per resident, named after
   her. It finds home hosts on the network (or sets up a new one on this computer, or takes an address), pairs by PIN,

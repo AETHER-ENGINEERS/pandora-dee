@@ -1,6 +1,6 @@
-// What setup does once the person says Install, and what its copy beside the window does later: uninstall, and start
-// a host it set up. Per user, no admin: the window goes in the person's own Programs folder, its Start Menu and
-// desktop shortcuts are theirs, and Apps & Features lists it under their account.
+// What Setup does once the person says Install, and what its copies do later: uninstall, and start the host it set up.
+// Per user, no admin: the person's own Programs folder, Start Menu, desktop and registry. The host and each window
+// have their own Apps & Features entry and their own uninstaller, so each comes and goes on its own.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,7 +11,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Win32;
 using PandoraDee.Client;
 
 namespace PandoraDee.Setup
@@ -20,10 +19,11 @@ namespace PandoraDee.Setup
     {
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        public static string HostDir => Path.Combine(Places.LocalAppData, "Pandora Dee", "host");
+        const string HostEntry = "PandoraDee-host";
+        const string HostRun = "Pandora Dee host";
 
         // ---------- what this computer has ----------
-        /// <summary>Node.js 22 or later, for a new host here: on the PATH, or where its installer puts it. → its path, or null</summary>
+        /// <summary>Node.js 22 or later, for a host here: on the PATH, or where its installer puts it. → its path, or null</summary>
         public static string FindNode(out string version)
         {
             version = null;
@@ -44,7 +44,7 @@ namespace PandoraDee.Setup
             return null;
         }
 
-        /// <summary>Whether the .NET 10 desktop runtime is installed (for the .NET 10 build).</summary>
+        /// <summary>Whether the .NET 10 desktop runtime is installed (for the .NET 10 build of her window).</summary>
         public static bool HasNet10Desktop()
         {
             foreach (var root in new[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramW6432") }.Where(p => p != null).Distinct())
@@ -55,18 +55,124 @@ namespace PandoraDee.Setup
             return false;
         }
 
-        // ---------- the install ----------
+        /// <summary>Where a host Setup installed here lives (its Apps &amp; Features entry says), or null.</summary>
+        public static string InstalledHostDir() { using (var k = Places.Open(UninstallKey + "\\" + HostEntry, false)) return k?.GetValue("InstallLocation") as string; }
+
+        // ---------- the install: the host, then her window ----------
         public static async Task Install(Choices c, Action<double, string> step, CancellationToken ct)
         {
-            c.FillNames();
             var log = new List<string>();
             void Say(double at, string what) { log.Add(what); step(at, what); }
-            // Automatic: the .NET 10 build where its runtime is installed; else the .NET Framework 4.8 one, which Windows 10 and 11 have
+            string pin = null;
+            if (c.WantsHost) pin = await InstallHost(c, Say, ct);
+            if (c.WantsClient)
+            {
+                // with a new host here, this window is paired by Setup itself, from the PIN in the host's own log
+                if (c.WantsHost)
+                    using (var hc = new HostClient(c.HostUrl, c.ResidentId)) { await hc.Pair(pin, c.Device, ct); c.Token = hc.Token; }
+                await Import(c, Say, ct);
+                InstallClient(c, Say, ct);
+            }
+            else if (c.ImportNow && c.ImportConfirmed)
+            {
+                // the host alone: Setup pairs for a moment to bring her things in, then unpairs, leaving no device of its own
+                using (var hc = new HostClient(c.HostUrl, c.ResidentId)) { await hc.Pair(pin, "Pandora Dee Setup (bringing her things in)", ct); c.Token = hc.Token; }
+                await Import(c, Say, ct);
+                using (var hc = new HostClient(c.HostUrl, c.ResidentId, c.Token)) { try { await hc.Unpair(ct); } catch { /* the keeper can release it at her jetty */ } }
+                c.Token = null;
+            }
+            Say(1.0, "Done.");
+            var logDir = c.WantsClient ? c.InstallDir : c.HostDirOrDefault;
+            try { File.WriteAllLines(Path.Combine(logDir, "install.log"), log); } catch { }
+        }
+
+        // ---------- her home host, on this computer ----------
+        static async Task<string> InstallHost(Choices c, Action<double, string> Say, CancellationToken ct)
+        {
+            var dir = c.HostDirOrDefault;
+            // a host Setup set up here before stops first: its port and its program are this one's now
+            var before = InstalledHostDir();
+            if (before != null)
+            {
+                Say(0.03, "Stopping her home host from before"); StopHost(before);
+                // its program elsewhere goes, with its shortcuts and its start (only the program: never her home or its records)
+                if (!string.Equals(Path.GetFullPath(before).TrimEnd('\\'), Path.GetFullPath(dir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(before, "host-install.json")))
+                {
+                    var old = Json.Parse(File.ReadAllText(Path.Combine(before, "host-install.json")));
+                    foreach (var lnk in J.List(old, "shortcuts").OfType<string>()) { try { File.Delete(lnk); } catch { } }
+                    using (var r = Places.Open(RunKey, true)) foreach (var name in J.List(old, "run").OfType<string>()) r.DeleteValue(name, false);
+                    RemoveLater(before);
+                }
+            }
+            StopHost(dir);
+            Say(0.05, $"Putting her home host in {dir}");
+            Directory.CreateDirectory(dir);
+            using (var zip = Payload())
+                foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("host-files/") && e.Name.Length > 0))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var to = Path.Combine(dir, e.FullName.Substring("host-files/".Length).Replace('/', '\\'));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)); e.ExtractToFile(to, true);
+                }
+            var me = Path.Combine(dir, "Uninstall.exe");
+            File.Copy(Assembly.GetExecutingAssembly().Location, me, true);
+            Directory.CreateDirectory(c.NewHome);
+            var id = string.IsNullOrEmpty(c.ResidentId) ? "home" : c.ResidentId;
+            c.ResidentId = id;
+            var args = new List<object> { Path.Combine(dir, "host", "main.cjs"), "--root", c.NewHome, "--state", c.StateDirOrDefault, "--port", c.NewPort.ToString(), "--id", id, "--name", string.IsNullOrWhiteSpace(c.ResidentName) ? "Her" : c.ResidentName, "--brain", c.Brain, "--nap-grace", c.NapGraceSec.ToString() };
+            if (c.Listen == ListenOn.House) args.Add("--lan");
+            else if (c.Listen == ListenOn.Address && c.ListenAddress.Trim().Length > 0) { args.Add("--listen"); args.Add(c.ListenAddress.Trim()); }
+            if (c.Trust.Trim().Length > 0) { args.Add("--trust"); args.Add(c.Trust.Trim()); }
+            if (!c.Find) args.Add("--no-find");
+            File.WriteAllText(Path.Combine(dir, "start.json"), Json.Write(J.O("node", c.NodePath, "args", args, "port", c.NewPort)));
+            c.HostUrl = $"http://127.0.0.1:{c.NewPort}";
+            var record = new Dictionary<string, object> { ["hostUrl"] = c.HostUrl, ["home"] = c.NewHome, ["state"] = c.StateDirOrDefault, ["shortcuts"] = new List<object>(), ["run"] = new List<object>() };
+
+            Say(0.15, "Making the Harbor's shortcuts");
+            var harbor = c.HostUrl + "/host/harbor";
+            if (c.HarborMenu)
+            {
+                var folder = Path.Combine(Places.Programs, Choices.FileName(c.MenuFolder)); Directory.CreateDirectory(folder);
+                var url = Path.Combine(folder, "The Harbor (her home host).url"); UrlShortcut(url, harbor); ((List<object>)record["shortcuts"]).Add(url);
+                var un = Path.Combine(folder, "Uninstall her home host.lnk"); Shortcut(un, me, "--uninstall-host", dir, "Uninstall her home host"); ((List<object>)record["shortcuts"]).Add(un);
+            }
+            if (c.HarborDesktop) { Directory.CreateDirectory(Places.Desktop); var url = Path.Combine(Places.Desktop, "The Harbor.url"); UrlShortcut(url, harbor); ((List<object>)record["shortcuts"]).Add(url); }
+            if (c.NewAtSignIn) { SetRun(HostRun, $"\"{me}\" --start-host \"{dir}\""); ((List<object>)record["run"]).Add(HostRun); }
+            using (var k = Places.Open(UninstallKey + "\\" + HostEntry, true))
+            {
+                k.SetValue("DisplayName", "Pandora Dee home host"); k.SetValue("Publisher", "AETHER-ENGINEERS"); k.SetValue("DisplayVersion", "0.1.0");
+                k.SetValue("InstallLocation", dir); k.SetValue("UninstallString", $"\"{me}\" --uninstall-host"); k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1);
+            }
+            File.WriteAllText(Path.Combine(dir, "host-install.json"), Json.Write(record));
+
+            Say(0.25, "Starting her home host");
+            StartHost(dir);
+            var pin = await WaitForPin(Path.Combine(dir, "host.log"), ct);
+            if (pin == null) throw new InvalidOperationException("Her new host didn't start (its log is in " + Path.Combine(dir, "host.log") + ").");
+            Say(0.35, $"Her home host runs at {c.HostUrl}");
+            return pin;
+        }
+
+        // ---------- her things ----------
+        static async Task Import(Choices c, Action<double, string> Say, CancellationToken ct)
+        {
+            if (!(c.ImportNow && c.ImportConfirmed && File.Exists(c.BackupFile) && !string.IsNullOrEmpty(c.Token))) return;
+            Say(0.45, "Bringing her things in (a backup)");
+            using (var hc = new HostClient(c.HostUrl, c.ResidentId, c.Token))
+            {
+                var id = c.PreviewId ?? J.Str(await hc.PreviewImport(File.ReadAllBytes(c.BackupFile), Path.GetFileName(c.BackupFile), c.BackupPass, ct), "id");
+                var r = await hc.ApplyImport(id, ct);
+                Say(0.55, $"Brought in: {J.Num(r, "added")} new, {J.Num(r, "replaced")} replaced (it can be undone at the Harbor's sea chest)");
+            }
+        }
+
+        // ---------- her window ----------
+        static void InstallClient(Choices c, Action<double, string> Say, CancellationToken ct)
+        {
+            c.FillNames();
             var useNet10 = c.Build == Build.Net10 || (c.Build == Build.Auto && HasNet10Desktop());
             var record = new Dictionary<string, object> { ["profile"] = c.Profile, ["appName"] = c.AppName, ["exe"] = c.ExeName + ".exe", ["build"] = useNet10 ? "net10" : "net48", ["keepSettings"] = c.KeepSettingsOnUninstall, ["shortcuts"] = new List<object>(), ["run"] = new List<object>() };
-
-            // 1. her window, under the name chosen for it
-            Say(0.05, $"Putting her window in {c.InstallDir}");
+            Say(0.6, $"Putting her window in {c.InstallDir}");
             Directory.CreateDirectory(c.InstallDir);
             using (var zip = Payload())
             {
@@ -83,66 +189,17 @@ namespace PandoraDee.Setup
                 }
             }
             var exe = Path.Combine(c.InstallDir, c.ExeName + ".exe");
-            // its own copy of setup: the uninstaller (and the starter of a host set up here)
             var me = Path.Combine(c.InstallDir, "Uninstall.exe");
             File.Copy(Assembly.GetExecutingAssembly().Location, me, true);
 
-            // 2. a new host on this computer, when chosen
-            if (c.Way == HostWay.New)
-            {
-                Say(0.25, $"Setting up her home host in {HostDir}");
-                Directory.CreateDirectory(HostDir);
-                using (var zip = Payload())
-                    foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("host-files/") && e.Name.Length > 0))
-                    {
-                        var to = Path.Combine(HostDir, e.FullName.Substring("host-files/".Length).Replace('/', '\\'));
-                        Directory.CreateDirectory(Path.GetDirectoryName(to)); e.ExtractToFile(to, true);
-                    }
-                Directory.CreateDirectory(c.NewHome);
-                var id = string.IsNullOrEmpty(c.ResidentId) ? "home" : c.ResidentId;
-                c.ResidentId = id;
-                var args = new List<string> { Path.Combine(HostDir, "host", "main.cjs"), "--root", c.NewHome, "--port", c.NewPort.ToString(), "--id", id, "--name", string.IsNullOrWhiteSpace(c.ResidentName) ? "Her" : c.ResidentName, "--brain", "host" };
-                if (c.NewLan) args.Add("--lan");
-                File.WriteAllText(Path.Combine(HostDir, "start.json"), Json.Write(J.O("node", c.NodePath, "args", args.Cast<object>().ToList(), "port", c.NewPort)));
-                record["host"] = HostDir;
-                if (c.NewAtSignIn) { SetRun("Pandora Dee host", $"\"{me}\" --start-host"); ((List<object>)record["run"]).Add("Pandora Dee host"); }
-                Say(0.35, "Starting her home host");
-                StartHost(HostDir);
-                c.HostUrl = $"http://127.0.0.1:{c.NewPort}";
-                // the new host shows its PIN in its own log: setup pairs this window with it
-                var pin = await WaitForPin(Path.Combine(HostDir, "host.log"), ct);
-                if (pin == null) throw new InvalidOperationException("Her new host didn't start (its log is in " + HostDir + "\\host.log).");
-                using (var hc = new HostClient(c.HostUrl, id))
-                {
-                    await hc.Pair(pin, c.Device, ct);
-                    c.Token = hc.Token;
-                }
-                record["hostUrl"] = c.HostUrl;
-            }
-
-            // 3. her things (a backup), when the person chose to bring them in now
-            if (c.ImportNow && c.ImportConfirmed && File.Exists(c.BackupFile) && !string.IsNullOrEmpty(c.Token))
-            {
-                Say(0.5, "Bringing her things in (a backup)");
-                using (var hc = new HostClient(c.HostUrl, c.ResidentId, c.Token))
-                {
-                    var id = c.PreviewId;
-                    if (id == null) id = J.Str(await hc.PreviewImport(File.ReadAllBytes(c.BackupFile), Path.GetFileName(c.BackupFile), c.BackupPass, ct), "id");
-                    var r = await hc.ApplyImport(id, ct);
-                    Say(0.6, $"Brought in: {J.Num(r, "added")} new, {J.Num(r, "replaced")} replaced (it can be undone at the Harbor's sea chest)");
-                }
-            }
-
-            // 4. her window's profile: where she lives, the device's sealed key, the window's options
-            Say(0.7, "Keeping this window's place and options");
+            Say(0.75, "Keeping this window's place and options");
             var dir = Path.Combine(Places.AppData, "Pandora Dee", c.Profile);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "client.json"), Json.Write(J.O("host", c.HostUrl, "resident", c.ResidentId ?? "", "residentName", c.ResidentName ?? "", "device", c.Device,
                 "token", string.IsNullOrEmpty(c.Token) ? "" : Dpapi.Protect(c.Token), "lastChat", "", "options", c.WindowOptions())));
             record["profileDir"] = dir;
 
-            // 5. shortcuts, and starting with Windows
-            Say(0.8, "Making her shortcuts");
+            Say(0.85, "Making her shortcuts");
             var argsLine = $"--profile \"{c.Profile}\"";
             if (c.MenuShortcut)
             {
@@ -160,8 +217,7 @@ namespace PandoraDee.Setup
             }
             if (c.StartWithWindows) { SetRun(c.AppName, $"\"{exe}\" {argsLine}"); ((List<object>)record["run"]).Add(c.AppName); }
 
-            // 6. Apps & Features: her own entry, so she's uninstalled on her own
-            Say(0.9, "Listing it in Apps & Features");
+            Say(0.95, "Listing it in Apps & Features");
             using (var k = Places.Open(UninstallKey + "\\PandoraDee-" + c.Profile, true))
             {
                 k.SetValue("DisplayName", c.AppName); k.SetValue("DisplayIcon", exe); k.SetValue("Publisher", "AETHER-ENGINEERS");
@@ -170,13 +226,11 @@ namespace PandoraDee.Setup
                 k.SetValue("EstimatedSize", (int)(Directory.GetFiles(c.InstallDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) / 1024));
             }
             File.WriteAllText(Path.Combine(c.InstallDir, "install.json"), Json.Write(record));
-            File.WriteAllLines(Path.Combine(c.InstallDir, "install.log"), log);
-            Say(1.0, "Done.");
         }
 
         public static ZipArchive Payload()
         {
-            var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip") ?? throw new InvalidOperationException("This setup was built without her window inside it.");
+            var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip") ?? throw new InvalidOperationException("This Setup was built without what it installs inside it.");
             return new ZipArchive(s, ZipArchiveMode.Read);
         }
 
@@ -200,15 +254,16 @@ namespace PandoraDee.Setup
             }
             finally { System.Runtime.InteropServices.Marshal.ReleaseComObject(shell); }
         }
+        /// <summary>A shortcut to a page (the Harbor): an Internet shortcut, which opens in the person's own browser.</summary>
+        static void UrlShortcut(string file, string url) => File.WriteAllText(file, "[InternetShortcut]\r\nURL=" + url + "\r\n");
 
-        // ---------- a host set up here: started hidden, its words in a log ----------
+        // ---------- the host set up here: started hidden, its words in a log ----------
         public static void StartHost(string hostDir)
         {
             var o = Json.Parse(File.ReadAllText(Path.Combine(hostDir, "start.json")));
             var node = J.Str(o, "node");
             var args = string.Join(" ", J.List(o, "args").Select(a => "\"" + Convert.ToString(a).Replace("\"", "\\\"") + "\""));
             var logFile = Path.Combine(hostDir, "host.log");
-            // through cmd, so its words go to the log and it keeps running when setup (or the sign-in starter) is gone
             // (through the shell, hidden: it inherits nothing of Setup's own, so it lives on its own)
             var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", $"/d /c \"\"{node}\" {args} >> \"{logFile}\" 2>&1 < nul\"")
             { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = hostDir };
@@ -227,8 +282,7 @@ namespace PandoraDee.Setup
                     using (var f = new FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
                         f.Seek(Math.Min(started, f.Length), SeekOrigin.Begin);
-                        var text = new StreamReader(f).ReadToEnd();
-                        var m = Regex.Match(text, @"PIN for pairing a device: (\d{6})");
+                        var m = Regex.Match(new StreamReader(f).ReadToEnd(), @"PIN for pairing a device: (\d{6})");
                         if (m.Success) return m.Groups[1].Value;
                     }
                 }
@@ -237,10 +291,10 @@ namespace PandoraDee.Setup
             return null;
         }
 
-        // ---------- the uninstall ----------
-        /// <summary>Take this window away: its files, shortcuts, starting with Windows, its Apps &amp; Features entry, and (unless
-        /// kept) its profile. Her home and her things on the host are never touched. → what was done, in plain words</summary>
-        public static string Uninstall(string profile, bool alsoHost)
+        // ---------- the uninstalls ----------
+        /// <summary>Take her window away: its files, shortcuts, starting with Windows, its Apps &amp; Features entry, and (unless
+        /// kept) its profile. Her host, her home and her things are never touched.</summary>
+        public static string Uninstall(string profile)
         {
             var key = UninstallKey + "\\PandoraDee-" + profile;
             string dir;
@@ -248,37 +302,43 @@ namespace PandoraDee.Setup
             if (dir == null || !File.Exists(Path.Combine(dir, "install.json"))) return "There's no window for that resident installed here.";
             var rec = Json.Parse(File.ReadAllText(Path.Combine(dir, "install.json")));
             foreach (var lnk in J.List(rec, "shortcuts").OfType<string>()) { try { File.Delete(lnk); } catch { } }
-            using (var r = Places.Open(RunKey, true))
-                foreach (var name in J.List(rec, "run").OfType<string>())
-                    if (name != "Pandora Dee host" || alsoHost) r.DeleteValue(name, false);
+            using (var r = Places.Open(RunKey, true)) foreach (var name in J.List(rec, "run").OfType<string>()) r.DeleteValue(name, false);
             if (!J.Bool(rec, "keepSettings")) { var pd = J.Str(rec, "profileDir"); if (pd != null && Directory.Exists(pd)) { try { Directory.Delete(pd, true); } catch { } } }
-            if (alsoHost && J.Str(rec, "host") != null) StopHost(J.Str(rec, "hostUrl"));
-            Registry.CurrentUser.DeleteSubKeyTree(Places.Key(key), false);
-            // the folder goes once this program has closed (it runs from inside it)
-            Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", $"/d /c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{dir}\"") { CreateNoWindow = true, UseShellExecute = false });
-            var name2 = J.Str(rec, "appName", "her window");
-            return alsoHost && J.Str(rec, "host") != null
-                ? $"{name2} is uninstalled, and her home host here is stopped and won't start with Windows. Her home folder and everything in it stay where they are."
-                : $"{name2} is uninstalled. Her home and her things on the host stay where they are.";
+            Places.DeleteKey(key);
+            RemoveLater(dir);
+            return $"{J.Str(rec, "appName", "Her window")} is uninstalled. Her host, her home and her things stay where they are.";
         }
 
-        static void StopHost(string url)
+        /// <summary>Take the home host Setup set up here away: it stops, it no longer starts with Windows, and its program goes.
+        /// Her home and the host's records (her chats, settings, devices, keys) stay where they are.</summary>
+        public static string UninstallHost()
         {
-            // the host set up here: its node process, found by its command line
+            var dir = InstalledHostDir();
+            if (dir == null || !File.Exists(Path.Combine(dir, "host-install.json"))) return "There's no home host installed here by Setup.";
+            var rec = Json.Parse(File.ReadAllText(Path.Combine(dir, "host-install.json")));
+            StopHost(dir);
+            foreach (var lnk in J.List(rec, "shortcuts").OfType<string>()) { try { File.Delete(lnk); } catch { } }
+            using (var r = Places.Open(RunKey, true)) foreach (var name in J.List(rec, "run").OfType<string>()) r.DeleteValue(name, false);
+            Places.DeleteKey(UninstallKey + "\\" + HostEntry);
+            RemoveLater(dir);
+            return $"Her home host is stopped and uninstalled. Her home ({J.Str(rec, "home")}) and the host's records ({J.Str(rec, "state")}) stay where they are.";
+        }
+
+        /// <summary>A folder goes once this program has closed (it may run from inside it).</summary>
+        static void RemoveLater(string dir) =>
+            Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", $"/d /c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{dir}\"") { CreateNoWindow = true, UseShellExecute = false });
+
+        static void StopHost(string dir)
+        {
+            // the host set up here: its node process, found by its command line (and the shell that started it)
+            var main = Path.Combine(dir, "host", "main.cjs");
             try
             {
-                foreach (var p in Process.GetProcessesByName("node"))
-                {
-                    try { if (CommandLineOf(p.Id)?.Contains(Path.Combine(HostDir, "host", "main.cjs")) == true) p.Kill(); } catch { }
-                }
+                using (var s = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'node.exe' OR Name = 'cmd.exe'"))
+                    foreach (var o in s.Get())
+                        if ((o["CommandLine"] as string)?.IndexOf(main, StringComparison.OrdinalIgnoreCase) >= 0) { try { Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).Kill(); } catch { } }
             }
             catch { }
-        }
-        static string CommandLineOf(int pid)
-        {
-            using (var s = new System.Management.ManagementObjectSearcher($"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {pid}"))
-                foreach (var o in s.Get()) return o["CommandLine"] as string;
-            return null;
         }
     }
 }

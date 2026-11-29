@@ -7,24 +7,38 @@ using PandoraDee.Client;
 
 namespace PandoraDee.Setup
 {
-    public enum HostWay { Found, New, Typed }
+    /// <summary>What this Setup installs: the home host, the host and her window, or her window for a host elsewhere.</summary>
+    public enum Mode { Both, Host, Client }
+    public enum HostWay { Found, Typed }
     public enum Build { Auto, Net48, Net10 }
+    public enum ListenOn { ThisComputer, House, Address }
 
     public sealed class Choices
     {
-        // ---- her host ----
+        public Mode Mode = Mode.Both;
+        public bool WantsHost => Mode != Mode.Client;
+        public bool WantsClient => Mode != Mode.Host;
+
+        // ---- a host elsewhere (her window only) ----
         public HostWay Way = HostWay.Found;
         public string HostUrl = "";
         public FoundHost Found;
-        // a new host on this computer
+
+        // ---- her new home host, on this computer ----
         public string NodePath;
         public string NewHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pandora Dee", "her home");
+        public string StateDir = "";        // where the host keeps its records: empty, beside her home ("<home> (host)")
+        public string HostInstallDir = "";  // where the host's program goes: empty, Places.LocalAppData\Pandora Dee\host
         public int NewPort = 8741;
-        public bool NewLan = false;
-        public bool NewAtSignIn = true;
+        public ListenOn Listen = ListenOn.ThisComputer;
+        public string ListenAddress = "";
+        public string Trust = "";           // more ranges counted as the house's own network
+        public string Brain = "host";       // her loop on the host (clients talk with her there) or in her Atelier
+        public int NapGraceSec = 60;
+        public bool Find = true, NewAtSignIn = true, HarborMenu = true, HarborDesktop = false;
 
         // ---- whom it's for ----
-        public string ResidentId = "";      // empty: the host's first resident
+        public string ResidentId = "";
         public string ResidentName = "";
 
         // ---- pairing ----
@@ -37,21 +51,20 @@ namespace PandoraDee.Setup
         public string BackupFile = "";
         public string BackupPass = "";
         public string PreviewId;
-        public string PreviewText = "";
         public bool ImportConfirmed;
 
-        // ---- names ----
+        // ---- her window: names ----
         public string AppName = "";        // the shortcut's text, Apps & Features' name
         public string ExeName = "";        // the program's file name, and so its process name
         public string MenuFolder = "Pandora Dee";
 
-        // ---- where and how ----
+        // ---- her window: where and how ----
         public string InstallDir = "";
         public Build Build = Build.Auto;
         public bool MenuShortcut = true, DesktopShortcut = true, StartWithWindows = false, StartMinimized = false;
         public bool KeepSettingsOnUninstall = false;
 
-        // ---- her window ----
+        // ---- her window: how it looks and behaves ----
         public string Accent = "#BD72F3";
         public double FontSize = 14;
         public string FontFamily = "Segoe UI";
@@ -60,13 +73,15 @@ namespace PandoraDee.Setup
         public bool ShowThinking = true, FlashOnReply = true, RememberLastChat = true;
 
         // ---- afterwards ----
-        public bool OpenNow = true, OpenHarbor = false;
+        public bool OpenNow = true, OpenHarbor = true;
 
-        /// <summary>Her id, made safe for a file or process name.</summary>
         public string Profile => string.IsNullOrEmpty(ResidentId) ? (Found?.Residents.FirstOrDefault().id ?? "home") : ResidentId;
         /// <summary>A name as a file or folder name: only what Windows forbids there is left out (her name keeps its · and its brackets).</summary>
         public static string FileName(string s) => new string((s ?? "").Where(ch => Array.IndexOf(Path.GetInvalidFileNameChars(), ch) < 0).ToArray()).Trim().TrimEnd('.');
         public static string Safe(string s) => new string((s ?? "").Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' || c == '.' || c == ' ').ToArray()).Trim();
+
+        public string StateDirOrDefault => string.IsNullOrWhiteSpace(StateDir) ? NewHome.TrimEnd('\\', '/') + " (host)" : StateDir;
+        public string HostDirOrDefault => string.IsNullOrWhiteSpace(HostInstallDir) ? Path.Combine(Places.LocalAppData, "Pandora Dee", "host") : HostInstallDir;
 
         public void FillNames()
         {

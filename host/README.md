@@ -25,6 +25,7 @@ node host/main.cjs --root <folder> --lan        # also other devices on the netw
 | `--run inside\|process\|service` | Where new residents run: in the host's own process (the default), each in her own process, or each as her own service under her own identity (see below) |
 | `--lan` / `--listen <address>` | Listen on every address, or on one (a tailnet address, say). Without either, this computer only |
 | `--page <file>` | Another built page |
+| `--no-find` | Don't answer installers looking for hosts on the house's network (UDP 47741, `host/discovery.cjs`: names only, from home and the tailnet only; a host listening on this computer only answers this computer only) |
 | `--shell <program>` | The shell `host_shell` runs. Default: Git Bash on Windows (else `cmd.exe`), `bash` elsewhere |
 
 While it runs, type into its window: `pin` (a new PIN), `devices`, `revoke <name or id>`, `residents`,

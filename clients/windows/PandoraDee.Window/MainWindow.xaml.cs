@@ -29,6 +29,11 @@ namespace PandoraDee.Window
             InitializeComponent();
             settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst;
             Chats.ItemsSource = chats;
+            // what setup chose: her text, how Enter behaves, starting minimized
+            FontSize = s.Opt("fontSize", 14.0);
+            try { FontFamily = new FontFamily(s.Opt("fontFamily", "Segoe UI")); } catch { }
+            if (!s.Opt("enterSends", true)) Input.ToolTip = "Ctrl+Enter sends; Enter starts a new line";
+            if (s.Opt("startMinimized", false) && snapshot == null) WindowState = WindowState.Minimized;
             Loaded += async (_, __) => await Start();
             Closed += (_, __) => { watching?.Cancel(); client?.Dispose(); };
         }
@@ -150,7 +155,7 @@ namespace PandoraDee.Window
                 var chat = await client.Chat(openChat);
                 if (chat == null) { await Open(null); return; }
                 ChatTitle.Text = chat.Title;
-                var items = ChatView.Of(chat);
+                var items = ChatView.Of(chat, settings.Opt("toolSteps", "folded"), settings.Opt("showThinking", true));
                 if (turn != null && turn.Chat == openChat) items.Add(new WorkingMsg { Text = "she's working…" });
                 var atEnd = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 40;
                 Messages.ItemsSource = items;
@@ -169,7 +174,9 @@ namespace PandoraDee.Window
         // ---------- talking with her ----------
         void Input_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; _ = SendNow(); }
+            if (e.Key != Key.Enter) return;
+            var send = settings.Opt("enterSends", true) ? (Keyboard.Modifiers & ModifierKeys.Shift) == 0 : (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+            if (send) { e.Handled = true; _ = SendNow(); }
         }
         async void Send_Click(object sender, RoutedEventArgs e) => await SendNow();
 
@@ -204,8 +211,19 @@ namespace PandoraDee.Window
                 catch (Exception e) { Note.Text = e.Message; await Task.Delay(2000); continue; }
                 if (t.Steps != steps && !live) await ShowChat();
                 steps = t.Steps;
-                if (!t.Running) { if (t.State == "failed") Note.Text = t.Error; return; }
+                if (!t.Running) { if (t.State == "failed") Note.Text = t.Error; else if (t.State == "done" && !IsActive && settings.Opt("flashOnReply", true)) Flash(); return; }
             }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool FlashWindowEx(ref FLASHWINFO fi);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
+        /// <summary>Her answer came while the window wasn't in front: its taskbar button glows until it's looked at.</summary>
+        void Flash()
+        {
+            var fi = new FLASHWINFO { hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle, dwFlags = 3 | 12, uCount = 3 };
+            fi.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(fi);
+            try { FlashWindowEx(ref fi); } catch { }
         }
 
         async void Stop_Click(object sender, RoutedEventArgs e)

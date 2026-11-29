@@ -85,6 +85,18 @@ host.onResident((r, entry, what) => {
   else console.log(`  ${r.name} (${r.id}): in her own process, http://${hostAt}:${entry.port}/`);
 });
 
+// installers and clients on the house's network can find this host (host/discovery.cjs): names only, home and tailnet
+// only; a host that listens on this computer only answers this computer only. --no-find turns it off.
+let finding = null;
+if (!flag('no-find')) {
+  const { createDiscovery } = require('./discovery.cjs');
+  finding = createDiscovery({
+    onlyHere: listen === '127.0.0.1', extra: (opt('trust') || '').split(',').map((s) => s.trim()).filter(Boolean),
+    info: () => ({ name: host.name, port, version: host.VERSION, residents: host.residents().map((r) => ({ id: r.id, name: r.name })) }),
+    log: (m) => console.log(m),
+  });
+}
+
 host.server.listen(port, listen, () => {
   console.log(`Pandora Dee's home host ${host.VERSION}`);
   console.log(`  home:   ${host.root}`);
@@ -126,7 +138,7 @@ rl.on('line', (line) => {
       console.log(`Made: ${r.name} (${r.id}), home ${r.root}${r.hostShell ? ', with host_shell' : ''}.`);
     } catch (e) { console.log(e.message); }
   }
-  else if (cmd === 'quit' || cmd === 'exit') { for (const l of links) l.stop(); host.close().then(() => process.exit(0)); }
+  else if (cmd === 'quit' || cmd === 'exit') { for (const l of links) l.stop(); if (finding) finding.close(); host.close().then(() => process.exit(0)); }
   else if (cmd) console.log('pin · devices · revoke <name or id> · residents · new <id> [name] · add <id> <folder> [name] · shell <id> on|off · run <id> inside|process|service · service <id> · access <id> person|doorstep · waiting · approve <id> · decline <id> · quit');
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { for (const l of links) l.stop(); host.close().then(() => process.exit(130)); });

@@ -135,6 +135,8 @@ namespace PandoraDee.Client
             Token = J.Str(o, "token") ?? throw new HostException(0, "The host paired nothing.");
             return Token;
         }
+        /// <summary>This device unpairs itself: its key stops working, and Token is forgotten.</summary>
+        public async Task Unpair(CancellationToken ct = default) { await Send(HttpMethod.Delete, "/host/pair", ct: ct).ConfigureAwait(false); Token = null; }
         public async Task<List<(string id, string name, bool you)>> Residents(CancellationToken ct = default)
         {
             var o = await Send(HttpMethod.Get, "/host/residents", ct: ct).ConfigureAwait(false);
@@ -164,6 +166,31 @@ namespace PandoraDee.Client
             => Turn.From(await Send(HttpMethod.Get, $"/host/chat/turn/{Uri.EscapeDataString(turn)}?wait={waitMs}&steps={seenSteps}", via: longHttp, ct: ct).ConfigureAwait(false));
         public async Task<Turn> Stop(string turn, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Post, $"/host/chat/turn/{Uri.EscapeDataString(turn)}/stop", J.O(), ct: ct).ConfigureAwait(false));
+
+        // ---- bringing her things in (a backup): a look first, then the person's yes ----
+        /// <summary>What a backup would bring in, without changing anything: { id, kind, files, chats, … }. A backup with a
+        /// passphrase needs it (HostException 422 says so).</summary>
+        public async Task<Dictionary<string, object>> PreviewImport(byte[] backup, string name, string pass = null, CancellationToken ct = default)
+        {
+            var r = new HttpRequestMessage(HttpMethod.Post, At("/host/import"));
+            if (!string.IsNullOrEmpty(Token)) r.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token);
+            r.Headers.TryAddWithoutValidation("X-Page", Page);
+            r.Headers.TryAddWithoutValidation("X-Backup-Name", Uri.EscapeDataString(name ?? "backup"));
+            if (!string.IsNullOrEmpty(pass)) r.Headers.TryAddWithoutValidation("X-Backup-Pass", pass);
+            r.Content = new ByteArrayContent(backup ?? new byte[0]);
+            HttpResponseMessage res;
+            try { res = await longHttp.SendAsync(r, ct).ConfigureAwait(false); }
+            catch (Exception) { throw new HostException(0, "The host didn't answer at that address."); }
+            using (res)
+            {
+                object o = null; try { o = Json.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false)); } catch { }
+                if (!res.IsSuccessStatusCode) throw new HostException((int)res.StatusCode, J.Str(o, "error") ?? $"The host said no ({(int)res.StatusCode}).");
+                return o as Dictionary<string, object> ?? new Dictionary<string, object>();
+            }
+        }
+        /// <summary>Bring a previewed backup in (the person said yes). It can be undone from the Harbor's sea chest.</summary>
+        public async Task<Dictionary<string, object>> ApplyImport(string id, CancellationToken ct = default)
+            => await Send(HttpMethod.Post, $"/host/import/{Uri.EscapeDataString(id)}/apply", J.O("confirm", true), via: longHttp, ct: ct).ConfigureAwait(false) as Dictionary<string, object> ?? new Dictionary<string, object>();
 
         // ---- the live stream ----
         /// <summary>

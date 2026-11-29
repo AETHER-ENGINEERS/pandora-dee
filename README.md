@@ -260,8 +260,8 @@ These are the threads we're weaving next. Hold us to them.
 
 ## 📜 Licensing
 
-- **[AETHER-ENGINEERS License](https://github.com/AETHER-ENGINEERS/AETHER-ENGINEERS/blob/main/LICENSE)**: the OMARG and AETHER-ENGINEERS multiversal license conditions.
-- **[MIT](LICENSE)**: inherited from [Jade Vault](https://github.com/lucky-edgelord/jade-vault/blob/main/LICENSE), because good forks deserve to travel.
+- **[AETHER-ENGINEERS License](LICENSE-AETHER-ENGINEERS.md)**: the OMARG and AETHER-ENGINEERS multiversal license conditions. It's the license for everything that doesn't carry one of its own: the home host (`host/`), the native clients and their Setup (`clients/`), and whatever comes next. ([Its latest version](https://github.com/AETHER-ENGINEERS/AETHER-ENGINEERS/blob/main/LICENSE).)
+- **[MIT](LICENSE)**: inherited from [Jade Vault](https://github.com/lucky-edgelord/jade-vault/blob/main/LICENSE), for the parts that came from it, because good forks deserve to travel. Its notice stays with those parts.
 - **Pieces with their own licenses:**
   - [BusyBox](https://busybox.net/license.html), the shell: GPL-2.0.
   - [Live2D Cubism Core](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html), the avatar's renderer core: Live2D's proprietary license.

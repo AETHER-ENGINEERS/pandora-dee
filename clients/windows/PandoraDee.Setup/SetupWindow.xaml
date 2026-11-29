@@ -1,0 +1,325 @@
+<Window x:Class="PandoraDee.Setup.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pandora Dee Setup" Width="880" Height="640" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="13.5"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextRenderingMode="ClearType">
+  <Window.Resources>
+    <Style x:Key="H" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,16,0,6"/>
+    </Style>
+    <Style x:Key="P" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+      <Setter Property="LineHeight" Value="20"/>
+    </Style>
+    <Style x:Key="Small" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="22,2,0,6"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Margin" Value="0,8,0,2"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Margin" Value="0,4,0,4"/>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="MinWidth" Value="200"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid Background="{StaticResource Bg}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- ===== the outer pages (welcome, finish): a painting down the side ===== -->
+    <Grid x:Name="Outer" Visibility="Collapsed">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="290"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Image x:Name="SideArt" Stretch="UniformToFill"/>
+      <Border Grid.Column="1" Padding="40,44,40,20">
+        <StackPanel>
+          <TextBlock x:Name="OuterTitle" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,0,0,18"/>
+          <StackPanel x:Name="OuterBody"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- ===== the inner pages: a header with the night sea, her emblem, and the page ===== -->
+    <DockPanel x:Name="Inner" Visibility="Collapsed">
+      <Grid DockPanel.Dock="Top" Height="96" ClipToBounds="True">
+        <Image x:Name="Banner" Stretch="UniformToFill" VerticalAlignment="Center" Opacity="0.85"/>
+        <Border Background="#990F0D14"/>
+        <Image x:Name="Emblem" Width="78" Height="78" HorizontalAlignment="Right" Margin="0,0,22,0" Stretch="UniformToFill">
+          <Image.Clip><EllipseGeometry Center="39,39" RadiusX="39" RadiusY="39"/></Image.Clip>
+        </Image>
+        <StackPanel VerticalAlignment="Center" Margin="28,0,120,0">
+          <TextBlock x:Name="PageTitle" FontSize="19" FontWeight="SemiBold"/>
+          <TextBlock x:Name="PageSub" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+        </StackPanel>
+      </Grid>
+      <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Line}"/>
+      <Grid Margin="30,8,30,8">
+
+        <!-- 1 · the license -->
+        <DockPanel x:Name="PLicense" Visibility="Collapsed">
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource P}" Margin="0,8,0,8" Text="Pandora Dee is open software under the AETHER-ENGINEERS license; the parts that came from Jade Vault keep their MIT license. Please read them; Setup goes on once you accept them."/>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <RadioButton x:Name="Accept" Content="I accept the licenses" GroupName="lic" Checked="Lic_Changed"/>
+            <RadioButton x:Name="Decline" Content="I don't accept them" GroupName="lic" IsChecked="True" Checked="Lic_Changed"/>
+          </StackPanel>
+          <TextBox x:Name="LicenseText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+        </DockPanel>
+
+        <!-- · what to install -->
+        <StackPanel x:Name="PWhat" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource P}" Margin="0,8,0,4" Text="Pandora Dee comes in two parts: her home host (where she lives, with her home folder, her chats, her models and her keys), and her window (where you talk with her). They can live on the same computer, or the window on one and the host on another."/>
+          <RadioButton x:Name="WhatBoth" Content="Her home host, and her window for it, on this computer" GroupName="what" IsChecked="True"/>
+          <TextBlock Style="{StaticResource Small}" Text="The usual way for a first install: Setup sets up her host here, then her window, paired with it already."/>
+          <RadioButton x:Name="WhatHost" Content="Her home host only" GroupName="what"/>
+          <TextBlock Style="{StaticResource Small}" Text="For a computer that keeps her home (always on, say), with her windows on other computers, her phone, or a browser. You tend it in the Harbor."/>
+          <RadioButton x:Name="WhatClient" Content="Her window only, for a host somewhere else" GroupName="what"/>
+          <TextBlock Style="{StaticResource Small}" Text="Her host already runs on this computer or another in the house (or over the tailnet): Setup finds it, or you type its address."/>
+          <TextBlock x:Name="WhatNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <!-- · her new home host: where she lives -->
+        <ScrollViewer x:Name="PNewHost" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock x:Name="NodeNote" Style="{StaticResource P}" Margin="0,8,0,4"/>
+            <TextBlock Text="HER FIRST RESIDENT" Style="{StaticResource H}" Margin="0,8,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <TextBlock Text="Her name" VerticalAlignment="Center"/>
+              <TextBox x:Name="NewName" Grid.Column="1" Margin="0,2" Text="Pandora Dee Fae"/>
+              <TextBlock Grid.Row="1" Text="Her id (how the host knows her)" VerticalAlignment="Center"/>
+              <TextBox x:Name="NewId" Grid.Row="1" Grid.Column="1" Margin="0,2" Text="fae" Width="200" HorizontalAlignment="Left"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="More residents can live on the same host later: you make their islands in the Harbor's shipyard."/>
+            <TextBlock Text="HER HOME FOLDER (HER VAULT: NOTES, SOUL, MEMORY)" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseHome_Click"/><TextBox x:Name="NewHome"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Her own files. A folder that's already hers (from her Atelier on the desktop, say) works too; nothing in it is moved or removed."/>
+            <TextBlock Text="THE HOST'S RECORDS (HER CHATS, SETTINGS, DEVICES, KEYS)" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseState_Click"/><TextBox x:Name="StateDir"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Beside her home by default, never inside it."/>
+            <TextBlock Text="WHERE THE HOST'S PROGRAM GOES" Style="{StaticResource H}"/>
+            <DockPanel><Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseHostDir_Click"/><TextBox x:Name="HostDir"/></DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,12" Text="Your own app folder by default. Uninstalling the host takes only this away: never her home or the host's records."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- · her new home host: how it runs -->
+        <ScrollViewer x:Name="PHostOptions" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="WHO CAN REACH IT" Style="{StaticResource H}" Margin="0,8,0,6"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><TextBlock Text="Its port" VerticalAlignment="Center" Width="90"/><TextBox x:Name="NewPort" Width="90"/></StackPanel>
+            <RadioButton x:Name="ListenHere" Content="This computer only" GroupName="listen" IsChecked="True"/>
+            <TextBlock Style="{StaticResource Small}" Text="Her windows on this computer reach her; nothing else on the network does."/>
+            <RadioButton x:Name="ListenHouse" Content="This computer and the house's network" GroupName="listen"/>
+            <TextBlock Style="{StaticResource Small}" Text="Her phone, laptop and other windows at home pair with a PIN. Settings change only from home or the tailnet."/>
+            <RadioButton x:Name="ListenAddr" Content="One address only (a tailnet address, say)" GroupName="listen"/>
+            <TextBox x:Name="ListenAddress" Margin="22,4,0,0" Width="260" HorizontalAlignment="Left"/>
+            <TextBlock Text="MORE RANGES COUNTED AS THE HOUSE'S OWN (OPTIONAL, COMMA SEPARATED: 10.8.0.0/24)" Style="{StaticResource H}"/>
+            <TextBox x:Name="TrustBox"/>
+            <CheckBox x:Name="OptFind" Content="Let Setup and her windows find it on the house's network (names only; home and the tailnet only)" IsChecked="True" Margin="0,8,0,4"/>
+
+            <TextBlock Text="HOW SHE RUNS" Style="{StaticResource H}"/>
+            <ComboBox x:Name="BrainBox" MinWidth="520">
+              <ComboBoxItem Content="Her loop on the host: every window and device talks with her there (her models are chosen at her well)"/>
+              <ComboBoxItem Content="Her loop in her Atelier: the browser Atelier uses its own models; native windows can read but not talk"/>
+            </ComboBox>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Text="She naps after no window has been open for" VerticalAlignment="Center"/>
+              <ComboBox x:Name="NapBox" MinWidth="120" Margin="8,0,0,0"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="Napping turns her switches off (her loop, heartbeat, schedules); messages on her bridges wait for her."/>
+
+            <TextBlock Text="STARTING, AND THE HARBOR" Style="{StaticResource H}"/>
+            <CheckBox x:Name="OptHostSignIn" Content="Start her host when I sign in to Windows" IsChecked="True"/>
+            <CheckBox x:Name="OptHarborMenu" Content="The Harbor (her host's own page) and its uninstaller in the Start Menu" IsChecked="True"/>
+            <CheckBox x:Name="OptHarborDesktop" Content="The Harbor on the desktop"/>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,12" Text="The Harbor is where you tend her: give her a model at her well, hang up her keys, light a PIN for a new device, raise more islands."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 2 · her host -->
+        <ScrollViewer x:Name="PHost" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <RadioButton x:Name="WayFound" Content="A home host found on this computer or your network" GroupName="way" IsChecked="True"/>
+            <DockPanel Margin="22,4,0,0">
+              <Button DockPanel.Dock="Right" Content="Search again" Margin="10,0,0,0" VerticalAlignment="Top" Click="Search_Click"/>
+              <ListBox x:Name="FoundList" Height="96" DisplayMemberPath="Label" SelectionChanged="Found_Selected"
+                       BorderThickness="1" BorderBrush="{StaticResource Line}" Background="{StaticResource Panel}"/>
+            </DockPanel>
+            <TextBlock x:Name="FoundNote" Style="{StaticResource Small}" Text="Looking…"/>
+
+            <RadioButton x:Name="WayTyped" Content="Type her host's address" GroupName="way"/>
+            <TextBox x:Name="TypedUrl" Margin="22,4,0,0" ToolTip="Like http://the-host:8741 (or a Tailscale https address)"/>
+            <TextBlock x:Name="HostNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Margin="0,10,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 3 · whom it's for -->
+        <ScrollViewer x:Name="PWho" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock x:Name="WhoIntro" Style="{StaticResource P}" Margin="0,8,0,4"/>
+            <StackPanel x:Name="WhoExisting">
+              <TextBlock Text="WHO LIVES ON THIS HOST" Style="{StaticResource H}"/>
+              <ListBox x:Name="Residents" Height="110" SelectionChanged="Resident_Selected" BorderThickness="1" BorderBrush="{StaticResource Line}" Background="{StaticResource Panel}">
+                <ListBox.ItemTemplate><DataTemplate><TextBlock Padding="8,5"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  " Foreground="{StaticResource Dim}"/><Run Text="{Binding Id, Mode=OneWay}" Foreground="{StaticResource Dim}"/></TextBlock></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="Or another resident: her id on the host" Style="{StaticResource H}"/>
+              <TextBox x:Name="OtherId" Width="220" HorizontalAlignment="Left" TextChanged="OtherId_Changed"/>
+            </StackPanel>
+            <TextBlock Text="HER NAME, AS THIS WINDOW SHOWS IT" Style="{StaticResource H}"/>
+            <TextBox x:Name="HerName" Width="320" HorizontalAlignment="Left"/>
+            <TextBlock Style="{StaticResource Small}" Margin="0,6,0,0" Text="This install is hers alone: named after her, with its own shortcuts, its own taskbar button and its own place for its key. Installing a window for someone else later never touches this one."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 4 · pairing -->
+        <StackPanel x:Name="PPair" Visibility="Collapsed">
+          <TextBlock x:Name="PairIntro" Style="{StaticResource P}" Margin="0,8,0,4"/>
+          <TextBlock Text="THIS WINDOW'S NAME (HER DEVICES LIST SHOWS IT)" Style="{StaticResource H}"/>
+          <TextBox x:Name="DeviceName" Width="320" HorizontalAlignment="Left"/>
+          <TextBlock Text="THE PIN" Style="{StaticResource H}"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBox x:Name="Pin" Width="140" FontSize="22" MaxLength="6" FontFamily="Cascadia Mono, Consolas"/>
+            <Button x:Name="PairButton" Content="Pair now" Style="{StaticResource Solid}" Margin="12,0,0,0" Click="Pair_Click"/>
+          </StackPanel>
+          <TextBlock x:Name="PairNote" Style="{StaticResource Small}" Margin="0,8,0,0"/>
+          <CheckBox x:Name="PairLater" Content="Pair later: the window asks for a PIN when it first opens" Margin="0,18,0,0" Checked="PairLater_Changed" Unchecked="PairLater_Changed"/>
+        </StackPanel>
+
+        <!-- 5 · her things -->
+        <ScrollViewer x:Name="PThings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Style="{StaticResource P}" Margin="0,8,0,4" Text="If she's moving in from her Atelier in a browser (or another host), her backup brings her notes, chats, settings and skills with her. You can do it now, or later from the sea chest on her island in the Harbor."/>
+            <RadioButton x:Name="ThingsLater" Content="Later, from the Harbor's sea chest" GroupName="things" IsChecked="True" Checked="Things_Changed"/>
+            <RadioButton x:Name="ThingsNow" Content="Now, from a backup" GroupName="things" Checked="Things_Changed"/>
+            <StackPanel x:Name="ThingsPanel" Margin="22,6,0,0" IsEnabled="False">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseBackup_Click"/>
+                <TextBox x:Name="BackupFile"/>
+              </DockPanel>
+              <TextBlock Text="ITS PASSPHRASE (ONLY IF IT HAS ONE)" Style="{StaticResource H}"/>
+              <PasswordBox x:Name="BackupPass" Width="260" HorizontalAlignment="Left"/>
+              <Button x:Name="LookButton" Content="Look inside" HorizontalAlignment="Left" Margin="0,10,0,0" Click="LookInside_Click"/>
+              <TextBlock x:Name="PreviewText" Style="{StaticResource Small}" Margin="0,8,0,0"/>
+              <CheckBox x:Name="ImportYes" Content="Yes, bring these in (it can be undone at the Harbor's sea chest)" IsEnabled="False"/>
+            </StackPanel>
+            <TextBlock x:Name="ThingsNote" Style="{StaticResource Small}" Foreground="{StaticResource Warn}" Margin="0,10,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 6 · options -->
+        <ScrollViewer x:Name="POptions" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="NAMES" Style="{StaticResource H}" Margin="0,8,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <TextBlock Text="Its name (shortcuts, Apps &amp; Features)" VerticalAlignment="Center"/>
+              <TextBox x:Name="AppName" Grid.Column="1" Margin="0,2"/>
+              <TextBlock Grid.Row="1" Text="Its program file (its process name)" VerticalAlignment="Center"/>
+              <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,2"><TextBlock DockPanel.Dock="Right" Text=".exe" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0"/><TextBox x:Name="ExeName"/></DockPanel>
+              <TextBlock Grid.Row="2" Text="Start Menu folder" VerticalAlignment="Center"/>
+              <TextBox x:Name="MenuFolder" Grid.Row="2" Grid.Column="1" Margin="0,2"/>
+            </Grid>
+
+            <TextBlock Text="WHERE AND WHICH" Style="{StaticResource H}"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseInstall_Click"/>
+              <TextBox x:Name="InstallDir"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,8" Text="Your own Programs folder by default: no administrator needed, and it's yours alone."/>
+            <ComboBox x:Name="BuildBox" MinWidth="460">
+              <ComboBoxItem Content="Automatic: .NET 10 where it's installed, else .NET Framework 4.8"/>
+              <ComboBoxItem Content=".NET Framework 4.8 (Windows 7 and up; built into Windows 10 and 11)"/>
+              <ComboBoxItem Content=".NET 10 (needs the .NET 10 desktop runtime)"/>
+            </ComboBox>
+            <TextBlock x:Name="BuildNote" Style="{StaticResource Small}" Margin="0,2,0,0"/>
+
+            <TextBlock Text="SHORTCUTS AND STARTING" Style="{StaticResource H}"/>
+            <CheckBox x:Name="OptMenu" Content="A shortcut in the Start Menu (with one to uninstall it)" IsChecked="True"/>
+            <CheckBox x:Name="OptDesktop" Content="A shortcut on the desktop" IsChecked="True"/>
+            <CheckBox x:Name="OptStartup" Content="Open her window when I sign in to Windows"/>
+            <CheckBox x:Name="OptMinimized" Content="Start it minimized (on the taskbar)"/>
+
+            <TextBlock Text="HER WINDOW" Style="{StaticResource H}"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <TextBlock Text="Its colour" VerticalAlignment="Center"/>
+              <ComboBox x:Name="AccentBox" Grid.Column="1">
+                <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" Margin="0,0,8,0"/><TextBlock Text="{Binding Name}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Row="1" Text="Text size" VerticalAlignment="Center"/>
+              <ComboBox x:Name="SizeBox" Grid.Row="1" Grid.Column="1"/>
+              <TextBlock Grid.Row="2" Text="Typeface" VerticalAlignment="Center"/>
+              <ComboBox x:Name="FontBox" Grid.Row="2" Grid.Column="1"/>
+              <TextBlock Grid.Row="3" Text="Sending" VerticalAlignment="Center"/>
+              <ComboBox x:Name="EnterBox" Grid.Row="3" Grid.Column="1">
+                <ComboBoxItem Content="Enter sends; Shift+Enter starts a new line"/>
+                <ComboBoxItem Content="Ctrl+Enter sends; Enter starts a new line"/>
+              </ComboBox>
+              <TextBlock Grid.Row="4" Text="The tools she reaches for" VerticalAlignment="Center"/>
+              <ComboBox x:Name="StepsBox" Grid.Row="4" Grid.Column="1">
+                <ComboBoxItem Content="Folded steps (open one to see what it gave back)"/>
+                <ComboBoxItem Content="Open steps (every result shown)"/>
+                <ComboBoxItem Content="Hidden (only her words)"/>
+              </ComboBox>
+            </Grid>
+            <CheckBox x:Name="OptThinking" Content="Show her thinking, when her model shares it" IsChecked="True"/>
+            <CheckBox x:Name="OptFlash" Content="Make its taskbar button glow when she answers while I'm elsewhere" IsChecked="True"/>
+            <CheckBox x:Name="OptRemember" Content="Reopen the chat I was in last" IsChecked="True"/>
+
+            <TextBlock Text="UNINSTALLING" Style="{StaticResource H}"/>
+            <CheckBox x:Name="OptKeep" Content="Keep this window's settings and key when it's uninstalled (to install it again later, paired as it was)"/>
+            <TextBlock Style="{StaticResource Small}" Margin="0,2,0,12" Text="Uninstalling never touches her home or her things on the host."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- 7 · ready -->
+        <DockPanel x:Name="PReady" Visibility="Collapsed">
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource P}" Margin="0,8,0,8" Text="Setup has everything it needs. This is what it will do; click Install to begin, or Back to change anything."/>
+          <TextBox x:Name="Summary" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+        </DockPanel>
+
+        <!-- 8 · installing -->
+        <DockPanel x:Name="PInstalling" Visibility="Collapsed">
+          <TextBlock DockPanel.Dock="Top" x:Name="Now" Style="{StaticResource P}" Margin="0,12,0,8" Text="Getting ready…"/>
+          <ProgressBar DockPanel.Dock="Top" x:Name="Progress" Height="8" Maximum="1" Foreground="{StaticResource Accent}" Background="{StaticResource Raised}" BorderThickness="0" Margin="0,0,0,14"/>
+          <ListBox x:Name="InstallLog" BorderThickness="1" BorderBrush="{StaticResource Line}" Background="{StaticResource Panel}" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+        </DockPanel>
+      </Grid>
+    </DockPanel>
+
+    <!-- ===== the buttons ===== -->
+    <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,12">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Text="Pandora Dee Setup 0.1.0" Foreground="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="BackButton" Content="&lt; Back" MinWidth="90" Click="Back_Click"/>
+          <Button x:Name="NextButton" Content="Next &gt;" MinWidth="90" Margin="8,0,0,0" Style="{StaticResource Solid}" Click="Next_Click"/>
+          <Button x:Name="CancelButton" Content="Cancel" MinWidth="90" Margin="18,0,0,0" Click="Cancel_Click"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

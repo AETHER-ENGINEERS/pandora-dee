@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using PandoraDee.Client;
 
@@ -13,7 +15,14 @@ namespace PandoraDee.Window
     public sealed class Settings
     {
         public string Profile = "default", Host = "", Resident = "", ResidentName = "", Device = "", SealedToken = "", LastChat = "";
-        string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Pandora Dee", Profile);
+        /// <summary>How the window looks and behaves (chosen in setup, kept here): accent, fontSize, fontFamily, enterSends,
+        /// toolSteps (folded | open | hidden), showThinking, startMinimized, flashOnReply, rememberLastChat.</summary>
+        public Dictionary<string, object> Options = new Dictionary<string, object>();
+        public string Opt(string k, string d) => Options.TryGetValue(k, out var v) && v is string s ? s : d;
+        public bool Opt(string k, bool d) => Options.TryGetValue(k, out var v) && v is bool b ? b : d;
+        public double Opt(string k, double d) => Options.TryGetValue(k, out var v) && v is double n ? n : d;
+        // PANDORADEE_APPDATA (tests: Setup's sandbox) keeps the window's profiles somewhere other than %APPDATA%
+        string Dir => Path.Combine(Environment.GetEnvironmentVariable("PANDORADEE_APPDATA") is string d && d.Length > 0 ? d : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Pandora Dee", Profile);
         string File => Path.Combine(Dir, "client.json");
 
         public string Token { get => Dpapi.Unprotect(SealedToken); set => SealedToken = string.IsNullOrEmpty(value) ? "" : Dpapi.Protect(value); }
@@ -26,6 +35,7 @@ namespace PandoraDee.Window
                 var o = Json.Parse(System.IO.File.ReadAllText(s.File));
                 s.Host = J.Str(o, "host", ""); s.Resident = J.Str(o, "resident", ""); s.ResidentName = J.Str(o, "residentName", "");
                 s.Device = J.Str(o, "device", ""); s.SealedToken = J.Str(o, "token", ""); s.LastChat = J.Str(o, "lastChat", "");
+                s.Options = J.Obj(o, "options") ?? new Dictionary<string, object>();
             }
             catch { /* a first start */ }
             if (string.IsNullOrEmpty(s.Device)) s.Device = Environment.MachineName.Length > 0 ? $"{Environment.MachineName} (Windows)" : "Windows";
@@ -36,7 +46,7 @@ namespace PandoraDee.Window
         {
             Directory.CreateDirectory(Dir);
             var tmp = File + ".tmp";
-            System.IO.File.WriteAllText(tmp, Json.Write(J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "token", SealedToken, "lastChat", LastChat)));
+            System.IO.File.WriteAllText(tmp, Json.Write(J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "token", SealedToken, "lastChat", Opt("rememberLastChat", true) ? LastChat : "", "options", Options)));
             if (System.IO.File.Exists(File)) System.IO.File.Delete(File);
             System.IO.File.Move(tmp, File);
         }
@@ -44,6 +54,9 @@ namespace PandoraDee.Window
 
     public partial class App : Application
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
@@ -52,6 +65,10 @@ namespace PandoraDee.Window
             // --snapshot <file.png>: draw the window once it has loaded, save it, and close (for checks with no one at the screen)
             // --say <text>: with --snapshot, say this first and wait for her answer
             var s = Settings.Load(Arg("--profile"));
+            // her own taskbar button: windows for two residents never group together
+            try { SetCurrentProcessExplicitAppUserModelID("AetherEngineers.PandoraDee." + s.Profile); } catch { /* old Windows */ }
+            // her window's colour, chosen in setup
+            try { if (s.Options.TryGetValue("accent", out var a) && a is string hex) Resources["Accent"] = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)); } catch { /* the default */ }
             if (Arg("--host") != null) s.Host = Arg("--host");
             if (Arg("--resident") != null) s.Resident = Arg("--resident");
             var w = new MainWindow(s, Arg("--snapshot"), Arg("--say"));

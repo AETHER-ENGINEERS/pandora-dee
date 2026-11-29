@@ -32,6 +32,53 @@ Each resident gets her own profile: her own key and her own last chat, kept in `
 An install made for one resident starts the window with `--profile <her id>`, so two installs for two residents never
 share anything.
 
+## Setup: her home host, her window, or both
+
+`PandoraDee-Setup.exe` (`PandoraDee.Setup`) installs Pandora Dee the way installers used to: page by page, every
+choice shown, with the Harbor's own paintings. It runs on .NET Framework 4.8, so it works on Windows 7 and up with
+nothing to install first. It installs per user, so no administrator is needed.
+
+Its first choice is what to install:
+
+- **her home host and her window** on this computer (the usual first install; Setup pairs the window itself);
+- **her home host only**, for a computer that keeps her home, with her windows elsewhere;
+- **her window only**, for a host on this computer or another one.
+
+The pages, by path:
+
+| Page | Host and window | Host only | Window only |
+|---|:-:|:-:|:-:|
+| Welcome, What to install, The licenses | ✓ | ✓ | ✓ |
+| **Her home host:** her first resident (name and id), her home folder, the host's records, the host's program folder | ✓ | ✓ | |
+| **How her host runs:** its port; this computer only, the house's network, or one address; more home ranges; being found on the network; her loop on the host or in her Atelier; how soon she naps; starting at sign-in; the Harbor in the Start Menu and on the desktop | ✓ | ✓ | |
+| **Her home host (elsewhere):** one found on this computer or the house's network (`host/discovery.cjs`), or an address typed in | | | ✓ |
+| **Who it's for:** a resident of that host, and her name as the window shows it | | | ✓ |
+| **Pairing:** with the PIN her host shows, or later in the window | | | ✓ |
+| **Her things:** a backup to bring in now, or later from the Harbor's sea chest (it can be undone there) | ✓ | ✓ | ✓ (once paired) |
+| **Her window's options:** names (shortcut, program file and so its process name, Start Menu folder), install folder, build (Automatic, .NET Framework 4.8, .NET 10), shortcuts, opening at sign-in, minimized, colour, text size and typeface, how Enter sends, tool steps, her thinking, a taskbar glow, reopening the last chat, keeping settings on uninstall | ✓ | | ✓ |
+| Ready (a summary; nothing has changed yet), Installing, Finish | ✓ | ✓ | ✓ |
+
+The host needs Node.js 22 or later. Its records are kept beside her home by default (`<home> (host)`), never inside it,
+and its program goes in its own folder (`%LOCALAPPDATA%\Pandora Dee\host` by default). With the host alone and a backup
+to bring in, Setup pairs for a moment, brings her things in, and unpairs, leaving no device of its own.
+
+A copy of Setup stays beside each part as `Uninstall.exe`: Apps & Features and the Start Menu use it to take that part
+away. The window's uninstall never touches her host; the host's uninstall stops it, stops it starting at sign-in, and
+takes its program away, but never her home or the host's records, so a host set up again later finds her as she was.
+The copy beside the host is also how it starts at sign-in.
+
+| Option | What |
+|---|---|
+| `--unattended <choices.json> [--result <file>]` | The whole install from a file of choices, with no one clicking: `"mode"` is `client`, `host` or `both` (see `tests/windows_setup_test.mjs`) |
+| `--sandbox <folder>` | Tests: every file, shortcut and registry entry goes in that folder (and one registry key of its own), never the real places |
+| `--tour <folder>` | Draw every page of every path to a picture, and close |
+| `--uninstall <id> [--quiet]` | (Uninstall.exe beside her window) take her window away |
+| `--uninstall-host [--quiet]` | (Uninstall.exe beside her host) take her home host away, leaving her home and its records |
+| `--start-host [<folder>]` | (Uninstall.exe beside her host) start the host Setup set up here, hidden, its words in `host.log` |
+
+Setup and everything it installs are under the AETHER-ENGINEERS license, with the MIT license of the parts from Jade
+Vault beside them; Setup's license page shows both.
+
 ## Build and run
 
 ```powershell

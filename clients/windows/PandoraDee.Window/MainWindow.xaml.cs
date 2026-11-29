@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PandoraDee.Client;
+
+namespace PandoraDee.Window
+{
+    public partial class MainWindow : System.Windows.Window
+    {
+        readonly Settings settings;
+        readonly string snapshot, sayFirst;
+        HostClient client;
+        CancellationTokenSource watching;
+        readonly ObservableCollection<ChatInfo> chats = new ObservableCollection<ChatInfo>();
+        string openChat;     // the chat shown (null: a new one, made by the first message)
+        Turn turn;           // her turn in it, while she answers
+        bool live;
+
+        public MainWindow(Settings s, string snapshot = null, string sayFirst = null)
+        {
+            InitializeComponent();
+            settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst;
+            Chats.ItemsSource = chats;
+            Loaded += async (_, __) => await Start();
+            Closed += (_, __) => { watching?.Cancel(); client?.Dispose(); };
+        }
+
+        async Task Start()
+        {
+            if (string.IsNullOrEmpty(settings.Host) || string.IsNullOrEmpty(settings.Token)) { ShowPair(); await Snap(); return; }
+            try { client = new HostClient(settings.Host, settings.Resident, settings.Token); }
+            catch (Exception e) { ShowPair(e.Message); await Snap(); return; }
+            await ShowChats();
+            if (snapshot != null)
+            {
+                if (sayFirst != null) { Input.Text = sayFirst; await SendNow(); for (var i = 0; i < 120 && turn != null; i++) await Task.Delay(500); }
+                await Snap();
+            }
+        }
+
+        // ---------- pairing ----------
+        void ShowPair(string note = null)
+        {
+            ChatPanel.Visibility = Visibility.Collapsed; PairPanel.Visibility = Visibility.Visible;
+            HostBox.Text = settings.Host; DeviceBox.Text = settings.Device; ResidentBox.Text = settings.Resident; PairNote.Text = note ?? "";
+        }
+
+        async void Look_Click(object sender, RoutedEventArgs e)
+        {
+            PairNote.Text = ""; PairButton.IsEnabled = false;
+            try
+            {
+                using (var c = new HostClient(HostBox.Text, ""))
+                {
+                    var hello = await c.Hello();
+                    ResidentFound.Text = $"{hello.name} is this host's first resident: leave this empty to pair with her, or type another resident's id (her name on the host).";
+                    if (string.IsNullOrEmpty(ResidentBox.Text) && !string.IsNullOrEmpty(settings.Resident) && settings.Resident != hello.id) ResidentBox.Text = settings.Resident;
+                    PairButton.IsEnabled = true;
+                }
+            }
+            catch (Exception ex) { PairNote.Text = ex.Message; }
+        }
+
+        async void Pair_Click(object sender, RoutedEventArgs e)
+        {
+            PairNote.Text = ""; PairButton.IsEnabled = false;
+            var id = (ResidentBox.Text ?? "").Trim().ToLowerInvariant();
+            try
+            {
+                var c = new HostClient(HostBox.Text, id);
+                await c.Pair(PinBox.Text, DeviceBox.Text.Trim().Length > 0 ? DeviceBox.Text.Trim() : settings.Device);
+                var hello = await c.Hello();
+                settings.Host = c.BaseUrl; settings.Resident = id; settings.ResidentName = hello.name; settings.Device = DeviceBox.Text.Trim();
+                settings.Token = c.Token; settings.Save();
+                client?.Dispose(); client = c;
+                PinBox.Text = "";
+                await ShowChats();
+            }
+            catch (Exception ex) { PairNote.Text = ex.Message; }
+            finally { PairButton.IsEnabled = true; }
+        }
+
+        // ---------- her chats ----------
+        async Task ShowChats()
+        {
+            PairPanel.Visibility = Visibility.Collapsed; ChatPanel.Visibility = Visibility.Visible;
+            Title = $"Pandora Dee · {(settings.ResidentName.Length > 0 ? settings.ResidentName : "her")}";
+            HerName.Text = settings.ResidentName.Length > 0 ? settings.ResidentName : "Her chats";
+            SetLive(false);
+            try
+            {
+                var hello = await client.Hello();
+                if (!hello.paired) { settings.Token = ""; settings.Save(); ShowPair("This window isn't one of hers any more (it was released at her jetty). Pair it again."); return; }
+                HerName.Text = hello.name; settings.ResidentName = hello.name; settings.Save();
+                if (hello.brain != "host") Note.Text = "Her loop runs in her Atelier right now, so this window can read her chats but not talk with her yet. The keeper can move it to the host at her well in the Harbor.";
+            }
+            catch (Exception e) { Note.Text = e.Message; }
+            await RefreshChats();
+            var start = chats.FirstOrDefault(c => c.Id == settings.LastChat);
+            if (start != null) Chats.SelectedItem = start; else await Open(null);
+            watching?.Cancel(); watching = new CancellationTokenSource();
+            var ct = watching.Token;
+            _ = Task.Run(() => client.Watch(ch => Dispatcher.BeginInvoke(new Action(async () => await OnChange(ch))), on => Dispatcher.BeginInvoke(new Action(() => SetLive(on))), ct)
+                .ContinueWith(t => { if (t.Exception?.InnerException is HostException h && h.Status == 401) Dispatcher.BeginInvoke(new Action(() => { settings.Token = ""; settings.Save(); ShowPair(h.Message); })); }));
+        }
+
+        void SetLive(bool on) { live = on; Live.Text = on ? "● live" : "○ reconnecting…"; Live.Foreground = (Brush)FindResource(on ? "Accent" : "Dim"); }
+
+        async Task RefreshChats()
+        {
+            try
+            {
+                var list = await client.Chats();
+                var keep = openChat;
+                chats.Clear(); foreach (var c in list.OrderByDescending(c => c.Updated)) chats.Add(c);
+                if (keep != null) { var sel = chats.FirstOrDefault(c => c.Id == keep); if (sel != null && Chats.SelectedItem != sel) { suppress = true; Chats.SelectedItem = sel; suppress = false; } }
+            }
+            catch (Exception e) { Note.Text = e.Message; }
+        }
+
+        bool suppress;
+        async void Chats_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (suppress || !(Chats.SelectedItem is ChatInfo c) || c.Id == openChat) return;
+            await Open(c.Id);
+        }
+
+        async void New_Click(object sender, RoutedEventArgs e) { Chats.SelectedItem = null; await Open(null); Input.Focus(); }
+
+        async Task Open(string id)
+        {
+            openChat = id; settings.LastChat = id ?? ""; try { settings.Save(); } catch { }
+            if (id == null) { ChatTitle.Text = "A new chat"; Messages.ItemsSource = new List<Msg>(); return; }
+            await ShowChat();
+        }
+
+        async Task ShowChat()
+        {
+            if (openChat == null) return;
+            try
+            {
+                var chat = await client.Chat(openChat);
+                if (chat == null) { await Open(null); return; }
+                ChatTitle.Text = chat.Title;
+                var items = ChatView.Of(chat);
+                if (turn != null && turn.Chat == openChat) items.Add(new WorkingMsg { Text = "she's working…" });
+                var atEnd = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 40;
+                Messages.ItemsSource = items;
+                if (atEnd) { Scroller.UpdateLayout(); Scroller.ScrollToEnd(); }
+            }
+            catch (Exception e) { Note.Text = e.Message; }
+        }
+
+        async Task OnChange(Change ch)
+        {
+            if (ch.Kind != "db") return;
+            if (ch.Key == "sessions") await RefreshChats();
+            if (openChat != null && (ch.Key == "session:" + openChat || ch.Key == "sessions")) await ShowChat();
+        }
+
+        // ---------- talking with her ----------
+        void Input_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; _ = SendNow(); }
+        }
+        async void Send_Click(object sender, RoutedEventArgs e) => await SendNow();
+
+        async Task SendNow()
+        {
+            var text = Input.Text.Trim();
+            if (text.Length == 0 || turn != null || client == null) return;
+            Note.Text = ""; SendButton.IsEnabled = false;
+            try
+            {
+                turn = await client.Say(text, openChat);
+                Input.Text = "";
+                if (openChat != turn.Chat) { openChat = turn.Chat; settings.LastChat = openChat; try { settings.Save(); } catch { } await RefreshChats(); }
+                StopButton.Visibility = Visibility.Visible;
+                await ShowChat();
+                await Follow(turn.Id);
+            }
+            catch (Exception ex) { Note.Text = ex.Message; }
+            finally { turn = null; SendButton.IsEnabled = true; StopButton.Visibility = Visibility.Collapsed; await ShowChat(); }
+        }
+
+        /// <summary>Follow her turn to its end: the stream shows each step when it's live; this asks as well, so a dropped
+        /// stream never leaves the window waiting (a long poll, one step at a time).</summary>
+        async Task Follow(string id)
+        {
+            var steps = 0;
+            while (true)
+            {
+                Turn t;
+                try { t = await client.TurnNow(id, 25000, steps); }
+                catch (HostException e) when (e.Status == 404) { return; }
+                catch (Exception e) { Note.Text = e.Message; await Task.Delay(2000); continue; }
+                if (t.Steps != steps && !live) await ShowChat();
+                steps = t.Steps;
+                if (!t.Running) { if (t.State == "failed") Note.Text = t.Error; return; }
+            }
+        }
+
+        async void Stop_Click(object sender, RoutedEventArgs e)
+        {
+            if (turn == null) return;
+            try { await client.Stop(turn.Id); } catch (Exception ex) { Note.Text = ex.Message; }
+        }
+
+        // ---------- --snapshot: draw the window to a picture (checks with no one at the screen) ----------
+        async Task Snap()
+        {
+            if (snapshot == null) return;
+            await Task.Delay(600);
+            UpdateLayout();
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var root = (FrameworkElement)Content;
+            var rtb = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            rtb.Render((Visual)Content);
+            var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+            using (var f = File.Create(snapshot)) enc.Save(f);
+            Close();
+        }
+    }
+}

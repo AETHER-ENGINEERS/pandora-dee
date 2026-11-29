@@ -1,0 +1,214 @@
+// The home host, as a client sees it (host/API.md): pairing, her chats, a turn and its steps, and the live stream of
+// what changes (with asking instead, when a stream can't be held open). One HostClient talks to one resident.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PandoraDee.Client
+{
+    /// <summary>What the host said no with: its status and its plain words.</summary>
+    public sealed class HostException : Exception
+    {
+        public int Status { get; }
+        public HostException(int status, string message) : base(message) { Status = status; }
+    }
+
+    public sealed class ChatInfo
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public double Updated { get; set; }
+        public override string ToString() => Title;
+    }
+
+    public sealed class ToolCall { public string Name, Id; public object Arguments; }
+
+    /// <summary>One message in a chat, in her Atelier's own shape.</summary>
+    public sealed class ChatMessage
+    {
+        public string Role, Content, ToolName, For, Error, Via, Thinking, Model;
+        public List<ToolCall> ToolCalls = new List<ToolCall>();
+        public double T;
+        /// <summary>A tool's result that was an error (_err).</summary>
+        public bool ToolFailed;
+        public static ChatMessage From(object m) => new ChatMessage
+        {
+            Role = J.Str(m, "role", ""), Content = J.Str(m, "content", ""), ToolName = J.Str(m, "tool_name"), For = J.Str(m, "_for"),
+            Error = J.Str(m, "_error"), Via = J.Str(m, "via"), Thinking = J.Str(m, "thinking"), Model = J.Str(m, "model"), T = J.Num(m, "t"), ToolFailed = J.Bool(m, "_err"),
+            ToolCalls = J.List(m, "tool_calls").Select(c => new ToolCall { Name = J.Str(J.Get(c, "function"), "name", "a tool"), Arguments = J.Get(J.Get(c, "function"), "arguments"), Id = J.Str(c, "_id") }).ToList(),
+        };
+    }
+
+    public sealed class Chat { public string Id, Title; public List<ChatMessage> Messages = new List<ChatMessage>(); public double Rev; }
+
+    /// <summary>A turn: running, done (Reply), stopped, or failed (Error, in plain words).</summary>
+    public sealed class Turn
+    {
+        public string Id, Chat, State, Reply, Error; public int Steps;
+        public bool Running => State == "running";
+        public static Turn From(object o) => new Turn { Id = J.Str(o, "turn"), Chat = J.Str(o, "chat"), State = J.Str(o, "state", "failed"), Steps = (int)J.Num(o, "steps"), Reply = J.Str(o, "reply"), Error = J.Str(o, "error") };
+    }
+
+    /// <summary>Something of hers changed: kind (db, ls, xdc) and key (sessions, session:&lt;id&gt;, …).</summary>
+    public sealed class Change { public string Kind, Key; public double Rev; public bool Deleted; }
+
+    public sealed class HostClient : IDisposable
+    {
+        readonly HttpClient http, longHttp;
+        public string BaseUrl { get; }
+        public string Resident { get; }
+        public string Token { get; set; }
+        /// <summary>This window's own id: its own changes don't come back to it on the stream.</summary>
+        public string Page { get; } = Guid.NewGuid().ToString("N");
+
+        static HostClient()
+        {
+#if NET48
+            // old Windows: allow TLS 1.2 for a host behind Tailscale's own HTTPS
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+#endif
+        }
+
+        /// <param name="baseUrl">the host's address, like http://the-host:8741</param>
+        /// <param name="resident">her id on the host (her address is /r/&lt;id&gt;/…); empty for the host's first resident</param>
+        public HostClient(string baseUrl, string resident, string token = null, HttpMessageHandler handler = null)
+        {
+            BaseUrl = (baseUrl ?? "").Trim().TrimEnd('/');
+            if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) throw new ArgumentException("The host's address is an http or https one, like http://the-host:8741.");
+            Resident = (resident ?? "").Trim();
+            Token = token;
+            http = handler != null ? new HttpClient(handler, false) : new HttpClient();
+            http.Timeout = TimeSpan.FromSeconds(60);
+            longHttp = handler != null ? new HttpClient(handler, false) : new HttpClient();
+            longHttp.Timeout = Timeout.InfiniteTimeSpan;
+        }
+
+        string At(string path) => BaseUrl + (Resident.Length > 0 ? "/r/" + Uri.EscapeDataString(Resident) : "") + path;
+
+        HttpRequestMessage Req(HttpMethod m, string path, object body = null)
+        {
+            var r = new HttpRequestMessage(m, At(path));
+            if (!string.IsNullOrEmpty(Token)) r.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token);
+            r.Headers.TryAddWithoutValidation("X-Page", Page);
+            if (body != null) r.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json");
+            return r;
+        }
+
+        async Task<object> Send(HttpMethod m, string path, object body = null, HttpClient via = null, CancellationToken ct = default)
+        {
+            HttpResponseMessage res;
+            try { res = await (via ?? http).SendAsync(Req(m, path, body), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception) { throw new HostException(0, "The host didn't answer at that address."); }
+            using (res)
+            {
+                var text = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                object o = null; try { o = Json.Parse(text); } catch { o = null; }
+                if (!res.IsSuccessStatusCode)
+                {
+                    var why = J.Str(o, "error");
+                    throw new HostException((int)res.StatusCode, why ?? (res.StatusCode == HttpStatusCode.Unauthorized ? "This device isn't paired with her (or was released): pair it again." : $"The host said no ({(int)res.StatusCode})."));
+                }
+                return o;
+            }
+        }
+
+        // ---- pairing ----
+        /// <summary>Who she is, and whether this device is paired.</summary>
+        public async Task<(string id, string name, bool paired, string brain)> Hello(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/hello", ct: ct).ConfigureAwait(false);
+            if (J.Str(o, "app") != "pandora-dee-host") throw new HostException(0, "That address answers, but it isn't a Pandora Dee home host.");
+            var r = J.Get(o, "resident");
+            return (J.Str(r, "id"), J.Str(r, "name"), J.Bool(o, "paired"), J.Str(o, "brain"));
+        }
+        /// <summary>Pair this device with the six-digit PIN the host shows. Keeps the key it gets (Token) and returns it.</summary>
+        public async Task<string> Pair(string pin, string deviceName, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Post, "/host/pair", J.O("pin", (pin ?? "").Trim(), "name", deviceName), ct: ct).ConfigureAwait(false);
+            Token = J.Str(o, "token") ?? throw new HostException(0, "The host paired nothing.");
+            return Token;
+        }
+        public async Task<List<(string id, string name, bool you)>> Residents(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/residents", ct: ct).ConfigureAwait(false);
+            return (o as List<object> ?? new List<object>()).Select(x => (J.Str(x, "id"), J.Str(x, "name"), J.Bool(x, "you"))).ToList();
+        }
+
+        // ---- her chats ----
+        public async Task<List<ChatInfo>> Chats(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/state/db/sessions", ct: ct).ConfigureAwait(false);
+            return J.List(o, "value").Select(x => new ChatInfo { Id = J.Str(x, "id"), Title = J.Str(x, "title", "A chat"), Updated = J.Num(x, "updated") }).Where(x => x.Id != null).ToList();
+        }
+        public async Task<Chat> Chat(string id, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/state/db/session:" + Uri.EscapeDataString(id), ct: ct).ConfigureAwait(false);
+            var v = J.Get(o, "value");
+            if (v == null) return null;
+            return new Chat { Id = J.Str(v, "id", id), Title = J.Str(v, "title", "A chat"), Messages = J.List(v, "messages").Select(ChatMessage.From).ToList(), Rev = J.Num(o, "rev") };
+        }
+
+        // ---- a turn ----
+        /// <summary>Say something to her, in a chat (or a new one when chat is null).</summary>
+        public async Task<Turn> Say(string text, string chat = null, CancellationToken ct = default)
+            => Turn.From(await Send(HttpMethod.Post, "/host/chat", J.O("text", text, "chat", chat), ct: ct).ConfigureAwait(false));
+        /// <summary>The turn as it stands; with waitMs, once it has more than seenSteps steps, or ends (up to 30 s).</summary>
+        public async Task<Turn> TurnNow(string turn, int waitMs = 0, int seenSteps = 0, CancellationToken ct = default)
+            => Turn.From(await Send(HttpMethod.Get, $"/host/chat/turn/{Uri.EscapeDataString(turn)}?wait={waitMs}&steps={seenSteps}", via: longHttp, ct: ct).ConfigureAwait(false));
+        public async Task<Turn> Stop(string turn, CancellationToken ct = default)
+            => Turn.From(await Send(HttpMethod.Post, $"/host/chat/turn/{Uri.EscapeDataString(turn)}/stop", J.O(), ct: ct).ConfigureAwait(false));
+
+        // ---- the live stream ----
+        /// <summary>
+        /// Watch what changes, until cancelled: the stream of JSON lines, opened again whenever it drops. onState says
+        /// whether it's live (true) or reconnecting (false); after a drop, onChange gets a ("db", "sessions") nudge so the
+        /// caller fetches again what it shows, in case something was missed.
+        /// </summary>
+        public async Task Watch(Action<Change> onChange, Action<bool> onState = null, CancellationToken ct = default)
+        {
+            var wait = 1000;
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    using (var res = await longHttp.SendAsync(Req(HttpMethod.Get, "/host/state/stream"), HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+                    {
+                        if (res.StatusCode == HttpStatusCode.Unauthorized) throw new HostException(401, "This device isn't paired with her (or was released): pair it again.");
+                        if (!res.IsSuccessStatusCode) throw new IOException("no stream");
+                        using (var s = await res.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (var rd = new StreamReader(s, Encoding.UTF8))
+                        {
+                            onState?.Invoke(true); wait = 1000;
+                            string line;
+                            while ((line = await rd.ReadLineAsync().ConfigureAwait(false)) != null)
+                            {
+                                if (ct.IsCancellationRequested) return;
+                                if (line.Length < 3) continue; // {} heartbeats
+                                object o; try { o = Json.Parse(line); } catch { continue; }
+                                var kind = J.Str(o, "kind"); if (kind == null) continue;
+                                onChange(new Change { Kind = kind, Key = J.Str(o, "key"), Rev = J.Num(o, "rev"), Deleted = J.Bool(o, "deleted") });
+                            }
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                catch (HostException e) when (e.Status == 401) { onState?.Invoke(false); throw; }
+                catch (Exception) { /* dropped: open it again below */ }
+                if (ct.IsCancellationRequested) return;
+                onState?.Invoke(false);
+                try { await Task.Delay(wait, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
+                wait = Math.Min(wait * 2, 30000);
+                onChange(new Change { Kind = "db", Key = "sessions" });
+            }
+        }
+
+        public void Dispose() { http.Dispose(); longHttp.Dispose(); }
+    }
+}

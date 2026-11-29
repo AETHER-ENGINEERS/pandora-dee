@@ -21,3 +21,7 @@ archive/
 *.db-wal
 *.db-shm
 *.jsonl
+
+# the Windows client's builds
+clients/windows/**/bin/
+clients/windows/**/obj/

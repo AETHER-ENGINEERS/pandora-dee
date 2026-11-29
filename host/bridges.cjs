@@ -13,7 +13,9 @@ const { spawn } = require('node:child_process');
 // Bridge tools that only read: always passed through. Anything else could put something in front of people, so it
 // goes through the host's checks (an unknown tool counts as one that sends).
 const READS = new Set(['get_new_messages', 'get_new_events', 'status', 'list_guilds', 'list_channels', 'list_chats', 'list_communities', 'list_pending_invites',
-  'download_attachment', 'archive_query', 'history', 'get_profile', 'load_profile', 'my_npub', 'xdc_read', 'xdc_apps', 'get_messages', 'read_channel', 'search']);
+  'download_attachment', 'archive_query', 'history', 'get_profile', 'load_profile', 'my_npub', 'xdc_read', 'xdc_apps', 'get_messages', 'read_channel', 'search',
+  // a community's own facts, for her to know her standing (host/bridge_tools.cjs)
+  'get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members']);
 // the arguments of a sending tool that carry words to people
 const TEXT_ARGS = ['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason'];
 

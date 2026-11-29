@@ -774,6 +774,238 @@ class Bridge:
         await g.leave()
         return 'ok'
 
+    # --- running a server, as far as the bot's own roles allow (ideas from Vectiq, lucky-edgelord/aio-vector-bot, MIT)
+    # Discord itself checks every one of these against the bot's roles; a refusal comes back as Discord said it.
+    async def _forbidden(self, coro, what):
+        try:
+            return await coro
+        except self.discord.Forbidden:
+            raise RuntimeError(f"Discord says the bot can't {what}: a permission it lacks, or a role or member above its own highest role")
+
+    def _role(self, g, a, key='role'):
+        v = a.get(key + '_id') or a.get(key)
+        if v is None or str(v) == '':
+            raise ValueError(f'{key} (an id or a name) is required')
+        v = str(v)
+        if v in ('everyone', '@everyone'):
+            return g.default_role
+        r = g.get_role(int(v)) if v.isdigit() else None
+        r = r or next((x for x in g.roles if x.name.lower() == v.lower().lstrip('@')), None)
+        if not r:
+            raise ValueError(f'no role {v} in {g.name} (get_structure lists them)')
+        return r
+
+    async def _member(self, g, a):
+        uid = a.get('user_id')
+        if not uid:
+            raise ValueError('user_id is required')
+        return g.get_member(int(uid)) or await g.fetch_member(int(uid))
+
+    def _category(self, g, v):
+        if v is None or str(v) == '':
+            return None
+        v = str(v)
+        c = g.get_channel(int(v)) if v.isdigit() else None
+        c = c or next((x for x in g.categories if x.name.lower() == v.lower()), None)
+        if not c or c.type.name != 'category':
+            raise ValueError(f'no category {v} in {g.name}')
+        return c
+
+    def _perms(self, names):
+        valid = set(self.discord.Permissions.VALID_FLAGS)
+        out = []
+        for n in names or []:
+            n = str(n).strip().lower().replace(' ', '_')
+            if n not in valid:
+                raise ValueError(f'{n} is not a Discord permission (for example view_channel, send_messages, manage_messages, manage_channels, manage_roles, kick_members, moderate_members)')
+            out.append(n)
+        return out
+
+    # discord.py lists some permissions by their old names; she sees Discord's own names for them
+    MODERN = {'read_messages': 'view_channel', 'external_emojis': 'use_external_emojis', 'external_stickers': 'use_external_stickers'}
+
+    @classmethod
+    def _flags(cls, p):
+        return sorted(cls.MODERN.get(n, n) for n, v in p if v)
+
+    async def t_my_permissions(self, a):
+        """What the bot may do in a server (and in one of its channels): its roles, its highest role's place, and its permissions."""
+        g = await self._guild(a)
+        me = g.me
+        out = {'guild': g.name, 'owner': g.owner_id == me.id, 'roles': [r.name for r in reversed(me.roles) if not r.is_default()],
+               'top_role': {'name': me.top_role.name, 'position': me.top_role.position, 'of': len(g.roles) - 1},
+               'administrator': me.guild_permissions.administrator, 'server': self._flags(me.guild_permissions)}
+        if a.get('chat_id'):
+            ch = await self._channel(a)
+            out['channel'] = {'id': str(ch.id), 'name': getattr(ch, 'name', ''), 'permissions': self._flags(ch.permissions_for(me))}
+        return out
+
+    async def t_get_structure(self, a):
+        """A server's categories and channels in order, and its roles, highest first."""
+        g = await self._guild(a)
+        cats = []
+        for cat, chans in g.by_category():
+            cats.append({'category': {'id': str(cat.id), 'name': cat.name} if cat else None,
+                         'channels': [{'id': str(c.id), 'name': c.name, 'type': c.type.name, 'private': not c.permissions_for(g.default_role).view_channel} for c in chans]})
+        roles = [{'id': str(r.id), 'name': r.name, 'position': r.position, 'members': len(r.members), 'managed': r.managed,
+                  'color': str(r.colour), 'administrator': r.permissions.administrator} for r in reversed(g.roles) if not r.is_default()]
+        return {'guild': {'id': str(g.id), 'name': g.name, 'members': g.member_count}, 'categories': cats, 'roles': roles, 'my_top_role': g.me.top_role.name}
+
+    async def t_create_channel(self, a):
+        g = await self._guild(a)
+        name = str(a.get('name') or '').strip()
+        if not name:
+            raise ValueError('name is required')
+        kind = str(a.get('kind') or 'text').lower()
+        cat = self._category(g, a.get('category'))
+        reason = str(a.get('reason') or 'Pandora')
+        if kind == 'voice':
+            c = await self._forbidden(g.create_voice_channel(name, category=cat, reason=reason), 'make channels here')
+        elif kind == 'forum':
+            c = await self._forbidden(g.create_forum(name, category=cat, topic=str(a.get('topic') or '') or None, reason=reason), 'make channels here')
+        elif kind == 'stage':
+            c = await self._forbidden(g.create_stage_channel(name, category=cat, reason=reason), 'make channels here')
+        else:
+            c = await self._forbidden(g.create_text_channel(name, category=cat, topic=str(a.get('topic') or '') or None, reason=reason), 'make channels here')
+        if a.get('private'):
+            await self._forbidden(c.set_permissions(g.default_role, view_channel=False, reason=reason), 'make that channel private')
+        return {'id': str(c.id), 'name': c.name, 'type': c.type.name, 'category': cat.name if cat else ''}
+
+    async def t_create_category(self, a):
+        g = await self._guild(a)
+        name = str(a.get('name') or '').strip()
+        if not name:
+            raise ValueError('name is required')
+        c = await self._forbidden(g.create_category(name, reason=str(a.get('reason') or 'Pandora')), 'make categories here')
+        return {'id': str(c.id), 'name': c.name}
+
+    async def t_edit_channel(self, a):
+        ch = await self._channel(a)
+        kw = {}
+        if a.get('name'):
+            kw['name'] = str(a['name'])
+        if 'topic' in a and hasattr(ch, 'topic'):
+            kw['topic'] = str(a.get('topic') or '')
+        if 'slowmode' in a:
+            kw['slowmode_delay'] = max(0, min(int(a.get('slowmode') or 0), 21600))
+        if 'nsfw' in a:
+            kw['nsfw'] = bool(a.get('nsfw'))
+        if 'category' in a and getattr(ch, 'guild', None):
+            kw['category'] = self._category(ch.guild, a.get('category'))
+        if not kw:
+            raise ValueError('say what to change: name, topic, slowmode, nsfw or category')
+        await self._forbidden(ch.edit(reason=str(a.get('reason') or 'Pandora'), **kw), 'change that channel')
+        return 'ok'
+
+    async def t_delete_channel(self, a):
+        ch = await self._channel(a)
+        await self._forbidden(ch.delete(reason=str(a.get('reason') or 'Pandora')), 'delete that channel')
+        return 'ok'
+
+    async def t_set_permissions(self, a):
+        """A channel's (or category's) overwrite for @everyone, a role or a member: allow, deny, or clear (back to the role's)."""
+        ch = await self._channel(a)
+        g = ch.guild
+        who = await self._member(g, a) if a.get('user_id') else self._role(g, a)
+        ow = ch.overwrites_for(who)
+        for n in self._perms(a.get('allow')):
+            setattr(ow, n, True)
+        for n in self._perms(a.get('deny')):
+            setattr(ow, n, False)
+        for n in self._perms(a.get('clear')):
+            setattr(ow, n, None)
+        await self._forbidden(ch.set_permissions(who, overwrite=None if ow.is_empty() else ow, reason=str(a.get('reason') or 'Pandora')), 'change permissions there')
+        allow, deny = ow.pair()
+        return {'channel': ch.name, 'for': getattr(who, 'name', str(who)), 'allow': self._flags(allow), 'deny': self._flags(deny)}
+
+    async def t_create_role(self, a):
+        g = await self._guild(a)
+        name = str(a.get('name') or '').strip()
+        if not name:
+            raise ValueError('name is required')
+        kw = {'name': name, 'hoist': bool(a.get('hoist')), 'mentionable': bool(a.get('mentionable')), 'reason': str(a.get('reason') or 'Pandora')}
+        if a.get('color'):
+            kw['colour'] = self.discord.Colour(int(str(a['color']).lstrip('#'), 16))
+        if a.get('permissions') is not None:
+            kw['permissions'] = self.discord.Permissions(**{n: True for n in self._perms(a.get('permissions'))})
+        r = await self._forbidden(g.create_role(**kw), 'make roles here')
+        return {'id': str(r.id), 'name': r.name, 'position': r.position}
+
+    async def t_edit_role(self, a):
+        g = await self._guild(a)
+        r = self._role(g, a)
+        kw = {}
+        if a.get('name'):
+            kw['name'] = str(a['name'])
+        if a.get('color'):
+            kw['colour'] = self.discord.Colour(int(str(a['color']).lstrip('#'), 16))
+        for k in ('hoist', 'mentionable'):
+            if k in a:
+                kw[k] = bool(a[k])
+        if a.get('allow') or a.get('deny'):
+            p = self.discord.Permissions(r.permissions.value)
+            for n in self._perms(a.get('allow')):
+                setattr(p, n, True)
+            for n in self._perms(a.get('deny')):
+                setattr(p, n, False)
+            kw['permissions'] = p
+        if not kw:
+            raise ValueError('say what to change: name, color, hoist, mentionable, allow or deny')
+        await self._forbidden(r.edit(reason=str(a.get('reason') or 'Pandora'), **kw), 'change that role')
+        return {'id': str(r.id), 'name': r.name, 'permissions': self._flags(r.permissions)}
+
+    async def t_delete_role(self, a):
+        g = await self._guild(a)
+        r = self._role(g, a)
+        await self._forbidden(r.delete(reason=str(a.get('reason') or 'Pandora')), 'delete that role')
+        return 'ok'
+
+    async def t_give_role(self, a):
+        g = await self._guild(a)
+        m = await self._member(g, a)
+        await self._forbidden(m.add_roles(self._role(g, a), reason=str(a.get('reason') or 'Pandora')), 'give that role')
+        return 'ok'
+
+    async def t_take_role(self, a):
+        g = await self._guild(a)
+        m = await self._member(g, a)
+        await self._forbidden(m.remove_roles(self._role(g, a), reason=str(a.get('reason') or 'Pandora')), 'take that role')
+        return 'ok'
+
+    async def t_timeout(self, a):
+        """Time a member out (they can read but not talk) for minutes (at most 28 days); minutes 0 ends it."""
+        import datetime
+        g = await self._guild(a)
+        m = await self._member(g, a)
+        mins = max(0, min(int(a.get('minutes') or 0), 40320))
+        until = datetime.timedelta(minutes=mins) if mins else None
+        await self._forbidden(m.timeout(until, reason=str(a.get('reason') or 'Pandora')), 'time that member out')
+        return {'user': m.display_name, 'minutes': mins}
+
+    async def t_set_nickname(self, a):
+        g = await self._guild(a)
+        m = g.me if not a.get('user_id') else await self._member(g, a)
+        await self._forbidden(m.edit(nick=str(a.get('nick') or '') or None, reason=str(a.get('reason') or 'Pandora')), 'change that nickname')
+        return 'ok'
+
+    async def t_pin(self, a):
+        ch = await self._channel(a)
+        m = await ch.fetch_message(int(a['message_id']))
+        await self._forbidden(m.unpin() if a.get('unpin') else m.pin(reason=str(a.get('reason') or 'Pandora')), 'pin messages there')
+        return 'ok'
+
+    async def t_create_thread(self, a):
+        ch = await self._channel(a)
+        name = str(a.get('name') or '').strip()
+        if not name:
+            raise ValueError('name is required')
+        if a.get('message_id'):
+            m = await ch.fetch_message(int(a['message_id']))
+            t = await self._forbidden(m.create_thread(name=name), 'start threads there')
+        else:
+            t = await self._forbidden(ch.create_thread(name=name, type=self.discord.ChannelType.public_thread), 'start threads there')
+        return {'id': str(t.id), 'name': t.name}
+
     # --- the archive
     def _archive(self):
         if not self.archive:
@@ -850,6 +1082,22 @@ TOOLS = {
     'ban': 'Ban user_id from guild_id.',
     'unban': 'Unban user_id from guild_id.',
     'leave_guild': 'Leave guild_id.',
+    'my_permissions': "What the bot may do in guild_id (and in chat_id, if given): its roles, its highest role's place, and its permissions.",
+    'get_structure': "A server's categories and channels in order (with which are private), and its roles, highest first.",
+    'create_channel': 'Make a channel in guild_id: name, kind (text, voice, forum, stage), category (id or name), topic, private (only roles given access see it).',
+    'create_category': 'Make a category in guild_id: name.',
+    'edit_channel': 'Change chat_id: name, topic, slowmode (seconds), nsfw, category.',
+    'delete_channel': 'Delete chat_id (a channel or category). Cannot be undone.',
+    'set_permissions': "Change chat_id's overwrite for a role (role: id, name or everyone) or a member (user_id): allow, deny, clear (lists of permission names such as view_channel, send_messages).",
+    'create_role': 'Make a role in guild_id: name, color (#hex), hoist, mentionable, permissions (a list of permission names).',
+    'edit_role': 'Change a role (role: id or name) in guild_id: name, color, hoist, mentionable, allow and deny (permission names).',
+    'delete_role': 'Delete a role (role: id or name) from guild_id. Cannot be undone.',
+    'give_role': 'Give user_id a role (role: id or name) in guild_id.',
+    'take_role': 'Take a role (role: id or name) from user_id in guild_id.',
+    'timeout': 'Time user_id out in guild_id for minutes (they can read, not talk); minutes 0 ends it. reason is kept in the audit log.',
+    'set_nickname': "Set a nickname (nick; empty clears it) in guild_id: the bot's own, or user_id's.",
+    'pin': 'Pin message_id in chat_id (unpin: true takes it down).',
+    'create_thread': 'Start a thread in chat_id: name, and message_id to start it from a message.',
     'archive_status': 'The archive (--archive): where it is, its size, and how a running backfill is doing.',
     'archive_backfill': 'Archive the whole history of every channel and thread the bot can read (or only guild_id), in the background. Resumes where it stopped.',
     'archive_search': 'Search the archive for query (text or author name); optional chat_id, limit (20). Oldest first. Deleted messages are left out.',

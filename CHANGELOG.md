@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- **Her Vector and Discord tools on the host, at her own permission level** (`host/bridge_tools.cjs`): `vector`,
+  `discord`, `discord_history` and `notify_owner`, grown into running her communities where her roles allow: channels,
+  categories, private channel access, permission overwrites, roles and admins, invites, nicknames, pins, threads,
+  timeouts, kicks and unbans, and seeing her own standing (Vector's capabilities, Discord's permissions). The Discord
+  bridge gains the matching tools, after Lucky's Vectiq (aio-vector-bot, MIT).
+  - **Who may ask is enforced by the host.** Her person can ask for anything. Her admins can ask only in the community
+    they're in. Anyone else gets only her talking tools, in their own chat. Before this, any Vector or Discord message
+    reached all of her tools when her loop was on the host.
+  - **Heavy actions wait for her person's go-ahead** (ban, deleting channels, categories and roles, revoking access,
+    dissolving a community): a DM with a request id, answered `yes <id>` / `no <id>` or from a paired device at home,
+    and run by the host itself.
+  - **Every admin action is logged** (`admin-log.jsonl`).
+  - **People labels** (`{{PERSON_NAME}}` and the rest) are filled in on the host as in her Atelier (`host/people.cjs`).
 - **More of her tools on the host** (`host/her_tools.cjs`): `web_search` (through her search setting: her Ollama
   key's search, her SearXNG, DuckDuckGo or Wikipedia), `schedule` (she adds, pauses and removes her own schedules,
   in plain English, kept where every device sees them) and `tasks` (her task list, kept with the chat she's in).

@@ -39,6 +39,8 @@ const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
 const { createHerTools } = require('./her_tools.cjs');
+const { createBridgeTools } = require('./bridge_tools.cjs');
+const { createPeople } = require('./people.cjs');
 const { createDevices } = require('./devices.cjs');
 const { createHostBrowser } = require('./browser.cjs');
 const { Cron } = require('./cron.cjs');
@@ -399,6 +401,17 @@ function createResident(opts, shared) {
         send(res, 403, { error: "Settings can only be changed from the house's own network or the tailnet. This device is connected from elsewhere, so it can look but not change.", where: where.place });
         return true;
       };
+      // her requests for the person's go-ahead (host/bridge_tools.cjs): seen from any of her devices, answered from home
+      if (p === '/host/approvals' && req.method === 'GET') return send(res, 200, { approvals: bridgeTools.approvals() });
+      const ap = /^\/host\/approvals\/([0-9a-f]{6})$/.exec(p);
+      if (ap && req.method === 'POST') {
+        if (homeOnly()) return;
+        let b = {}; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { b = {}; }
+        if (b.answer !== 'yes' && b.answer !== 'no') return send(res, 400, { error: 'answer is yes or no' });
+        const r = await bridgeTools.answer(ap[1], b.answer === 'yes', dev.name || 'a paired device');
+        event('approval.answered', { id: ap[1], answer: b.answer, device: dev.id });
+        return send(res, r.ok ? 200 : 409, r);
+      }
 
       if (p === '/host/disk' && req.method === 'POST') {
         let call; try { call = JSON.parse(await readBody(req, DISK_BODY_MAX)); } catch (e) { return send(res, e.status || 400, 'ERR:' + (e.status ? 'that piece is too big' : 'not a disk call')); }
@@ -692,10 +705,12 @@ function createResident(opts, shared) {
   }
   // ---------- her loop on the host (parity step 2) and her own schedules (step 3) ----------
   let mcpClient = null;
+  const people = createPeople({ root, settings: () => state.lsAll().values.settings || {} });
   const loop = createLoop({
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
     devices: () => visiting.defs().map((def) => ({ def, run: (a) => visiting.call(def.function.name, a) })),
-    root, chat: (role, req) => models.chat(role, req), state,
+    // names, not ranks: {{PERSON_NAME}} and the other labels filled in on the way to her model (host/people.cjs)
+    root, chat: (role, req) => models.chat(role, people.fillRequest(req)), state,
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
       : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
@@ -850,10 +865,24 @@ function createResident(opts, shared) {
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
   // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), fetch: opts.fetch, log: event }));
-  async function loopModel({ messages, why, onStep, signal }) {
+  // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
+  // go-ahead, and every admin action goes in the host's admin log (host/bridge_tools.cjs)
+  const vaultFile = (vp) => { if (isHers()(vp)) throw new Error('That is one of her own key files.'); return homePath(vp); };
+  const bridgeTools = createBridgeTools({
+    call: (b, t, a) => { if (!runtime) throw new Error('Her bridges are not running yet.'); return runtime.clientCall(b, t, a); },
+    has: (b) => !!(runtime && runtime.bridgeNames && runtime.bridgeNames().includes(b)),
+    settings: () => state.lsAll().values.settings || {}, dir: stateDir, log: event, trace, name: displayName,
+    vault: {
+      read: (vp) => fs.readFileSync(vaultFile(vp)),
+      write: (vp, bytes) => { const f = vaultFile(vp); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, bytes); },
+      append: (vp, text, head) => { const f = vaultFile(vp); fs.mkdirSync(path.dirname(f), { recursive: true }); if (!fs.existsSync(f)) fs.writeFileSync(f, head); fs.appendFileSync(f, text); },
+    },
+  });
+  loop.addTools(bridgeTools.tools);
+  async function loopModel({ messages, why, onStep, signal, scope }) {
     const kind = String(why || '').split(':')[0];
     const role = kind === 'turn' ? 'chat' : models.ROLES.includes(kind) ? kind : 'chat';
-    return (await loop.turn({ messages, role, why, onStep, signal })).content;
+    return (await loop.turn({ messages, role, why, onStep, signal, scope })).content;
   }
   let rhythms = null, rhythmsBusy = false, rhythms2 = [];
   /** Her rituals' own triggers (a schedule, a note changing), through her schedules switch, while her loop is here. */
@@ -1025,7 +1054,7 @@ function createResident(opts, shared) {
     startRuntime(o = {}) {
       // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
       const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
-      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, ...own, ...o }).start();
+      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
       if (runtime.brain === 'host') {
         rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
         rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000)];

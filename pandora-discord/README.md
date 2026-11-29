@@ -153,6 +153,15 @@ characters), `send_typing`, `react`, `edit_message`, `delete_message`, `get_mess
 `download_attachment`, `get_user`, `list_guilds`, `list_channels`, `list_members` (needs the Server Members
 Intent), `kick`, `ban`, `unban`, `leave_guild`; with `--archive`: `archive_status`, `archive_backfill`, `archive_search`.
 
+Running a server, as far as the bot's own roles allow (Discord checks each one, and a refusal says why plainly):
+`my_permissions` (its roles, its highest role's place, its permissions in the server and in a channel),
+`get_structure` (categories, channels, which are private, roles highest first), `create_channel`, `create_category`,
+`edit_channel`, `delete_channel`, `set_permissions` (a channel's overwrite for a role, @everyone or a member),
+`create_role`, `edit_role`, `delete_role`, `give_role`, `take_role`, `timeout`, `set_nickname`, `pin`,
+`create_thread`. Roles and channels can be named instead of using ids. These follow the community tools of
+[Vectiq](https://github.com/lucky-edgelord/aio-vector-bot) (Lucky's all-in-one Vector bot, MIT), whose MCP server lets an
+assistant run a community the same way.
+
 ## Options
 
 `--port` (8788), `--host` (0.0.0.0), `--max-age` seconds a queued message stays valid (600), `--allow-origin`

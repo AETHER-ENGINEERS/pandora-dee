@@ -228,6 +228,36 @@ page.
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
+### Her Vector and Discord tools, and who may ask for what
+
+With her loop on the host, a message from Vector or Discord is a turn of hers, and the host knows who wrote it from her
+settings: her person (`vecOwner`, `dcOwner`), her admins (`vecAdmins`, `dcAdmins`), or someone else. She's told who
+it is, and the host decides which of her tools that turn has (`host/bridge_tools.cjs`):
+
+| Who's asking | What she may do |
+|---|---|
+| Her own chats on her devices, her own rhythms, her person | Everything her roles allow, anywhere |
+| One of her admins | Talk anywhere; look at, manage and moderate only the community they're asking in |
+| Anyone else | Only her talking tools (`vector`, `discord`, `discord_history` limited to public channels, `notify_owner`, web search), writing only in that chat; moderating that community on her own judgment |
+
+Everything else (her files, her shell, her schedules, her devices) stays out of reach of a turn for anyone but her
+person, and the host refuses it even if her model asks.
+
+- **Her tools act at her own permission level.** `vector` covers messages, files, communities, members, admin roles,
+  channels (and private channel access), invites, kick, unban and Mini Apps; `capabilities` shows what her role there
+  allows. `discord` covers messages, files, servers, channels, categories, permission overwrites, roles, nicknames,
+  pins, threads, timeouts, kicks and unbans; `permissions` and `structure` show her standing. The platforms check every
+  action again against her roles.
+- **Heavy actions wait for her person.** Ban; deleting a channel, category or role; revoking a private channel's access
+  or an invite link; dissolving a community. These never run from her turn. Instead, her person gets a DM with a request
+  id, and replies `yes <id>` or `no <id>`. The host reads that reply itself (it's never a turn of hers) and runs the
+  stored request. Paired devices see the requests at `GET /host/approvals` and can answer from home
+  (`POST /host/approvals/<id>`). Requests lapse after a day.
+- **Every admin action is logged** in `admin-log.jsonl` in the host's records: what, where, who asked (or that it was
+  her own judgment), and how it went.
+- **Names, not ranks.** `{{PERSON_NAME}}` and the other People labels are filled in before her model sees a request,
+  from her `/People/` notes and settings, as in her Atelier (`host/people.cjs`).
+
 ## What waited: she's told, and has her own tool
 
 - **Her notice:** while messages wait, a turn the host runs begins with a short notice (how many, which bridge, who

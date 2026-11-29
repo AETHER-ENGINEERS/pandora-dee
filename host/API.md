@@ -24,6 +24,8 @@ A host holds one or more residents, each her own person, with her own home, chat
 |---|---|
 | `GET /host/hello` | Who she is, and whether this device is paired: `{ ok, app: "pandora-dee-host", version, resident: { id, name }, paired, device, brain?, hostShell? }` |
 | `DELETE /host/pair` | This device unpairs itself: its key stops working (a client's "forget this device"). |
+| `GET /host/approvals` | Her requests for her person's go-ahead (a ban, deleting a channel…): `{ approvals: [{ id, at, state, bridge, action, summary, from, answered, result }] }`, newest first. `state`: `waiting`, `done`, `declined`, `failed`, `expired`. |
+| `POST /host/approvals/<id>` | `{ answer: "yes" \| "no" }`: answer one. On yes, the host runs the stored request itself. From home or the tailnet only. |
 | `POST /host/pair` `{ pin, name }` | With the six-digit PIN the host shows (good once, for ten minutes): `{ token, id, name }`. Five wrong PINs and pairing rests for a while (429). |
 
 Every other call carries the device's key: `Authorization: Bearer <token>`. The host keeps only a SHA-256 of it.

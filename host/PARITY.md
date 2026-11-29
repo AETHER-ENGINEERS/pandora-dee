@@ -41,7 +41,7 @@ that aren't the browser Atelier.
 - [ ] **note_links**: the link graph around a note.
 - [ ] **open_note**: show a note on the person's screen. Needs a client to show it in, so it goes with the client work.
 - [ ] **backup**: her own backups (the host imports and exports, but she has no tool for it).
-- [ ] **vector**, **discord**, **discord_history**, **notify_owner**: her bridges run on the host, but she can't message someone first, read a Discord channel's history, or tell her person something.
+- [x] **vector**, **discord**, **discord_history**, **notify_owner**: at her own permission level in each community, with who-may-ask enforced by the host and heavy actions waiting for her person (host/bridge_tools.cjs).
 - [ ] **list_mcp_resources**, **list_mcp_resource_templates**, **read_mcp_resource**: MCP resources.
 - [ ] **more_tools**: her Atelier loads seldom-used tools on demand to save context; the host sends every tool every time.
 
@@ -54,7 +54,7 @@ that aren't the browser Atelier.
 
 ## Around her tools
 
-- [ ] **People** (`people.js`): her Atelier fills `{{PERSON_NAME}}` and the other labels from `/People/` dossiers before each request. The host uses people for bridges and redaction; check her loop's prompts are filled the same way.
+- [x] **People** (`people.js`): `{{PERSON_NAME}}` and the other labels filled from `/People/` dossiers before each request (host/people.cjs).
 - [ ] **Templates, storybook** (`templates.js`, `storybook.js`): not on the host.
 - [ ] **Python, SQLite** (`python.js`, `sqlite_*.js`): in-browser runtimes with nothing on the host.
 - [ ] **Notes import** (`notes_import.js`): bringing notes in from other apps; the host has backup import only.
@@ -72,6 +72,11 @@ live, talk with her, show her tool steps and thinking, and stop a turn. It still
 - [ ] device tools on Windows (screen, files, notifications) that her loop can use while the window is open;
 - [ ] settings in the window itself (today they're in the Harbor);
 - [ ] attachments (images and files into a message).
+
+## Later
+
+- [ ] Her Vector bridge on a newer Vector: nicknames in communities, voice channels, deleting DMs and community messages.
+- [ ] Her requests for the go-ahead, and the admin log, in the Harbor.
 
 ## Other places
 

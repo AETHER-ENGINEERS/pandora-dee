@@ -165,6 +165,31 @@ namespace PandoraDee.Client
         public async Task<Turn> Stop(string turn, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Post, $"/host/chat/turn/{Uri.EscapeDataString(turn)}/stop", J.O(), ct: ct).ConfigureAwait(false));
 
+        // ---- bringing her things in (a backup): a look first, then the person's yes ----
+        /// <summary>What a backup would bring in, without changing anything: { id, kind, files, chats, … }. A backup with a
+        /// passphrase needs it (HostException 422 says so).</summary>
+        public async Task<Dictionary<string, object>> PreviewImport(byte[] backup, string name, string pass = null, CancellationToken ct = default)
+        {
+            var r = new HttpRequestMessage(HttpMethod.Post, At("/host/import"));
+            if (!string.IsNullOrEmpty(Token)) r.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token);
+            r.Headers.TryAddWithoutValidation("X-Page", Page);
+            r.Headers.TryAddWithoutValidation("X-Backup-Name", Uri.EscapeDataString(name ?? "backup"));
+            if (!string.IsNullOrEmpty(pass)) r.Headers.TryAddWithoutValidation("X-Backup-Pass", pass);
+            r.Content = new ByteArrayContent(backup ?? new byte[0]);
+            HttpResponseMessage res;
+            try { res = await longHttp.SendAsync(r, ct).ConfigureAwait(false); }
+            catch (Exception) { throw new HostException(0, "The host didn't answer at that address."); }
+            using (res)
+            {
+                object o = null; try { o = Json.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false)); } catch { }
+                if (!res.IsSuccessStatusCode) throw new HostException((int)res.StatusCode, J.Str(o, "error") ?? $"The host said no ({(int)res.StatusCode}).");
+                return o as Dictionary<string, object> ?? new Dictionary<string, object>();
+            }
+        }
+        /// <summary>Bring a previewed backup in (the person said yes). It can be undone from the Harbor's sea chest.</summary>
+        public async Task<Dictionary<string, object>> ApplyImport(string id, CancellationToken ct = default)
+            => await Send(HttpMethod.Post, $"/host/import/{Uri.EscapeDataString(id)}/apply", J.O("confirm", true), via: longHttp, ct: ct).ConfigureAwait(false) as Dictionary<string, object> ?? new Dictionary<string, object>();
+
         // ---- the live stream ----
         /// <summary>
         /// Watch what changes, until cancelled: the stream of JSON lines, opened again whenever it drops. onState says

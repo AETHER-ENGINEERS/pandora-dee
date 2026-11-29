@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **Pandora Dee Setup** (`clients/windows/PandoraDee.Setup`): her window's installer, in the old style. It goes page
+  by page, every choice shown, with paintings from the house's own image model. One install per resident, named after
+  her. It finds home hosts on the network (or sets up a new one on this computer, or takes an address), pairs by PIN,
+  and can bring her things in from a backup (previewed, then a yes). It has granular options: names and process name,
+  place, build, shortcuts, starting with Windows, and her window's colour, type, sending, tool steps and more. It
+  installs per user with its own uninstaller. Tested end to end in a sandbox, in CI on Windows too.
+- **Finding the host on the house's network** (`host/discovery.cjs`): installers ask once over UDP, and hosts answer
+  with where they are and who lives there (names only; home and the tailnet only). `--no-find` turns it off.
 - **Pandora Dee for Windows** (`clients/windows`): her window, a native WPF client of her home host. It has crisp
   system text and no web view, in one codebase with two builds: .NET Framework 4.8 (Windows 7 and up; built into
   Windows 10) and .NET 10. It pairs with a PIN, keeps the device's key sealed with DPAPI, and shows her chats live. You

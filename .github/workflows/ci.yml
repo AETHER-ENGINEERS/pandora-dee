@@ -124,3 +124,13 @@ jobs:
         run: dotnet test clients/windows/PandoraDee.Client.Tests -c Release
       - name: The window (net48 and net10.0-windows)
         run: dotnet build clients/windows/PandoraDee.Window -c Release
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Setup (it carries both builds of the window, and the host's own files)
+        run: dotnet build clients/windows/PandoraDee.Setup -c Release
+      - name: Setup end to end (a sandboxed install, the installed window, a new host, the uninstall)
+        shell: bash
+        run: |
+          mkdir -p tests/.work && cd tests/.work
+          JV_WEB="$GITHUB_WORKSPACE/dist/pandora-dee.html" node ../windows_setup_test.mjs

@@ -13,14 +13,15 @@ namespace PandoraDee.Window
     public sealed class PersonMsg : Msg { public string Text { get; set; } public string By { get; set; } }
     public sealed class HerMsg : Msg { public string Text { get; set; } public string Reasoning { get; set; } public bool HasReasoning => !string.IsNullOrWhiteSpace(Reasoning); }
     /// <summary>A tool she reached for, and what it gave back (shown folded; it may quote untrusted pages).</summary>
-    public sealed class ToolMsg : Msg { public string Line { get; set; } public string Text { get; set; } }
+    public sealed class ToolMsg : Msg { public string Line { get; set; } public string Text { get; set; } public bool Open { get; set; } }
     public sealed class NoteMsg : Msg { public string Text { get; set; } }
     public sealed class WorkingMsg : Msg { public string Text { get; set; } }
 
     public static class ChatView
     {
         /// <summary>Her chat, as the window draws it: what was said, each tool with its result beside it, and notes.</summary>
-        public static List<Msg> Of(Chat chat)
+        /// <param name="toolSteps">folded (the default), open, or hidden</param>
+        public static List<Msg> Of(Chat chat, string toolSteps = "folded", bool showThinking = true)
         {
             var list = new List<Msg>();
             if (chat == null) return list;
@@ -31,14 +32,15 @@ namespace PandoraDee.Window
                 else if (m.Role == "assistant")
                 {
                     if (!string.IsNullOrEmpty(m.Error)) { list.Add(new NoteMsg { Text = m.Error }); continue; }
-                    if (!string.IsNullOrWhiteSpace(m.Content) || !string.IsNullOrWhiteSpace(m.Thinking)) list.Add(new HerMsg { Text = m.Content, Reasoning = m.Thinking });
+                    if (!string.IsNullOrWhiteSpace(m.Content) || (showThinking && !string.IsNullOrWhiteSpace(m.Thinking))) list.Add(new HerMsg { Text = m.Content, Reasoning = showThinking ? m.Thinking : null });
+                    if (toolSteps == "hidden") continue;
                     foreach (var c in m.ToolCalls)
                     {
                         results.TryGetValue(c.Id ?? "", out var r);
-                        list.Add(new ToolMsg { Line = $"{(r == null ? "…" : r.ToolFailed ? "✗" : "✓")} {c.Name}  {Brief(c.Arguments)}", Text = r?.Content ?? "(still running)" });
+                        list.Add(new ToolMsg { Line = $"{(r == null ? "…" : r.ToolFailed ? "✗" : "✓")} {c.Name}  {Brief(c.Arguments)}", Text = r?.Content ?? "(still running)", Open = toolSteps == "open" });
                     }
                 }
-                else if (m.Role == "tool" && (m.For == null || !chat.Messages.Any(x => x.ToolCalls.Any(c => c.Id == m.For))))
+                else if (m.Role == "tool" && toolSteps != "hidden" && (m.For == null || !chat.Messages.Any(x => x.ToolCalls.Any(c => c.Id == m.For))))
                     list.Add(new ToolMsg { Line = $"✓ {m.ToolName}", Text = m.Content });
             }
             return list;

@@ -20,11 +20,11 @@
         <Expander Header="her thinking" Foreground="{StaticResource Dim}" FontSize="12" Visibility="{Binding HasReasoning, Converter={StaticResource Vis}}" Margin="0,0,0,4">
           <TextBlock Text="{Binding Reasoning}" TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="13" Margin="16,4,0,4"/>
         </Expander>
-        <local:MarkdownBox Markdown="{Binding Text}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14"/>
+        <local:MarkdownBox Markdown="{Binding Text}" Foreground="{StaticResource Ink}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type local:ToolMsg}">
-      <Expander Margin="16,1,80,1" Foreground="{StaticResource Dim}" FontSize="12">
+      <Expander Margin="16,1,80,1" Foreground="{StaticResource Dim}" FontSize="12" IsExpanded="{Binding Open, Mode=OneTime}">
         <Expander.Header><TextBlock Text="{Binding Line}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/></Expander.Header>
         <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" MaxHeight="320" VerticalScrollBarVisibility="Auto" Margin="16,4,0,4"/>
       </Expander>

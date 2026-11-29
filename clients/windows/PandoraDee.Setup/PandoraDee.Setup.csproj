@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pandora Dee Setup: one install of her window, named after the resident it's for, the way installers used to be:
+       page by page, every choice shown. .NET Framework 4.8, so it runs on Windows 7 and up with nothing to install
+       first. It carries both builds of the window, and the host's own files for setting up a new host here; after the
+       install, a copy of it stays beside the window as its uninstaller (and the new host's starter). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>PandoraDee-Setup</AssemblyName>
+    <RootNamespace>PandoraDee.Setup</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Pandora Dee Setup</Product>
+    <Version>0.1.0</Version>
+    <Payload>$(MSBuildProjectDirectory)\obj\payload</Payload>
+    <RepoRoot>$(MSBuildProjectDirectory)\..\..\..</RepoRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Windows.Forms" />
+    <!-- the client library, built into setup itself: its copy beside the window (the uninstaller) stands on its own -->
+    <Compile Include="..\PandoraDee.Client\*.cs" LinkBase="Client" />
+    <EmbeddedResource Include="art\*.jpg" LogicalName="art.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(RepoRoot)\LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="$(Payload).zip" LogicalName="payload.zip" Condition="Exists('$(Payload).zip')" />
+  </ItemGroup>
+
+  <!-- What it carries: both builds of the window, and the host's own files (for a new host on this computer) -->
+  <Target Name="Payload" BeforeTargets="PrepareForBuild" Condition="'$(SkipPayload)' != 'true'">
+    <MSBuild Projects="..\PandoraDee.Window\PandoraDee.Window.csproj" Targets="Restore" Properties="Configuration=Release" />
+    <MSBuild Projects="..\PandoraDee.Window\PandoraDee.Window.csproj" Targets="Build" Properties="Configuration=Release;TargetFramework=net48" />
+    <MSBuild Projects="..\PandoraDee.Window\PandoraDee.Window.csproj" Targets="Build" Properties="Configuration=Release;TargetFramework=net10.0-windows" />
+    <ItemGroup>
+      <W48 Include="..\PandoraDee.Window\bin\Release\net48\**\*" />
+      <W10 Include="..\PandoraDee.Window\bin\Release\net10.0-windows\**\*" />
+      <HostFiles Include="$(RepoRoot)\host\**\*" Exclude="$(RepoRoot)\host\**\*.md" />
+      <DeskFiles Include="$(RepoRoot)\desktop\disk_host.cjs" />
+      <ModFiles Include="$(RepoRoot)\app\modules\*.js" />
+      <PageFiles Include="$(RepoRoot)\dist\pandora-dee.html" Condition="Exists('$(RepoRoot)\dist\pandora-dee.html')" />
+    </ItemGroup>
+    <RemoveDir Directories="$(Payload)" />
+    <Copy SourceFiles="@(W48)" DestinationFiles="@(W48->'$(Payload)\window-net48\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(W10)" DestinationFiles="@(W10->'$(Payload)\window-net10\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(HostFiles)" DestinationFiles="@(HostFiles->'$(Payload)\host-files\host\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(DeskFiles)" DestinationFolder="$(Payload)\host-files\desktop" />
+    <Copy SourceFiles="@(ModFiles)" DestinationFolder="$(Payload)\host-files\app\modules" />
+    <Copy SourceFiles="@(PageFiles)" DestinationFolder="$(Payload)\host-files\dist" />
+    <Copy SourceFiles="$(RepoRoot)\LICENSE" DestinationFolder="$(Payload)\host-files" />
+    <Delete Files="$(Payload).zip" />
+    <ZipDirectory SourceDirectory="$(Payload)" DestinationFile="$(Payload).zip" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(Payload).zip" LogicalName="payload.zip" Condition="!@(EmbeddedResource->AnyHaveMetadataValue('LogicalName','payload.zip'))" />
+    </ItemGroup>
+  </Target>
+</Project>

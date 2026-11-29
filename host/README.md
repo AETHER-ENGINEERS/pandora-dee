@@ -483,6 +483,14 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
   writing her vault or her things are being brought in.
 - **Her memory and history:** `memory` (her Memory.md: save a dated fact under its section, search it and her Journal,
   forget, list), `chat_history` (her chats and branches, kept on the host).
+- **Her notes' links and her shell:** `note_links` (backlinks with the line that links, outgoing links, links to notes
+  not made yet, tags); `bash`, her Atelier's own shell over her vault (`host/shell.cjs`): pipes, redirects, her JS
+  applets, `search`, `tags`, `links`, `backlinks`, and `node` on her vault files. `node` runs in a process of its own
+  with Node's permission system on and no code from strings outside its own realm: it gets a copy of her files, and
+  what it writes comes back through her vault's checks. Never her keys, never outside her home. `python` and the
+  BusyBox WASM applets are not on the host yet.
+- **Seeing and deciding:** `look` shows her model a picture from her vault (PNG, JPEG, GIF, WebP, up to 5 MB) in the
+  next message; `decide` asks Ollaya when she has it on, and her own chat model when not.
 - **The world:** `web_fetch` (a page as text, http and https only), `think`.
 - **The host's own:** `host_shell` (when it's in her hands), `waiting_messages`, `away_notices`, `host_info`.
 

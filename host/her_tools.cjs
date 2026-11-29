@@ -30,6 +30,13 @@ const DEFS = {
       status: { type: 'string', enum: ['pending', 'in_progress', 'done'] },
       title: { type: 'string' },
     }, ['action']),
+  decide: def('decide', 'Ask your decision model to judge a piece of text. Returns calibrated probabilities, not prose. Use for triage, routing, classification, severity scores and yes/no checks (e.g. "is this test output a pass?", "which module does this stack trace point to?").',
+    {
+      state: { type: 'string', description: 'The text to judge: a message, log, diff, error or JSON' },
+      question: { type: 'string', description: 'What to decide, as an instruction' },
+      type: { type: 'string', enum: ['choice', 'score', 'yesno'], description: 'choice = pick one option; score = pick a level; yesno = true/false' },
+      options: { type: 'array', items: { type: 'string' }, description: 'choice: 2+ option labels. score: 2-10 level descriptions, lowest first. Not used for yesno.' },
+    }, ['state', 'question', 'type']),
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -38,7 +45,8 @@ const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZon
 
 /**
  * opts: { state (host/state.cjs), settings() → her Atelier's settings, searchKey() → her Ollama key or '' (never
- *         shown, never logged), fetch?, log(kind, fields) }
+ *         shown, never logged), ollayaKey() → her Ollaya key or '' (the same), chat(role, req) → her models' answer,
+ *         fetch?, log(kind, fields) }
  * → [{ def, run(args, ctx) }]: ctx.why says which chat a turn is in ("turn:chat:<id>")
  */
 function createHerTools(opts) {
@@ -148,7 +156,57 @@ function createHerTools(opts) {
     return items.map((x) => `${mark[x.status] || '[ ]'} #${x.id} ${x.title}`).join('\n');
   }
 
+  // ---------- decide ----------
+  // Her Atelier's decide: Ollaya's calibrated judgement, when she has Ollaya on (her settings: ollayaOn, ollayaHost,
+  // ollayaModel). Without Ollaya, her own chat model judges, asked for JSON, and the answer says so. Never the provider's
+  // own error text: plain words, as everywhere on the host.
+  function decideAsk({ state: st, question, type = 'choice', options } = {}) {
+    const t = type === 'yesno' ? 'noul' : type;
+    const opt = Array.isArray(options) ? options.map(String).map((x) => x.trim()).filter(Boolean) : [];
+    if (!String(question || '').trim()) throw new Error('Say what to decide, as question.');
+    if (t === 'choice' && opt.length < 2) throw new Error('type "choice" needs at least 2 options');
+    if (t === 'score' && opt.length < 2) throw new Error('type "score" needs 2-10 level descriptions, lowest first');
+    if (!['choice', 'score', 'noul'].includes(t)) throw new Error('type must be choice, score or yesno');
+    return { t, opt: t === 'score' ? opt.slice(0, 10) : opt.slice(0, 255), q: String(question), st: typeof st === 'string' ? st : JSON.stringify(st ?? '') };
+  }
+  async function ollaya(d, s) {
+    const base = String(s.ollayaHost || 'http://localhost:11435').replace(/\/+$/, '');
+    const headers = { 'Content-Type': 'application/json' }; const key = opts.ollayaKey ? opts.ollayaKey() : ''; if (key) headers.Authorization = 'Bearer ' + key;
+    const q = { type: d.t, instructions: d.q, ...(d.t !== 'noul' ? { criteria: d.opt } : {}) };
+    let r; try { r = await fetchFn(base + '/v1/systemone', { method: 'POST', headers, body: JSON.stringify({ model: s.ollayaModel, state: d.st, questions: { q } }), signal: AbortSignal.timeout(60000) }); }
+    catch { throw new Error('Ollaya could not be reached from the host.'); }
+    if (!r.ok) throw new Error(`Ollaya said no (HTTP ${r.status}).`);
+    const j = await r.json(); const a = j.answers && j.answers.q;
+    if (!a) throw new Error('Ollaya gave no answer.');
+    const fmtP = (p) => (Array.isArray(p) ? p.map((v, i) => [String(i), v]) : Object.entries(p || {}));
+    const probs = fmtP(a.probabilities).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(+v).toFixed(3)}`).join(', ');
+    const head = a.type === 'score' || 'score' in a ? `score: ${a.score}${a.legend != null ? ` (${typeof a.legend === 'string' ? a.legend : JSON.stringify(a.legend).slice(0, 200)})` : ''}`
+      : 'choice' in a ? `choice: ${a.choice}` : `answer: ${JSON.stringify(a.noul)}`;
+    return `${head}${a.confidence != null ? ` | confidence ${(+a.confidence).toFixed(3)}` : ''}${probs ? `\nprobabilities: ${probs}` : ''}\nmodel: ${j.model || s.ollayaModel}`;
+  }
+  async function byModel(d, why) {
+    if (!opts.chat) throw new Error('No decision model here.');
+    const ask = d.t === 'noul' ? 'Answer true or false.' : d.t === 'score' ? `Pick the level that fits, by its number (0 is the lowest):\n${d.opt.map((o, i) => `${i}: ${o}`).join('\n')}` : `Choose exactly one of: ${d.opt.join(' | ')}`;
+    let r; try { r = await opts.chat('chat', { messages: [{ role: 'system', content: 'You judge a piece of text and answer with JSON only: {"answer": …, "confidence": 0..1}.' }, { role: 'user', content: `${d.q}\n\nThe text:\n${d.st.slice(0, 20000)}\n\n${ask}` }] }); }
+    catch { throw new Error('Your decision model could not answer right now.'); }
+    const m = /\{[\s\S]*\}/.exec(String(r && r.content || '')); let j; try { j = JSON.parse(m ? m[0] : ''); } catch { throw new Error('The decision came back without an answer: try again.'); }
+    let a = j.answer ?? j.choice ?? j.score;
+    const conf = j.confidence != null && isFinite(+j.confidence) ? ` | confidence ${Math.max(0, Math.min(1, +j.confidence)).toFixed(3)}` : '';
+    if (d.t === 'choice') { a = d.opt.find((o) => o.toLowerCase() === String(a).trim().toLowerCase()); if (!a) throw new Error(`The decision was not one of the options (${d.opt.join(', ')}).`); return `choice: ${a}${conf}\nby: your chat model (Ollaya is ${why})`; }
+    if (d.t === 'score') { const n = Math.round(+a); if (!(n >= 0 && n < d.opt.length)) throw new Error('The decision was not one of the levels.'); return `score: ${n} (${d.opt[n]})${conf}\nby: your chat model (Ollaya is ${why})`; }
+    const b = a === true || /^(true|yes)$/i.test(String(a).trim()); return `answer: ${b}${conf}\nby: your chat model (Ollaya is ${why})`;
+  }
+  async function decide(a = {}) {
+    const d = decideAsk(a); const s = S();
+    if (s.ollayaOn && s.ollayaModel) {
+      try { return await ollaya(d, s); }
+      catch (e) { log('her.decide', { ollaya: 'unreachable' }); return byModel(d, `not answering (${e.message.replace(/\.$/, '')})`); }
+    }
+    return byModel(d, 'off');
+  }
+
   return [
+    { def: DEFS.decide, run: (a) => decide(a) },
     { def: DEFS.web_search, run: (a) => webSearch(a) },
     { def: DEFS.schedule, run: (a) => schedule(a) },
     { def: DEFS.tasks, run: (a, ctx) => tasks(a, ctx) },

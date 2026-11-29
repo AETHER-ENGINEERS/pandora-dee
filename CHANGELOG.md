@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **More of her tools on the host:** `bash` (her Atelier's own shell, loaded unchanged, over the real files in her
+  home: pipes, redirects, her JS applets, her vault commands, and `node` in a sandboxed process of its own),
+  `note_links` (the link graph around a note), `decide` (Ollaya when she has it on, her own chat model when not), and
+  `look` (a picture from her vault shown to her model; OpenAI-style providers get it as an image part).
 - **Her vault tools on the host, as full as in her Atelier** (`host/notes.cjs`): `read` pages through a large file
   (`offset`, `limit`), `edit` replaces `oldText` found exactly once and says the line, `memory` saves a dated fact
   under its section (once), searches her memory and her Journal, forgets and lists, and `notes_search` ranks by note

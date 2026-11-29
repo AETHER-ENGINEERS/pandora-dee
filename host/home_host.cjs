@@ -38,6 +38,7 @@ const { createLoop } = require('./loop.cjs');
 const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
+const { createJournal } = require('./journal.cjs');
 const { createHerTools } = require('./her_tools.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
 const { createPeople } = require('./people.cjs');
@@ -723,6 +724,8 @@ function createResident(opts, shared) {
     // her context: from her own settings (kept on the host since step 1), and her chat job's context size
     // her settings and key file (vault_search's embedding model), the index's place, and her fleet if she's joined one
     settings: () => state.lsAll().values.settings || {}, stateDir,
+    // her context guard learns each model's real limit: which model a job's request goes to first
+    ctxKey: (role) => { try { const ro = (models.state().roles || {})[role] || {}; return ro.provider ? `${ro.provider}:${ro.model || ''}` : role; } catch { return role; } },
     secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },
     fleet: () => { const f = state.lsAll().values.jadeFleet; return f && typeof f === 'object' ? f : null; },
     context: () => { const st = state.lsAll().values.settings || {}; const ro = (models.state().roles || {}).chat || {}; return { numCtx: ro.numCtx || (models.state().options || {}).numCtx || st.numCtx, compactPct: st.compactPct, compactKeep: st.compactKeep, compactAuto: st.compactAuto }; },
@@ -742,6 +745,15 @@ function createResident(opts, shared) {
       state.lsSet(o.sessionKey, sid, 'her rhythms', 'host'); return sid;
     },
     buildBackup: (kind) => backup.build({ root, store, kind: kind === 'config' ? 'config' : 'full', isHers: isHers() }),
+  });
+  // her journal and her Storybook (host/journal.cjs): a chat that goes quiet is written up, when her settings say so
+  const journal = createJournal({
+    root, notes: loop.notes, state, chat: (role, req) => models.chat(role, people.fillRequest(req)),
+    settings: () => state.lsAll().values.settings || {}, secrets: secretsNow,
+    herDir: () => ['Pandora', 'Jade'].find((d) => fs.existsSync(path.join(root, d))) || '',
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    sessionOf: (sid) => sessionOf(sid), log: event,
   });
   // ---------- her chats, from any client (the client API: host/API.md) ----------
   // A client (the Windows window, the Android app, any device) talks with her here: it sends a message into one of her
@@ -800,6 +812,7 @@ function createResident(opts, shared) {
         event('chat.turn.failed', { chat: t.chat, why: e && e.code ? e.code : 'error' });
       } finally {
         chatBusy.delete(t.chat); wakeTurn(t);
+        if (t.state === 'done') journal.quiet(t.chat); // written up once it goes quiet
         for (const [k, x] of turns) if (x.state !== 'running' && Date.now() - x.at > 3600000) turns.delete(k);
       }
     })();
@@ -1070,12 +1083,13 @@ function createResident(opts, shared) {
     herRituals: () => herRituals(), herCuriosity: (o) => herCuriosity(o), herBackup: () => herBackup(),
     engines: () => engines,
     loop: () => loop,
+    journal: () => journal,
     runtime: () => runtime,
     bridgeConfigs,
     devices: () => devices.map(({ id, name, created, seenAt }) => ({ id, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
     visiting,
     hostBrowser: () => hostBrowser,
-    close: () => { hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
+    close: () => { journal.close(); hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
   };
 }
 

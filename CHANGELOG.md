@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her journal, her Storybook and her context guard on the host:** a chat that goes quiet is written into today's
+  quest log and the next scene of its book, as her Atelier does (her `journalOn` and `storyOn` settings, the same
+  marks, her keys hidden first). Every request is counted whole, her tools too, made to fit with room for the reply,
+  and trimmed and tried again when a server says it is too long, learning that server's limit.
 - **Her last missing tools on the host, but one:** `vault_search` (her vault, memory and journal by meaning, with her
   own embedding model), `vision` (her vision model describes a picture; the fleet's detect and classify when she's
   joined to one), `backup` (her Atelier's own: status, now, list), her tool servers' resources

@@ -66,7 +66,8 @@ try {
   ok(res.ok === true, 'Setup installs her window, unattended' + (res.ok ? '' : ` [${res.error}]`));
   const dir = res.installDir || '';
   ok(fs.existsSync(path.join(dir, 'PandoraDee-fae.exe')) && fs.existsSync(path.join(dir, 'PandoraDee-fae.exe.config')) && !fs.existsSync(path.join(dir, 'PandoraDee.exe')) && fs.existsSync(path.join(dir, 'Uninstall.exe')), 'under the name chosen for her (her own program file, so her own process name), with its uninstaller beside it');
-  ok(dir.startsWith(SB), 'in the sandbox, never the real Programs folder');
+  const real = (x) => { try { return fs.realpathSync.native(x).toLowerCase(); } catch { return String(x).toLowerCase(); } }; // (8.3 short names, like RUNNER~1, are the same place)
+  ok(dir && real(dir).startsWith(real(SB)), 'in the sandbox, never the real Programs folder');
   const prof = path.join(SB, 'AppData', 'Pandora Dee', 'fae', 'client.json');
   const p = fs.existsSync(prof) ? JSON.parse(fs.readFileSync(prof, 'utf8')) : {};
   ok(p.host === BASE && p.resident === 'fae' && p.token && p.token.length > 60 && p.options && p.options.accent === '#F37A8E' && p.options.toolSteps === 'open', 'her window\'s profile: where she lives, its key (sealed), and the options chosen');

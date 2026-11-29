@@ -9,6 +9,7 @@
 //   chat_history                      her chats and branches, kept on the host (host/state.cjs)
 //   web_fetch                         a web page as text (http and https only)
 //   think                             a moment to think, kept in the trace
+//   web_search, schedule, tasks       her web search, her schedules, her task list (host/her_tools.cjs)
 // and the host's own tools for her (host_shell when it's in her hands, waiting_messages, away_notices, host_info).
 // Her device tools (phone, screen, senses, …), through the devices that visit and have them (host/devices.cjs).
 // Her tool servers (MCP): direct tools declared; deferred and codemode ones found with tool_search; and codemode, her
@@ -19,6 +20,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { runCodemode, codemodeDef } = require('./codemode.cjs');
+const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
 
 const MAX_ROUNDS = 12;
 const READ_MAX = 200 * 1024;
@@ -142,6 +144,8 @@ function createLoop(opts) {
 
   async function callTool(name, args, ctx = {}) {
     try {
+      // a turn for someone other than her person (on Vector or Discord): only the tools that turn may use, whatever is asked
+      if (ctx.scope && ctx.scope.role !== 'owner' && !OTHERS_TOOLS.has(name)) return `Not in this chat: ${name} is only for {{PERSON_NAME}} and your own chats.`;
       if (name === 'tool_search') {
         if (!opts.mcp) return 'No tool servers here.';
         const found = await opts.mcp.search(args && args.query);
@@ -153,14 +157,14 @@ function createLoop(opts) {
         if ((ctx.depth || 0) >= 1) return 'A helper can\'t hand work on again: do it yourself.';
         const task = String((args && args.task) || '').trim(); if (!task) return 'Say what the helper should do.';
         trace('her.delegate', { task });
-        const r = await turn({ messages: [{ role: 'user', content: task + (args.context ? `\n\nWhat you need to know:\n${args.context}` : '') }], role: 'chat', why: (ctx.why || '') + ':delegate', depth: (ctx.depth || 0) + 1 });
+        const r = await turn({ messages: [{ role: 'user', content: task + (args.context ? `\n\nWhat you need to know:\n${args.context}` : '') }], role: 'chat', why: (ctx.why || '') + ':delegate', depth: (ctx.depth || 0) + 1, scope: ctx.scope });
         return `The helper says:\n${r.content}`;
       }
       if (/^mcp__/.test(name)) { if (!opts.mcp) return `There is no tool called ${name}.`; return await opts.mcp.call(name, args || {}); }
       const later = extra.find((t) => t.def.function.name === name) || deviceTools().find((t) => t.def.function.name === name);
       const own = later ? null : run[name], host = later || hostTools.find((t) => t.def.function.name === name);
       if (!own && !host) return `There is no tool called ${name}.`;
-      const out = own ? await own(args || {}) : await host.run(args || {}); return typeof out === 'string' ? out : JSON.stringify(out);
+      const out = own ? await own(args || {}) : await host.run(args || {}, ctx); return typeof out === 'string' ? out : JSON.stringify(out);
     } catch (e) { return `Not done: ${e && e.message ? e.message : e}`; }
   }
 
@@ -267,13 +271,16 @@ function createLoop(opts) {
   /** One of her turns: the model, her tools, until she answers in words. → { content, rounds, tools: [names] }
    *  onStep(message): each assistant message (with its tool calls) and each tool result, as it happens (for a chat
    *  every device watches); signal: an AbortSignal that stops her between steps. */
-  async function turn({ messages, role = 'chat', why = '', depth = 0, onStep, signal }) {
+  async function turn({ messages, role = 'chat', why = '', depth = 0, onStep, signal, scope }) {
     const step = (m) => { if (onStep) { try { onStep(m); } catch { /* a watcher never stops her */ } } };
     const stopped = () => !!(signal && signal.aborted);
     // who she is comes first, always; a caller's own notes (what's waiting, where she's visiting) follow it
     let msgs = [{ role: 'system', content: system() }, ...messages];
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
-    const tctx = { depth, why };
+    const tctx = { depth, why, scope };
+    // someone other than her person, on Vector or Discord: her talking and community tools only (host/bridge_tools.cjs)
+    const others = !!(scope && scope.role !== 'owner');
+    const offered = (list) => (others ? list.filter((t) => OTHERS_TOOLS.has(t.function.name)) : list);
     const mcpAll = await codemodeTools(tctx);
     const direct = mcpAll.filter((t) => t.exposure === 'direct');
     const cmDef = offerCodemode(mcpAll);
@@ -282,7 +289,7 @@ function createLoop(opts) {
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
       msgs = await guard(msgs, why);
-      const tools = [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
+      const tools = offered([...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))]);
       const r = await opts.chat(role, { messages: msgs, tools });
       const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
       if (!calls.length) return { content: r.content, rounds: round, tools: used };

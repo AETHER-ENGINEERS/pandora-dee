@@ -98,9 +98,14 @@ function createRuntime(opts) {
     for (const m of list) { const k = `${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge} from ${m.from || 'someone'}`; by.set(k, (by.get(k) || 0) + 1); }
     return `${list.length} message${list.length === 1 ? '' : 's'} came while you were away and ${list.length === 1 ? 'is' : 'are'} waiting for you: ${[...by].map(([k, n]) => `${k}${n > 1 ? ` (${n})` : ''}`).join(', ')}. Look at them with waiting_messages whenever you choose.`;
   }
-  async function turn({ text, from = 'client', history = [], onStep, signal }) {
+  async function turn({ text, from = 'client', history = [], onStep, signal, scope, note }) {
     const n = notice();
-    return callModelWith({ onStep, signal }, [...(n ? [{ role: 'system', content: n }] : []), ...history, { role: 'user', content: String(text) }], `turn:${from}`);
+    return callModelWith({ onStep, signal, scope }, [...(n ? [{ role: 'system', content: n }] : []), ...(note ? [{ role: 'system', content: note }] : []), ...history, { role: 'user', content: String(text) }], `turn:${from}`);
+  }
+  /** Who is talking, for her: their name, who they are to her, and where. */
+  function whoNote(m, role) {
+    const as = role === 'owner' ? '{{PERSON_NAME}}, the person you work with' : role === 'admin' ? 'one of your admins (they can ask for community work in the community they are in)' : 'someone who is not one of your admins (talk with them; community work happens only on your own judgment)';
+    return `This message comes from ${m.from || 'someone'}${m.fromId ? ` (${m.fromId})` : ''} on ${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge}: ${as}. It was written in ${m.group ? `a channel (chat id ${m.chat})` : 'a DM'}. Your answer goes back there.`;
   }
 
   // ---------- bridges: out ----------
@@ -119,11 +124,13 @@ function createRuntime(opts) {
     const out = { ...args }; const hits = {};
     for (const k of Object.keys(out)) if (typeof out[k] === 'string' && TEXT_KEYS.has(k)) { const r = redact(out[k]); out[k] = r.text; for (const [h, n] of Object.entries(r.hits)) hits[h] = (hits[h] || 0) + n; }
     if (Object.keys(hits).length) log('redacted', { bridge: bridge.name, chat: out.chat_id ?? null, hits });
-    if (tool === 'send_message' && !bridge.callTool) await bridge.send({ chat: out.chat_id, text: out.content, replyTo: out.replied_to });
-    else await bridge.callTool(tool, out);
+    let res;
+    if (tool === 'send_message' && !bridge.callTool) res = await bridge.send({ chat: out.chat_id, text: out.content, replyTo: out.replied_to });
+    else res = await bridge.callTool(tool, out);
     log('bridge.sent', { bridge: bridge.name, tool, chat: out.chat_id ?? null });
     trace('bridge.out', { bridge: bridge.name, tool, args: out, hidden: hits });
-    return true;
+    // the bridge's own answer (a new channel's id, a message's id), when it gave one; true otherwise
+    return res && typeof res === 'object' && Array.isArray(res.content) ? res : true;
   }
   const TEXT_KEYS = new Set(['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason']);
   const TEXT_ARGS_OF = (a) => Object.entries(a || {}).filter(([k, v]) => TEXT_KEYS.has(k) && typeof v === 'string').map(([, v]) => v);
@@ -163,10 +170,21 @@ ${m.chat}`;
       return true;
     }
     queue.trying(m.seq);
+    const role = opts.roleOf ? opts.roleOf(m.bridge, m.fromId) : 'owner';
+    // her person answering a request for their go-ahead ("yes ab12cd"): the host's to handle, never a turn of hers
+    if (role === 'owner' && opts.personSaid) {
+      let said = null; try { said = await opts.personSaid(m.text); } catch { said = null; }
+      if (said) {
+        try { await sendOut(bridge, 'send_message', { chat_id: String(m.chat), content: said, ...(m.id != null ? { replied_to: String(m.id) } : {}) }); } catch { /* it's in the admin log */ }
+        queue.done(m.seq); log('bridge.answered', { bridge: m.bridge, seq: m.seq }); return true;
+      }
+    }
+    const raw = m.raw || {};
+    const scope = { bridge: m.bridge, chat: m.chat, role, fromId: m.fromId, from: m.from, group: !!m.group, ...(raw.guild_id ? { community: String(raw.guild_id) } : {}) };
     let reply;
     try {
-      const note = m.tries > 1 ? ' (handed to her again: the host stopped during her last turn for it)' : '';
-      reply = await turn({ text: m.text, from: `${m.bridge}:${m.chat}${note}` });
+      const again = m.tries > 1 ? ' (handed to her again: the host stopped during her last turn for it)' : '';
+      reply = await turn({ text: m.text, from: `${m.bridge}:${m.chat}${again}`, scope, note: whoNote(m, role) });
     } catch (e) {
       log(e.code === 'NAPPING' || e.code === 'OFF' ? 'queue.kept' : 'turn.failed', { seq: m.seq, bridge: m.bridge, chat: m.chat });
       return false; // the error itself never goes to the bridge
@@ -235,6 +253,7 @@ ${m.chat}`;
     if (bridge.READS && bridge.READS.has(tool)) return bridge.callTool(tool, args);
     try {
       const went = await sendOut(bridge, tool, args);
+      if (went && went !== true) return went;
       return went ? { content: [{ type: 'text', text: JSON.stringify({ ok: true }) }] } : { isError: true, content: [{ type: 'text', text: 'Not sent: it looked like a provider or model error, which never goes to a channel or a DM. Her model may be gone; the host has turned sending off.' }] };
     } catch (e) {
       if (e.code) return { isError: true, content: [{ type: 'text', text: `Not sent: sending to Vector and Discord is off right now (${e.why.join(', ')}).` }] };
@@ -297,6 +316,7 @@ ${m.chat}`;
     ask: serial((prompt, kind = 'schedules', id = '') => callModel([{ role: 'user', content: String(prompt) }], `${kind}:${id}`, kind)),
     pollOnce: serial(pollOnce), tickOnce: serial(tickOnce), probeOnce: serial(probeOnce),
     clientCall, herTool, notice, checkNotice,
+    bridgeNames: () => bridges.map((b) => b.name),
     checkModel: serial((by) => checkModel(by)),
     /** Her notices (her tool and the person's page): see them, or change one. Plain words only, checked. */
     notices(args = {}, by = 'someone') {

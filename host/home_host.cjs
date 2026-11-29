@@ -38,6 +38,7 @@ const { createLoop } = require('./loop.cjs');
 const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
+const { createHerTools } = require('./her_tools.cjs');
 const { createDevices } = require('./devices.cjs');
 const { createHostBrowser } = require('./browser.cjs');
 const { Cron } = require('./cron.cjs');
@@ -847,6 +848,8 @@ function createResident(opts, shared) {
   visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
   const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
+  // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
+  loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), fetch: opts.fetch, log: event }));
   async function loopModel({ messages, why, onStep, signal }) {
     const kind = String(why || '').split(':')[0];
     const role = kind === 'turn' ? 'chat' : models.ROLES.includes(kind) ? kind : 'chat';

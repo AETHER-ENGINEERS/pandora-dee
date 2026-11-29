@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **More of her tools on the host** (`host/her_tools.cjs`): `web_search` (through her search setting: her Ollama
+  key's search, her SearXNG, DuckDuckGo or Wikipedia), `schedule` (she adds, pauses and removes her own schedules,
+  in plain English, kept where every device sees them) and `tasks` (her task list, kept with the chat she's in).
+  `host/PARITY.md` lists what her Atelier gives her that the host and her windows don't yet.
 - **Setup for her home host too.** Pandora Dee Setup now installs her home host, her window, or both, in the same
   old style (two new paintings with it). The host's own pages choose her first resident, her home folder, where the
   host keeps its records, where its program goes, its port, who can reach it (this computer, the house's network, or

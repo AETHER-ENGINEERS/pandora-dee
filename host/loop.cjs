@@ -9,6 +9,7 @@
 //   chat_history                      her chats and branches, kept on the host (host/state.cjs)
 //   web_fetch                         a web page as text (http and https only)
 //   think                             a moment to think, kept in the trace
+//   web_search, schedule, tasks       her web search, her schedules, her task list (host/her_tools.cjs)
 // and the host's own tools for her (host_shell when it's in her hands, waiting_messages, away_notices, host_info).
 // Her device tools (phone, screen, senses, …), through the devices that visit and have them (host/devices.cjs).
 // Her tool servers (MCP): direct tools declared; deferred and codemode ones found with tool_search; and codemode, her
@@ -160,7 +161,7 @@ function createLoop(opts) {
       const later = extra.find((t) => t.def.function.name === name) || deviceTools().find((t) => t.def.function.name === name);
       const own = later ? null : run[name], host = later || hostTools.find((t) => t.def.function.name === name);
       if (!own && !host) return `There is no tool called ${name}.`;
-      const out = own ? await own(args || {}) : await host.run(args || {}); return typeof out === 'string' ? out : JSON.stringify(out);
+      const out = own ? await own(args || {}) : await host.run(args || {}, ctx); return typeof out === 'string' ? out : JSON.stringify(out);
     } catch (e) { return `Not done: ${e && e.message ? e.message : e}`; }
   }
 

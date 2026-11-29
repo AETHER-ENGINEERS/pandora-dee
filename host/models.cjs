@@ -242,7 +242,9 @@ function createModels({ settings, secretsFile, log = () => {}, fetchImpl = fetch
     return (await chat(role, { messages })).content;
   };
 
-  return { chain, list, chat, check, set, setKey, state, runtimeModel, ROLES };
+  /** A provider's key, for the host's own use with it (her web search with her Ollama key): never shown, never logged. */
+  const keyOf = (id) => readKeys()[id] || '';
+  return { chain, list, chat, check, set, setKey, keyOf, state, runtimeModel, ROLES };
 }
 
 module.exports = { createModels, normalize, DEFAULTS: DEFAULTS, ROLES, KINDS };

@@ -31,9 +31,9 @@ that aren't the browser Atelier.
 
 ### Missing on the host
 
-- [ ] **web_search**: she can read a page but can't search the web.
-- [ ] **schedule**: the host runs her schedules, but she can't add, pause or remove one herself.
-- [ ] **tasks**: her visible task list, for planning multi-step work.
+- [x] **web_search**: through her search setting (host/her_tools.cjs).
+- [x] **schedule**: she adds, pauses and removes her own schedules (host/her_tools.cjs).
+- [x] **tasks**: her task list, kept with the chat she's in (host/her_tools.cjs).
 - [ ] **bash**: her BusyBox shell over the vault (search, tags, links, backlinks, `node`/`python` on vault files). `host_shell` is the host's real shell, only when it's in her hands; it isn't the same thing.
 - [ ] **look**: seeing an image or video frames from her vault (the host has a vision role for models, but no tool).
 - [ ] **vision**, **vault_search** (fleet): image description and meaning-based vault search.

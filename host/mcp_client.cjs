@@ -76,9 +76,10 @@ function connectServer(name, cfg, { secrets, mayRun, log }) {
     });
   }
   const rpc = cfg.command ? stdioRpc : httpRpc;
-  let ready = null;
+  let ready = null, caps = {};
   const init = () => (ready ||= (async () => {
-    await rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'pandora-dee-host', version: '1' } });
+    const hello = await rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'pandora-dee-host', version: '1' } });
+    caps = (hello && hello.capabilities) || {};
     await rpc('notifications/initialized', null, true);
     const tools = []; let cursor;
     do { const r = await rpc('tools/list', cursor ? { cursor } : {}); tools.push(...((r && r.tools) || [])); cursor = r && r.nextCursor; } while (cursor);
@@ -89,6 +90,9 @@ function connectServer(name, cfg, { secrets, mayRun, log }) {
     name, cfg,
     tools: () => init(),
     call: async (tool, args) => { await init(); return rpc('tools/call', { name: tool, arguments: args || {} }); },
+    /** Whether it offers resources (files, records, documents), as it said when it started. */
+    hasResources: async () => { await init(); return !!caps.resources; },
+    request: async (method, params) => { await init(); return rpc(method, params || {}); },
     close() { if (child) { try { child.kill(); } catch { /* gone */ } child = null; } ready = null; },
   };
 }
@@ -149,7 +153,34 @@ function createMcp(opts) {
     const all = await catalog();
     return all.map((t) => ({ t, n: q.reduce((a, w) => a + ((t.name + ' ' + t.description).toLowerCase().includes(w) ? 1 : 0), 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, limit).map((x) => x.t);
   }
-  return { catalog, call, callRaw, servers: servers2, autoCodemode, search, def, close: () => { for (const s of servers.values()) s.close(); servers = new Map(); loaded = ''; } };
+  // ---- resources (her Atelier's list_mcp_resources, list_mcp_resource_templates, read_mcp_resource) ----
+  /** The names of her servers that offer resources (servers that can't be reached are left out). */
+  async function resourceServers() {
+    const out = [];
+    for (const s of current().values()) { try { if (await s.hasResources()) out.push(s.name); } catch { log('mcp.unreachable', { server: s.name }); } }
+    return out;
+  }
+  /** Her Atelier's list_mcp_resources (or the templates): JSON, by server. */
+  async function listResources({ server, cursor } = {}, templates = false) {
+    const names = (await resourceServers()).filter((n) => !server || n === server);
+    if (!names.length) throw new Error(server ? `${server} is not connected or has no resources` : 'no connected server offers resources');
+    const out = {};
+    for (const n of names) {
+      const r = await current().get(n).request(templates ? 'resources/templates/list' : 'resources/list', cursor ? { cursor } : {});
+      out[n] = { [templates ? 'resourceTemplates' : 'resources']: (templates ? r && r.resourceTemplates : r && r.resources) || [], ...(r && r.nextCursor ? { nextCursor: r.nextCursor } : {}) };
+    }
+    return JSON.stringify(out, null, 1);
+  }
+  /** Her Atelier's read_mcp_resource: its text; anything else is kept in her vault (keep(b64, mime) → vault path). */
+  async function readResource({ server, uri } = {}, keep) {
+    const s = current().get(String(server || ''));
+    if (!s) throw new Error(`server ${server} is not connected`);
+    if (!uri) throw new Error('uri is required');
+    const r = await s.request('resources/read', { uri: String(uri) }); const parts = [];
+    for (const c of (r && r.contents) || []) parts.push(c.text != null ? c.text : `[${c.mimeType || 'binary'} saved to ${keep(c.blob || '', c.mimeType)}]`);
+    return parts.join('\n\n') || '(empty resource)';
+  }
+  return { catalog, call, callRaw, servers: servers2, autoCodemode, search, def, resourceServers, listResources, readResource, close: () => { for (const s of servers.values()) s.close(); servers = new Map(); loaded = ''; } };
 }
 
 module.exports = { createMcp, exposureFor };

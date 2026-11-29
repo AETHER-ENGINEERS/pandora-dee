@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Her last missing tools on the host, but one:** `vault_search` (her vault, memory and journal by meaning, with her
+  own embedding model), `vision` (her vision model describes a picture; the fleet's detect and classify when she's
+  joined to one), `backup` (her Atelier's own: status, now, list), her tool servers' resources
+  (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), and `more_tools` with her Atelier's
+  tool router (seldom-used tools sent when they fit). `open_note` waits for the window's vault view.
 - **More of her tools on the host:** `bash` (her Atelier's own shell, loaded unchanged, over the real files in her
   home: pipes, redirects, her JS applets, her vault commands, and `node` in a sandboxed process of its own),
   `note_links` (the link graph around a note), `decide` (Ollaya when she has it on, her own chat model when not), and

@@ -216,6 +216,8 @@ function createEngines(opts) {
       try { const pb = ctx.pbLoad(String(name)); let b = false; const walk = (ts) => { for (const t of ts || []) { if (t.do && ctx.pbModule(t).kind === 'browser') b = true; walk(t.block); walk(t.rescue); walk(t.always); } }; walk(pb.tasks); return b; } catch { return false; }
     },
     think: (a) => ctx.thinkTool(a),
+    /** Her backup tool, as her Atelier's: status, now, list (never restore: only her person can). */
+    backup: (a) => ctx.backupTool(a || {}),
     curiosity: (a) => ctx.curiosityTool(a),
     /** Her rituals' own triggers: a ritual on a schedule, or one waiting for a note to change. */
     ritualTick: () => ctx.flowTick(),
@@ -256,7 +258,7 @@ function createEngines(opts) {
     toolDefs: () => [
       { type: 'function', function: { name: 'playbook', description: (ctx.WORLD_TOOL_DEFS.find((t) => t.name === 'playbook') || {}).description || 'Playbooks.', parameters: (ctx.WORLD_TOOL_DEFS.find((t) => t.name === 'playbook') || {}).parameters || { type: 'object', properties: {} } } },
       ...(ctx.FLOW_TOOL_DEFS || []).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })),
-      ...['think', 'curiosity'].map((n) => ctx.WORLD_TOOL_DEFS.find((t) => t.name === n)).filter(Boolean).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })),
+      ...['think', 'curiosity', 'backup'].map((n) => ctx.WORLD_TOOL_DEFS.find((t) => t.name === n)).filter(Boolean).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })),
     ],
   };
   return api;

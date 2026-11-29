@@ -489,7 +489,17 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
   with Node's permission system on and no code from strings outside its own realm: it gets a copy of her files, and
   what it writes comes back through her vault's checks. Never her keys, never outside her home. `python` and the
   BusyBox WASM applets are not on the host yet.
-- **Seeing and deciding:** `look` shows her model a picture from her vault (PNG, JPEG, GIF, WebP, up to 5 MB) in the
+- **By meaning:** `vault_search` finds passages of her notes, her Memory.md and her journal by meaning, with her own
+  embedding model (her settings' embedHost, embedModel and her embedKey), fused with a word ranking as her Atelier
+  does it. The vectors are kept on the host (meaning-index.json in the state folder: a cache, never her words or
+  keys). Without her embedding model it searches by words and says so.
+- **Her tool servers' resources:** `list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`, when a
+  server of hers has resources.
+- **Her backup:** `backup` (status, now, list), her Atelier's own; restoring stays her person's.
+- **Her tool router:** her core tools are always sent; the seldom-used ones when a message points at them, or when
+  she asks with `more_tools` (her `toolRouter` setting: auto, on, off). A tool that wasn't sent still runs.
+- **Seeing and deciding:** `vision` describes a picture with her vision model (and the fleet's detect and classify,
+  when she's joined to one); `look` shows her model a picture from her vault (PNG, JPEG, GIF, WebP, up to 5 MB) in the
   next message; `decide` asks Ollaya when she has it on, and her own chat model when not.
 - **The world:** `web_fetch` (a page as text, http and https only), `think`.
 - **The host's own:** `host_shell` (when it's in her hands), `waiting_messages`, `away_notices`, `host_info`.

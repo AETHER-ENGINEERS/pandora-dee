@@ -12,6 +12,10 @@
 //   note_links                        the link graph around a note (host/notes.cjs)
 //   bash                              her Atelier's own shell over her vault: applets, search, tags, links, node (host/shell.cjs)
 //   look                              a picture from her vault, shown to her model in the next message (host/look.cjs)
+//   vision                            a picture described by her vision model, or the fleet's detect/classify (host/vision.cjs)
+//   vault_search                      her vault and memory searched by meaning, with her embedding model (host/meaning.cjs)
+//   list_mcp_resources, list_mcp_resource_templates, read_mcp_resource   her tool servers' resources
+//   more_tools                        her Atelier's tool router: seldom-used tools sent when they fit (host/tool_router.cjs)
 //   web_search, schedule, tasks, decide  her web search, her schedules, her task list, her decision model (host/her_tools.cjs)
 // and the host's own tools for her (host_shell when it's in her hands, waiting_messages, away_notices, host_info).
 // Her device tools (phone, screen, senses, …), through the devices that visit and have them (host/devices.cjs).
@@ -27,6 +31,9 @@ const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
 const { createNotes } = require('./notes.cjs');
 const { createLook } = require('./look.cjs');
 const { createShell } = require('./shell.cjs');
+const { createMeaning } = require('./meaning.cjs');
+const { createVision, VISION_DEF } = require('./vision.cjs');
+const { createRouter } = require('./tool_router.cjs');
 
 const MAX_ROUNDS = 12;
 const READ_MAX = 200 * 1024;
@@ -44,6 +51,8 @@ const TOOLS = [
   def('memory', 'Your long-term memory across chats, kept in your Memory.md (you see its end in your instructions every chat). save: remember one lasting fact (who someone is, how they like things, projects, people, decisions, anything you are asked to remember). search: look through your memory and your journal of past chats. forget: remove remembered lines with this text. list: all of your memory.', { action: { type: 'string', enum: ['save', 'search', 'forget', 'list'] }, text: { type: 'string', description: 'save: the fact, as one short sentence. search: words to look for. forget: the text of the memory to remove.' }, section: { type: 'string', enum: ['about', 'preferences', 'projects', 'notes'], description: 'save: where it belongs (notes unless you say)' } }, ['action']),
   def('bash', 'Run a command in your shell at / (your vault). Returns stdout and stderr (the last 2000 lines / 50KB). Supports pipes, redirects, &&, ||, ;, $VAR, $(...), globs. No loops or if blocks; no network; no package managers. For scripts longer than a line, write a .js file and run `node file.js` (it works on your vault files). Vault commands: search <words|#tag>, tags, links <note>, backlinks <note>.', { command: { type: 'string', description: 'The command to run' }, timeout: { type: 'number', description: 'Timeout in seconds (default 60)' } }, ['command']),
   def('look', 'Open an image from your vault and see it (png, jpg, webp, gif). No need for anyone to share it again. path or paths: a vault file; a folder lists the images and videos in it. The picture arrives in the next message.', { path: { type: 'string' }, paths: { type: 'array', items: { type: 'string' } }, label: { type: 'string' } }),
+  def('vault_search', 'Search your vault and your long-term memories (Memory.md and your journal) by meaning, not just by words: notes about a topic even when they use other words. Returns the nearest passages, with their paths.', { query: { type: 'string', description: 'What to look for, in plain words' }, k: { type: 'number', description: 'How many results (default 6, max 20)' }, kind: { type: 'string', enum: ['all', 'note', 'memory'], description: 'notes, memories or both (default)' } }, ['query']),
+  VISION_DEF,
   def('chat_history', 'Search your past chats and branches for some words.', { query: { type: 'string' } }, ['query']),
   def('web_fetch', 'Read a web page as text.', { url: { type: 'string' } }, ['url']),
   def('think', 'Think something through before acting. Nothing happens but the thought.', { thought: { type: 'string' } }, ['thought']),
@@ -57,7 +66,8 @@ const TOOLS = [
  * opts: { root, chat(role, { messages, tools }), state, isHers(vp), mayWrite() → reason or null, hostTools: [{ def, run(args) }],
  *         trace(kind, fields), log(kind, fields), fetch?, steer (host/steer.cjs), mcp (host/mcp_client.cjs),
  *         context() → { numCtx, compactPct, compactKeep, compactAuto },
- *         devices() → [{ def, run(args) }]: her device tools, as the devices that visit now offer them (host/devices.cjs) }
+ *         devices() → [{ def, run(args) }]: her device tools, as the devices that visit now offer them (host/devices.cjs),
+ *         settings() → her settings, secrets() → her key file, stateDir (vault_search's index), fleet() → her fleet, if joined }
  */
 function createLoop(opts) {
   const root = path.resolve(opts.root);
@@ -91,6 +101,25 @@ function createLoop(opts) {
   const seeing = createLook({ at: (vp) => at(vp), isHers: opts.isHers });
   let shell = null; // her shell, made the first time she runs a command
   const shellOf = () => (shell ||= createShell({ root, isHers: opts.isHers, mayWrite: opts.mayWrite, notes, log }));
+  const settings = () => { try { return (opts.settings && opts.settings()) || {}; } catch { return {}; } };
+  const meaning = opts.stateDir ? createMeaning({ notes, settings, secrets: opts.secrets, stateDir: opts.stateDir, fetch: fetchFn, log }) : null;
+  const sight = createVision({ look: seeing, chat: (role, req) => opts.chat(role, req), fleet: opts.fleet, fetch: fetchFn, log });
+  // her tool router's choices, kept per chat (the tools offered in a chat stay offered)
+  const ROUTE_KEY = 'toolsLoaded', ROUTE_CHATS = 60;
+  const routed = new Map();
+  const router = createRouter({
+    mode: () => settings().toolRouter || 'auto',
+    loaded: (k) => { if (!routed.has(k)) { try { const v = ((opts.state && opts.state.lsAll().values[ROUTE_KEY]) || {})[k]; routed.set(k, Array.isArray(v && v.names) ? v.names : []); } catch { routed.set(k, []); } } return routed.get(k); },
+    keep: (k, names) => {
+      const before = routed.get(k) || []; routed.set(k, names);
+      if (!opts.state || (before.length === names.length && before.every((n, i) => n === names[i]))) return;
+      try {
+        const all = { ...((opts.state.lsAll().values[ROUTE_KEY]) || {}) }; all[k] = { at: Date.now(), names };
+        for (const x of Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)).slice(ROUTE_CHATS)) delete all[x];
+        opts.state.lsSet(ROUTE_KEY, all, 'her tool router', 'host');
+      } catch { /* kept in memory */ }
+    },
+  });
 
   const run = {
     read({ path: p, offset, limit }) {
@@ -120,6 +149,8 @@ function createLoop(opts) {
     notes_search(a) { return notes.notesSearch(a || {}); },
     note_links(a) { return notes.noteLinks(a || {}); },
     bash(a) { return shellOf().bash(a || {}); },
+    vault_search(a) { if (!meaning) throw new Error('Search by meaning isn\'t set up on this host.'); return meaning.vaultSearch(a || {}); },
+    vision(a) { return sight.vision(a || {}); },
     memory(a) { const r = notes.memory(a || {}, writable); if (/^(save|remember|add|forget|remove|delete|append)$/i.test(String((a && a.action) || ''))) log('her.memory', {}); return r; },
     chat_history({ query }) {
       const q = String(query || '').toLowerCase().trim(); if (!q || !opts.state) throw new Error('Search for some words.');
@@ -170,6 +201,13 @@ function createLoop(opts) {
       }
       if (name === 'codemode') return await codemode(args || {}, ctx);
       if (name === 'look') return seeing.look(args || {}, ctx.views || []);
+      if (name === 'more_tools') return router.moreTools(args || {}, ctx.allTools || [], chatKey(ctx.why));
+      if (name === 'list_mcp_resources' || name === 'list_mcp_resource_templates') { if (!opts.mcp || !opts.mcp.listResources) throw new Error('no connected server offers resources'); return await opts.mcp.listResources(args || {}, name.endsWith('templates')); }
+      if (name === 'read_mcp_resource') {
+        if (!opts.mcp || !opts.mcp.readResource) throw new Error(`server ${args && args.server} is not connected`);
+        const today = new Date().toISOString().slice(0, 10);
+        return await opts.mcp.readResource(args || {}, (b64, mime) => keepFile(`/attachments/mcp/${today}-resource`, (String(mime || '').split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '') || 'bin', Buffer.from(String(b64 || ''), 'base64')));
+      }
       if (name === 'delegate') {
         if ((ctx.depth || 0) >= 1) return 'A helper can\'t hand work on again: do it yourself.';
         const task = String((args && args.task) || '').trim(); if (!task) return 'Say what the helper should do.';
@@ -215,7 +253,7 @@ function createLoop(opts) {
     const desc = Object.fromEntries(((opts.mcp.servers && opts.mcp.servers()) || []).map((x) => [x.name, x.description]));
     return codemodeDef(servers.map((s) => `- mcp__${s} (${cm.filter((t) => t.server === s).length} tools)${desc[s] ? ': ' + desc[s] : ''}`).join('\n'));
   }
-  const NOT_IN_SCRIPTS = ['codemode', 'tool_search'];
+  const NOT_IN_SCRIPTS = ['codemode', 'tool_search', 'more_tools'];
   function builtinDefs(depth) {
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
     return [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)].map((t) => t.function).filter((f) => !NOT_IN_SCRIPTS.includes(f.name) && !/^mcp__/.test(f.name));
@@ -302,11 +340,23 @@ function createLoop(opts) {
     const direct = mcpAll.filter((t) => t.exposure === 'direct');
     const cmDef = offerCodemode(mcpAll);
     const loaded = new Map(); // tools found with tool_search, declared from the next step
+    // her tool servers' resources: offered when one of them has some
+    let resServers = []; try { resServers = opts.mcp && opts.mcp.resourceServers ? await opts.mcp.resourceServers() : []; } catch { resServers = []; }
+    const resDefs = resServers.length ? [
+      def('list_mcp_resources', `List resources (files, records, documents) offered by MCP servers: ${resServers.join(', ')}. Returns JSON.`, { server: { type: 'string' }, cursor: { type: 'string' } }),
+      def('list_mcp_resource_templates', 'List MCP resource URI templates.', { server: { type: 'string' }, cursor: { type: 'string' } }),
+      def('read_mcp_resource', 'Read one MCP resource by server and uri.', { server: { type: 'string' }, uri: { type: 'string' } }, ['server', 'uri']),
+    ] : [];
+    // a chat through her bridges always has its channel's tools
+    const must = scope ? ['vector', 'discord', 'discord_history', 'notify_owner'] : [];
     const used = [];
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
       msgs = await guard(msgs, why);
-      const tools = offered([...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))]);
+      const every = [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...resDefs, ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
+      tctx.allTools = every;
+      // her tool router (as her Atelier's): the seldom-used ones only when they fit; someone else's chat has few anyway
+      const tools = others ? offered(every) : router.route(every, { messages: msgs, key: chatKey(why), must }).tools;
       const r = await opts.chat(role, { messages: msgs, tools });
       const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
       if (!calls.length) return { content: r.content, rounds: round, tools: used };
@@ -317,7 +367,7 @@ function createLoop(opts) {
         const name = c.function && c.function.name; let args = c.function && c.function.arguments;
         if (typeof args === 'string') { try { args = JSON.parse(args || '{}'); } catch { args = {}; } }
         trace('her.tool', { why, name, args });
-        const out = await callTool(name, args, { ...tctx, loaded });
+        const out = await callTool(name, args, { ...tctx, loaded, allTools: tctx.allTools });
         trace('her.tool.result', { why, name, out: out.slice(0, 4000) });
         used.push(name);
         msgs.push({ role: 'tool', tool_call_id: c.id, name, content: out });

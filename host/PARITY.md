@@ -74,11 +74,11 @@ marketplace's JSON modules are a format an assistant can write.
 - [x] **web_search**: through her search setting (host/her_tools.cjs).
 - [x] **schedule**: she adds, pauses and removes her own schedules (host/her_tools.cjs).
 - [x] **tasks**: her task list, kept with the chat she's in (host/her_tools.cjs).
-- [ ] **bash**: her BusyBox shell over the vault (search, tags, links, backlinks, `node`/`python` on vault files). `host_shell` is the host's real shell, only when it's in her hands; it isn't the same thing.
-- [ ] **look**: seeing an image or video frames from her vault (the host has a vision role for models, but no tool).
+- [x] **bash**: her Atelier's own shell over her vault, loaded unchanged (host/shell.cjs): pipes, redirects, her JS applets, `search`, `tags`, `links`, `backlinks`, and `node` in a sandbox process of its own. `host_shell` is still the host's real shell, only when it's in her hands. Still to come: `python` (her Atelier's MicroPython) and the BusyBox WASM applets.
+- [x] **look**: a PNG, JPEG, GIF or WebP picture from her vault, up to 5 MB, shown to her model in the next message (host/look.cjs). Still to come: shrinking bigger pictures, SVG, and video frames (her Atelier draws them on a canvas; the host has none).
 - [ ] **vision**, **vault_search** (fleet): image description and meaning-based vault search.
-- [ ] **decide**: the decision model as a tool (scripts can call it; her loop can't).
-- [ ] **note_links**: the link graph around a note.
+- [x] **decide**: Ollaya's judgement when she has it on, her own chat model when not, saying which (host/her_tools.cjs).
+- [x] **note_links**: the link graph around a note (host/notes.cjs).
 - [ ] **open_note**: show a note on the person's screen. Needs a client to show it in, so it goes with the client work.
 - [ ] **backup**: her own backups (the host imports and exports, but she has no tool for it).
 - [x] **vector**, **discord**, **discord_history**, **notify_owner**: at her own permission level in each community, with who-may-ask enforced by the host and heavy actions waiting for her person (host/bridge_tools.cjs).

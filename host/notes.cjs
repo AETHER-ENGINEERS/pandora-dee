@@ -138,6 +138,27 @@ function createNotes(opts) {
     return res.length ? res.map((r) => `${r.path}  →  [[${r.link}]]\n  ${r.snippet}`).join('\n') : `No notes match "${q}".`;
   }
 
+  /** The line in `from` that links to `to`, for a backlink's context (her Atelier's linkContext). */
+  function linkContext(from, to, notes) {
+    const t = (read(from) || '').replace(/^(```|~~~)[\s\S]*?^\1/gm, ''); const name = base(to).toLowerCase();
+    for (const raw of t.split('\n')) {
+      const line = raw.replace(/`[^`\n]*`/g, '');
+      for (const m of line.matchAll(WIKI_RE)) if (resolve(m[1], from, notes) === to) return line.trim();
+      if (line.toLowerCase().includes(name) && /\]\(/.test(line)) return line.trim();
+    }
+    return '';
+  }
+  /** note_links, as her Atelier's: backlinks (with the line that links), outgoing links, unresolved [[links]], tags. */
+  function noteLinks({ note, path: p } = {}) {
+    const a = String(note || p || '').trim(); const idx = index();
+    const asPath = normVp(a.replace(/\\/g, '/'));
+    const at = idx.notes.includes(asPath) ? asPath : resolve(a, null, idx.notes);
+    if (!at) throw new Error(`No note named "${a}". Use notes_search to find it.`);
+    const back = [...idx.back.get(at)], out = [...idx.out.get(at)], miss = [...idx.missing.get(at)];
+    const tags = [...idx.tags].filter(([, s]) => s.has(at)).map(([t]) => '#' + t).sort();
+    return `${at}  ([[${linkName(at, idx.notes)}]])\nBacklinks (${back.length}):\n${back.map((q) => `- ${q}: ${linkContext(q, at, idx.notes).slice(0, 160)}`).join('\n') || '- none'}\nOutgoing (${out.length}):\n${out.map((q) => '- ' + q).join('\n') || '- none'}\nUnresolved (${miss.length}):\n${miss.map((m) => `- [[${m}]]`).join('\n') || '- none'}\nTags: ${tags.join(' ') || 'none'}`;
+  }
+
   // ---- her memory ----
   const SECTIONS = { about: 'Who I work with', preferences: 'How they like things', projects: 'Projects & people', notes: 'Notes to self', learned: 'Learned from chats' };
   const LEGACY = { 'Who I work with': 'About you', 'How they like things': 'Preferences' };
@@ -214,7 +235,7 @@ function createNotes(opts) {
     throw new Error(`There is no "${a}" for memory: use save, search, forget or list.`);
   }
 
-  return { index, resolve, search, notesSearch, memory, noteName };
+  return { index, resolve, search, notesSearch, noteLinks, memory, noteName };
 }
 
 module.exports = { createNotes };

@@ -864,7 +864,7 @@ function createResident(opts, shared) {
   const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
   // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
-  loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), fetch: opts.fetch, log: event }));
+  loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));
   // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
   // go-ahead, and every admin action goes in the host's admin log (host/bridge_tools.cjs)
   const vaultFile = (vp) => { if (isHers()(vp)) throw new Error('That is one of her own key files.'); return homePath(vp); };

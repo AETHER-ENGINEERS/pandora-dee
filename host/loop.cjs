@@ -9,7 +9,10 @@
 //   chat_history                      her chats and branches, kept on the host (host/state.cjs)
 //   web_fetch                         a web page as text (http and https only)
 //   think                             a moment to think, kept in the trace
-//   web_search, schedule, tasks       her web search, her schedules, her task list (host/her_tools.cjs)
+//   note_links                        the link graph around a note (host/notes.cjs)
+//   bash                              her Atelier's own shell over her vault: applets, search, tags, links, node (host/shell.cjs)
+//   look                              a picture from her vault, shown to her model in the next message (host/look.cjs)
+//   web_search, schedule, tasks, decide  her web search, her schedules, her task list, her decision model (host/her_tools.cjs)
 // and the host's own tools for her (host_shell when it's in her hands, waiting_messages, away_notices, host_info).
 // Her device tools (phone, screen, senses, …), through the devices that visit and have them (host/devices.cjs).
 // Her tool servers (MCP): direct tools declared; deferred and codemode ones found with tool_search; and codemode, her
@@ -22,6 +25,8 @@ const path = require('node:path');
 const { runCodemode, codemodeDef } = require('./codemode.cjs');
 const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
 const { createNotes } = require('./notes.cjs');
+const { createLook } = require('./look.cjs');
+const { createShell } = require('./shell.cjs');
 
 const MAX_ROUNDS = 12;
 const READ_MAX = 200 * 1024;
@@ -35,7 +40,10 @@ const TOOLS = [
   def('edit', 'Change part of a file in your vault by replacing exact text. oldText must be in the file exactly once (spaces and line breaks too): read the file first.', { path: { type: 'string' }, oldText: { type: 'string', description: 'The exact text to find' }, newText: { type: 'string', description: 'What to put instead' } }, ['path', 'oldText', 'newText']),
   def('list', 'List a folder in your vault.', { path: { type: 'string' } }),
   def('notes_search', 'Search the notes in your vault, ranked by note name and text. A query like "#project" lists the notes with that tag. An empty query gives an overview of your vault (how many notes, folders, tags, the most-linked notes). Search before making a note, so you do not make it twice.', { query: { type: 'string', description: 'Words to find, or a #tag; empty for the overview' }, limit: { type: 'number', description: 'How many at most (10 unless you say, 30 at most)' } }),
+  def('note_links', 'Show the link graph around one note: backlinks (with the line that links), outgoing links, [[links]] to notes that do not exist yet, and its tags.', { note: { type: 'string', description: 'A note name (like "Inbox") or path (like /projects/Plan.md)' } }, ['note']),
   def('memory', 'Your long-term memory across chats, kept in your Memory.md (you see its end in your instructions every chat). save: remember one lasting fact (who someone is, how they like things, projects, people, decisions, anything you are asked to remember). search: look through your memory and your journal of past chats. forget: remove remembered lines with this text. list: all of your memory.', { action: { type: 'string', enum: ['save', 'search', 'forget', 'list'] }, text: { type: 'string', description: 'save: the fact, as one short sentence. search: words to look for. forget: the text of the memory to remove.' }, section: { type: 'string', enum: ['about', 'preferences', 'projects', 'notes'], description: 'save: where it belongs (notes unless you say)' } }, ['action']),
+  def('bash', 'Run a command in your shell at / (your vault). Returns stdout and stderr (the last 2000 lines / 50KB). Supports pipes, redirects, &&, ||, ;, $VAR, $(...), globs. No loops or if blocks; no network; no package managers. For scripts longer than a line, write a .js file and run `node file.js` (it works on your vault files). Vault commands: search <words|#tag>, tags, links <note>, backlinks <note>.', { command: { type: 'string', description: 'The command to run' }, timeout: { type: 'number', description: 'Timeout in seconds (default 60)' } }, ['command']),
+  def('look', 'Open an image from your vault and see it (png, jpg, webp, gif). No need for anyone to share it again. path or paths: a vault file; a folder lists the images and videos in it. The picture arrives in the next message.', { path: { type: 'string' }, paths: { type: 'array', items: { type: 'string' } }, label: { type: 'string' } }),
   def('chat_history', 'Search your past chats and branches for some words.', { query: { type: 'string' } }, ['query']),
   def('web_fetch', 'Read a web page as text.', { url: { type: 'string' } }, ['url']),
   def('think', 'Think something through before acting. Nothing happens but the thought.', { thought: { type: 'string' } }, ['thought']),
@@ -80,6 +88,9 @@ function createLoop(opts) {
   }
   const vpOf = (full) => '/' + path.relative(root, full).split(path.sep).join('/');
   const notes = createNotes({ root, isHers: opts.isHers, herDir });
+  const seeing = createLook({ at: (vp) => at(vp), isHers: opts.isHers });
+  let shell = null; // her shell, made the first time she runs a command
+  const shellOf = () => (shell ||= createShell({ root, isHers: opts.isHers, mayWrite: opts.mayWrite, notes, log }));
 
   const run = {
     read({ path: p, offset, limit }) {
@@ -107,6 +118,8 @@ function createLoop(opts) {
     },
     list({ path: p = '/' } = {}) { const f = at(p); return fs.readdirSync(f.full, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') && !(opts.isHers && opts.isHers(path.posix.join(f.vp, e.name)))).map((e) => (e.isDirectory() ? e.name + '/' : e.name)).sort().join('\n') || '(empty)'; },
     notes_search(a) { return notes.notesSearch(a || {}); },
+    note_links(a) { return notes.noteLinks(a || {}); },
+    bash(a) { return shellOf().bash(a || {}); },
     memory(a) { const r = notes.memory(a || {}, writable); if (/^(save|remember|add|forget|remove|delete|append)$/i.test(String((a && a.action) || ''))) log('her.memory', {}); return r; },
     chat_history({ query }) {
       const q = String(query || '').toLowerCase().trim(); if (!q || !opts.state) throw new Error('Search for some words.');
@@ -156,6 +169,7 @@ function createLoop(opts) {
         return found.length ? `Found (yours from your next step):\n${found.map((t) => `- ${t.name}: ${t.description.slice(0, 200)}`).join('\n')}` : 'No tool of your tool servers matches that.';
       }
       if (name === 'codemode') return await codemode(args || {}, ctx);
+      if (name === 'look') return seeing.look(args || {}, ctx.views || []);
       if (name === 'delegate') {
         if ((ctx.depth || 0) >= 1) return 'A helper can\'t hand work on again: do it yourself.';
         const task = String((args && args.task) || '').trim(); if (!task) return 'Say what the helper should do.';
@@ -250,7 +264,7 @@ function createLoop(opts) {
   }
 
   // ---- the context guard: when a conversation is about to outgrow her context, the older part becomes a summary ----
-  const tokens = (msgs) => Math.ceil(msgs.reduce((a, m) => a + String(m.content || '').length + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0) / 3.5);
+  const tokens = (msgs) => Math.ceil(msgs.reduce((a, m) => a + String(m.content || '').length + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0) + (Array.isArray(m.images) ? m.images.length * 2800 : 0), 0) / 3.5);
   async function guard(msgs, why) {
     const c = (opts.context && opts.context()) || {};
     if (c.compactAuto === false) return msgs;
@@ -280,7 +294,7 @@ function createLoop(opts) {
     // who she is comes first, always; a caller's own notes (what's waiting, where she's visiting) follow it
     let msgs = [{ role: 'system', content: system() }, ...messages];
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
-    const tctx = { depth, why, scope };
+    const tctx = { depth, why, scope, views: [] }; // views: pictures she asked to see (look), shown after the round's tools
     // someone other than her person, on Vector or Discord: her talking and community tools only (host/bridge_tools.cjs)
     const others = !!(scope && scope.role !== 'owner');
     const offered = (list) => (others ? list.filter((t) => OTHERS_TOOLS.has(t.function.name)) : list);
@@ -308,6 +322,11 @@ function createLoop(opts) {
         used.push(name);
         msgs.push({ role: 'tool', tool_call_id: c.id, name, content: out });
         step({ role: 'tool', tool_call_id: c.id, name, content: out });
+      }
+      // the pictures she asked to see, in the next message, as her Atelier sends them (not kept in her chat's record)
+      if (tctx.views.length) {
+        const v = tctx.views.splice(0, 8); tctx.views.length = 0;
+        msgs.push({ role: 'user', content: `[Images you asked to see: ${v.map((x) => x.label).join(', ')}]`, images: v.map((x) => x.b64), imageTypes: v.map((x) => x.mime) });
       }
     }
     log('loop.rounds', { why, rounds: MAX_ROUNDS });

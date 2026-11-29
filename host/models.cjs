@@ -149,6 +149,15 @@ function createModels({ settings, secretsFile, log = () => {}, fetchImpl = fetch
       .filter((x) => !/whisper|tts|-guard|guard-|playai|orpheus|embed|distil|moderation|dall-e|image|audio|transcri/i.test(x)).sort();
   }
 
+  // pictures in a message (her look tool): Ollama takes them as they are (images: base64); OpenAI-style providers as
+  // image parts; a provider without pictures gets the words only
+  const plain = (m) => { if (!m || !('images' in m || 'imageTypes' in m)) return m; const { images, imageTypes, ...rest } = m; return rest; };
+  const forOllama = (msgs) => msgs.map((m) => (m && m.imageTypes ? (({ imageTypes, ...rest }) => rest)(m) : m));
+  const forOpenAI = (msgs) => msgs.map((m) => {
+    if (!m || !Array.isArray(m.images) || !m.images.length) return plain(m);
+    const types = m.imageTypes || [];
+    return { ...plain(m), content: [{ type: 'text', text: String(m.content || '') }, ...m.images.map((b, i) => ({ type: 'image_url', image_url: { url: `data:${types[i] || 'image/png'};base64,${b}` } }))] };
+  });
   async function once(link, { messages, tools, maxTokens }) {
     const c = cfg(); const p = c.providers[link.provider];
     const key = readKeys()[link.provider] || '';
@@ -156,14 +165,14 @@ function createModels({ settings, secretsFile, log = () => {}, fetchImpl = fetch
     if (!model) model = pickModel(await list(link.provider));
     if (!model) throw new Error(`${p.label}: no model picked and none offered`);
     if (p.kind === 'ollama') {
-      const j = await req(p, key, '/api/chat', { method: 'POST', body: { model, messages, stream: false, ...(tools && tools.length ? { tools } : {}), ...(link.think ? { think: true } : {}), options: { temperature: link.temperature, num_ctx: link.numCtx, ...(maxTokens ? { num_predict: maxTokens } : {}) } } });
+      const j = await req(p, key, '/api/chat', { method: 'POST', body: { model, messages: forOllama(messages || []), stream: false, ...(tools && tools.length ? { tools } : {}), ...(link.think ? { think: true } : {}), options: { temperature: link.temperature, num_ctx: link.numCtx, ...(maxTokens ? { num_predict: maxTokens } : {}) } } });
       return { content: String((j.message && j.message.content) || ''), tool_calls: (j.message && j.message.tool_calls) || [], provider: link.provider, model };
     }
     if (p.kind === 'aicord') {
       let id = (aicordIds[link.provider] || {})[model];
       if (!id && !/^[0-9a-f-]{36}$/i.test(model)) { await list(link.provider); id = (aicordIds[link.provider] || {})[model]; }
       const out = []; let sys = '';
-      for (const m of messages) {
+      for (const m of (messages || []).map(plain)) {
         const t = String(m.content ?? '');
         if (m.role === 'system') { sys += (sys ? '\n\n' : '') + t; continue; }
         const role = m.role === 'assistant' ? 'character' : 'user';
@@ -174,7 +183,7 @@ function createModels({ settings, secretsFile, log = () => {}, fetchImpl = fetch
       const j = await req(p, key, '/chat', { method: 'POST', body: { character: id || model, messages: out } });
       return { content: String(j.text || ''), tool_calls: [], provider: link.provider, model };
     }
-    const j = await req(p, key, '/chat/completions', { method: 'POST', body: { model, messages, stream: false, temperature: link.temperature, ...(tools && tools.length ? { tools, tool_choice: 'auto' } : {}), ...(maxTokens ? { max_tokens: maxTokens } : {}) } });
+    const j = await req(p, key, '/chat/completions', { method: 'POST', body: { model, messages: forOpenAI(messages || []), stream: false, temperature: link.temperature, ...(tools && tools.length ? { tools, tool_choice: 'auto' } : {}), ...(maxTokens ? { max_tokens: maxTokens } : {}) } });
     const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
     return { content: String(msg.content || ''), tool_calls: msg.tool_calls || [], provider: link.provider, model };
   }

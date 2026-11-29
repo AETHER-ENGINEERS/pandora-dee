@@ -476,11 +476,13 @@ Routes: `GET /host/state` (her small things), `PUT /host/state/ls/<key>`, `GET|P
 When her loop runs on the host (Her models → where her loop runs: the host), each of her turns (from the bridges,
 her heartbeat, her schedules, her sparks) can use her tools, run here on her home, along her models' chains:
 
-- **Her vault:** `read`, `write`, `edit`, `list`, `notes_search`: real files in her home. Never a path outside it,
-  never one of her own key files; a write waits while an Atelier window is writing her vault or her things are being
-  brought in.
-- **Her memory and history:** `memory` (her Memory.md: read it, or add to it), `chat_history` (her chats and branches,
-  kept on the host).
+- **Her vault:** `read`, `write`, `edit`, `list`, `notes_search`: real files in her home, as full as in her Atelier
+  (`host/notes.cjs`). `read` pages through a large file (`offset`, `limit`); `edit` replaces `oldText` found exactly
+  once; `notes_search` ranks by note name and text, lists a `#tag`'s notes, and gives a vault overview on an empty
+  query. Never a path outside her home, never one of her own key files; a write waits while an Atelier window is
+  writing her vault or her things are being brought in.
+- **Her memory and history:** `memory` (her Memory.md: save a dated fact under its section, search it and her Journal,
+  forget, list), `chat_history` (her chats and branches, kept on the host).
 - **The world:** `web_fetch` (a page as text, http and https only), `think`.
 - **The host's own:** `host_shell` (when it's in her hands), `waiting_messages`, `away_notices`, `host_info`.
 

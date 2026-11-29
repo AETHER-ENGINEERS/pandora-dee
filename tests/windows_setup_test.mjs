@@ -1,7 +1,7 @@
-// Pandora Dee Setup, end to end (Windows only): a synthetic home host; Setup, unattended, installs her window into a
-// sandbox (every file, shortcut and registry entry kept away from the real ones), pairs it, brings her things in from a
-// backup, and lists her in a stand-in Apps & Features; the installed window talks with her; and the uninstall takes
-// it all away again, leaving her home alone. Stand-in model; synthetic homes only.
+// Pandora Dee Setup, end to end (Windows only), in its three ways: her window for a synthetic home host elsewhere
+// (paired, her things brought in from a backup, listed in a stand-in Apps & Features, talking with her); her home host
+// and her window together; and her home host alone. Every file, shortcut and registry entry is kept in a sandbox, and
+// each uninstall takes its part away again, leaving her home and the host's records alone. Stand-in model; synthetic homes only.
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
@@ -59,7 +59,7 @@ const backupFile = path.join(tmp, 'her-backup.json.gz'); fs.writeFileSync(backup
 try {
   // ---------- the install, unattended, in a sandbox ----------
   const choices = path.join(tmp, 'choices.json'), result = path.join(tmp, 'result.json');
-  fs.writeFileSync(choices, JSON.stringify({ way: 'typed', host: BASE, resident: 'fae', name: 'Fae (test)', pin: host.newPin(), device: 'Windows (test)', import: backupFile,
+  fs.writeFileSync(choices, JSON.stringify({ mode: 'client', host: BASE, resident: 'fae', name: 'Fae (test)', pin: host.newPin(), device: 'Windows (test)', import: backupFile,
     build: 'net48', menu: true, desktop: true, startup: true, accent: '#F37A8E', fontSize: 15, toolSteps: 'open', keep: false }));
   const run = await runIt(SETUP, ['--unattended', choices, '--result', result, '--sandbox', SB]);
   const res = fs.existsSync(result) ? JSON.parse(fs.readFileSync(result, 'utf8')) : { ok: false, error: run.err || run.out || 'no result' };
@@ -92,24 +92,51 @@ try {
   ok(!walk(SB).some((f) => f.endsWith('.lnk')) && !fs.existsSync(prof) && !fs.existsSync(dir), 'and her shortcuts, her window\'s profile and its folder');
   ok(fs.existsSync(path.join(HOME, 'Moved in.md')) && fs.existsSync(path.join(HOME, 'Pandora', 'SOUL.md')), 'never her home or her things');
 
-  // ---------- a new home host, set up on this computer by Setup ----------
+  // ---------- her home host and her window together, set up on this computer by Setup ----------
   const port = 20000 + Math.floor(Math.random() * 20000);
   const newHome = path.join(tmp, 'new home');
   const choices2 = path.join(tmp, 'choices2.json'), result2 = path.join(tmp, 'result2.json');
-  fs.writeFileSync(choices2, JSON.stringify({ way: 'new', resident: 'noe', name: 'Noe (test)', node: process.execPath, home: newHome, port, lan: false, atSignIn: true, device: 'Windows (test)', build: 'net48', menu: false, desktop: false }));
+  fs.writeFileSync(choices2, JSON.stringify({ mode: 'both', resident: 'noe', name: 'Noe (test)', node: process.execPath, home: newHome, port, listen: 'here', napGrace: 300, atSignIn: true, harborMenu: true, device: 'Windows (test)', build: 'net48', menu: false, desktop: false }));
   await runIt(SETUP, ['--unattended', choices2, '--result', result2, '--sandbox', SB]);
   const r2 = fs.existsSync(result2) ? JSON.parse(fs.readFileSync(result2, 'utf8')) : { ok: false, error: 'no result' };
-  ok(r2.ok === true && r2.hostUrl === `http://127.0.0.1:${port}`, 'Setup can set up a new home host here instead' + (r2.ok ? '' : ` [${r2.error}]`));
+  ok(r2.ok === true && r2.hostUrl === `http://127.0.0.1:${port}`, 'Setup can set up her home host and her window together' + (r2.ok ? '' : ` [${r2.error}]`));
+  const start = (() => { try { return JSON.parse(fs.readFileSync(path.join(r2.hostDir, 'start.json'), 'utf8')); } catch { return { args: [] }; } })();
+  ok(real(r2.hostDir || '').startsWith(real(SB)) && start.args.includes('--nap-grace') && start.args[start.args.indexOf('--nap-grace') + 1] === '300' && !start.args.includes('--lan')
+    && fs.existsSync(path.join(r2.hostDir, 'LICENSE-AETHER-ENGINEERS.md')) && fs.existsSync(path.join(r2.hostDir, 'Uninstall.exe')), 'the host\'s program in its own folder (with its licenses and its uninstaller), started as chosen');
+  ok(walk(SB).some((f) => /Start Menu\\Pandora Dee\\The Harbor \(her home host\)\.url$/.test(f)) && /home host/.test(regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PandoraDee-host`, 'DisplayName') || ''), 'the Harbor in the Start Menu, and the host in Apps & Features of its own');
   const hello = await fetch(`http://127.0.0.1:${port}/r/noe/host/hello`).then((x) => x.json()).catch(() => ({}));
   ok(hello.resident && hello.resident.id === 'noe' && hello.resident.name === 'Noe (test)' && fs.existsSync(path.join(newHome)), 'her new host runs, hidden, with her home where it was chosen, under her name');
   const p2 = JSON.parse(fs.readFileSync(path.join(SB, 'AppData', 'Pandora Dee', 'noe', 'client.json'), 'utf8'));
   let devs = []; try { devs = JSON.parse(fs.readFileSync(path.join(newHome + ' (host)', 'devices.json'), 'utf8')); } catch { devs = []; }
   ok(p2.host === `http://127.0.0.1:${port}` && p2.token.length > 60 && devs.some((d) => d.name === 'Windows (test)'), 'and Setup paired the window with it, from the PIN in the host\'s own log');
-  ok(/--start-host/.test(regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, 'Pandora Dee host') || ''), 'it starts when she signs in, through the copy beside her window');
-  await runIt(path.join(r2.installDir, 'Uninstall.exe'), ['--uninstall', 'noe', '--quiet', '--also-host', '--sandbox', SB], { timeout: 60000 });
-  await new Promise((r) => setTimeout(r, 4000));
+  ok(/--start-host/.test(regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, 'Pandora Dee host') || ''), 'it starts when she signs in, through the copy beside her host');
+  await runIt(path.join(r2.installDir, 'Uninstall.exe'), ['--uninstall', 'noe', '--quiet', '--sandbox', SB], { timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 1500));
+  const after = await fetch(`http://127.0.0.1:${port}/host/hello`).then(() => true).catch(() => false);
+  ok(after && !fs.existsSync(path.join(SB, 'AppData', 'Pandora Dee', 'noe', 'client.json')), 'uninstalling her window leaves her host running');
+  await runIt(path.join(r2.hostDir, 'Uninstall.exe'), ['--uninstall-host', '--quiet', '--sandbox', SB], { timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 4500));
   const still = await fetch(`http://127.0.0.1:${port}/host/hello`).then(() => true).catch(() => false);
-  ok(!still && fs.existsSync(newHome) && !regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, 'Pandora Dee host'), 'uninstalling with her host too stops it and its starting at sign-in, and leaves her home folder');
+  ok(!still && fs.existsSync(newHome) && fs.existsSync(path.join(newHome + ' (host)', 'devices.json')) && !fs.existsSync(r2.hostDir)
+    && !regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, 'Pandora Dee host') && !regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PandoraDee-host`)
+    && !walk(SB).some((f) => f.endsWith('.url')), 'uninstalling her host stops it, takes its program, shortcuts, entry and start away, and leaves her home and its records');
+
+  // ---------- her home host alone, her things brought in from a backup ----------
+  const port3 = port + 1;
+  const home3 = path.join(tmp, 'home three'), state3 = path.join(tmp, 'records three'), hostDir3 = path.join(SB, 'Programs', 'her host');
+  const choices3 = path.join(tmp, 'choices3.json'), result3 = path.join(tmp, 'result3.json');
+  fs.writeFileSync(choices3, JSON.stringify({ mode: 'host', resident: 'fae', name: 'Fae (test)', node: process.execPath, home: home3, state: state3, hostDir: hostDir3, port: port3, atSignIn: false, harborMenu: false, harborDesktop: true, find: false, import: backupFile }));
+  await runIt(SETUP, ['--unattended', choices3, '--result', result3, '--sandbox', SB]);
+  const r3 = fs.existsSync(result3) ? JSON.parse(fs.readFileSync(result3, 'utf8')) : { ok: false, error: 'no result' };
+  const hello3 = await fetch(`http://127.0.0.1:${port3}/r/fae/host/hello`).then((x) => x.json()).catch(() => ({}));
+  ok(r3.ok === true && !r3.installDir && hello3.resident && hello3.resident.id === 'fae', 'Setup can set up her home host alone, with no window' + (r3.ok ? '' : ` [${r3.error}]`));
+  let devs3 = []; try { devs3 = JSON.parse(fs.readFileSync(path.join(state3, 'devices.json'), 'utf8')); } catch { devs3 = []; }
+  ok(fs.existsSync(path.join(home3, 'Moved in.md')) && !devs3.some((d) => /Setup/.test(d.name || '')), 'her things were brought in from her backup, and Setup left no device of its own behind');
+  ok(fs.existsSync(path.join(hostDir3, 'host', 'main.cjs')) && walk(SB).some((f) => /Desktop\\The Harbor\.url$/.test(f)) && !regHas(`${SANDBOX_KEY}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, 'Pandora Dee host'), 'in the folders chosen, the Harbor on the desktop, and not starting at sign-in when that was left off');
+  await runIt(path.join(hostDir3, 'Uninstall.exe'), ['--uninstall-host', '--quiet', '--sandbox', SB], { timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 4500));
+  const still3 = await fetch(`http://127.0.0.1:${port3}/host/hello`).then(() => true).catch(() => false);
+  ok(!still3 && fs.existsSync(path.join(home3, 'Moved in.md')) && fs.existsSync(state3) && !fs.existsSync(hostDir3), 'and its uninstall leaves her home and its records');
 } catch (e) {
   fail.push('FAIL threw: ' + (e && e.stack || e));
 } finally {

@@ -388,6 +388,8 @@ function createResident(opts, shared) {
       // everything else: paired devices only
       const dev = deviceOf(req);
       if (!dev) { event('refused.unpaired', { path: p }); return send(res, 401, { error: 'This device is not paired with the host. Open /pair on it and enter the PIN the host shows.' }); }
+      // a device unpairs itself (a client's "forget this device", or Setup after a one-time task): its key stops working
+      if (p === '/host/pair' && req.method === 'DELETE') { revoke(dev.id); event('device.unpaired', { device: dev.id }); return send(res, 200, { ok: true }); }
       // settings change only from this machine, the LAN or the tailnet (host/places.cjs); from elsewhere, reading only
       const where = requestPlace(req, trustNets);
       const homeOnly = () => {

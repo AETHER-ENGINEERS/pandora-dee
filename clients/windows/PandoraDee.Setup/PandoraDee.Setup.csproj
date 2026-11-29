@@ -26,7 +26,8 @@
     <!-- the client library, built into setup itself: its copy beside the window (the uninstaller) stands on its own -->
     <Compile Include="..\PandoraDee.Client\*.cs" LinkBase="Client" />
     <EmbeddedResource Include="art\*.jpg" LogicalName="art.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="$(RepoRoot)\LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="$(RepoRoot)\LICENSE-AETHER-ENGINEERS.md" LogicalName="LICENSE-AE" />
+    <EmbeddedResource Include="$(RepoRoot)\LICENSE" LogicalName="LICENSE-MIT" />
     <EmbeddedResource Include="$(Payload).zip" LogicalName="payload.zip" Condition="Exists('$(Payload).zip')" />
   </ItemGroup>
 
@@ -39,6 +40,7 @@
       <W48 Include="..\PandoraDee.Window\bin\Release\net48\**\*" />
       <W10 Include="..\PandoraDee.Window\bin\Release\net10.0-windows\**\*" />
       <HostFiles Include="$(RepoRoot)\host\**\*" Exclude="$(RepoRoot)\host\**\*.md" />
+      <HostFiles Include="$(RepoRoot)\host\LICENSE.md" />
       <DeskFiles Include="$(RepoRoot)\desktop\disk_host.cjs" />
       <ModFiles Include="$(RepoRoot)\app\modules\*.js" />
       <PageFiles Include="$(RepoRoot)\dist\pandora-dee.html" Condition="Exists('$(RepoRoot)\dist\pandora-dee.html')" />
@@ -50,7 +52,11 @@
     <Copy SourceFiles="@(DeskFiles)" DestinationFolder="$(Payload)\host-files\desktop" />
     <Copy SourceFiles="@(ModFiles)" DestinationFolder="$(Payload)\host-files\app\modules" />
     <Copy SourceFiles="@(PageFiles)" DestinationFolder="$(Payload)\host-files\dist" />
-    <Copy SourceFiles="$(RepoRoot)\LICENSE" DestinationFolder="$(Payload)\host-files" />
+    <!-- each with its license: the AE license for what's ours, MIT for the Jade Vault parts the host serves (app/modules, the page) -->
+    <Copy SourceFiles="$(RepoRoot)\LICENSE" DestinationFiles="$(Payload)\host-files\LICENSE-MIT (Jade Vault parts).txt" />
+    <Copy SourceFiles="$(RepoRoot)\LICENSE-AETHER-ENGINEERS.md" DestinationFolder="$(Payload)\host-files" />
+    <Copy SourceFiles="$(RepoRoot)\clients\LICENSE.md" DestinationFolder="$(Payload)\window-net48" />
+    <Copy SourceFiles="$(RepoRoot)\clients\LICENSE.md" DestinationFolder="$(Payload)\window-net10" />
     <Delete Files="$(Payload).zip" />
     <ZipDirectory SourceDirectory="$(Payload)" DestinationFile="$(Payload).zip" />
     <ItemGroup>

@@ -108,6 +108,10 @@ try {
   const all = JSON.stringify(f) + JSON.stringify(fae.state.dbGet('session:' + chat).value);
   ok(f.state === 'failed' && /can.t answer right now/.test(f.error) && !all.includes('quota') && !all.includes('org-77'), 'when her model fails, the client and the chat hear only that she can\'t answer now: never what the provider said');
   mode = 'ok';
+
+  // ---------- a device forgets itself ----------
+  const bye = await call('/host/pair', { method: 'DELETE', token: T });
+  ok(bye.status === 200 && (await call('/host/state/db/sessions', { token: T })).status === 401 && !fae.tend.view().devices.some((d) => d.name === 'Windows (test)'), 'a device can unpair itself: its key stops working, and it is gone from her devices');
 } catch (e) {
   fail.push('FAIL threw: ' + (e && e.stack || e));
 } finally {

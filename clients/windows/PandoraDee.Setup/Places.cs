@@ -22,6 +22,7 @@ namespace PandoraDee.Setup
 
         /// <summary>A registry key of the person's own (HKCU), or its stand-in under the sandbox's key.</summary>
         public static string Key(string path) => Sandbox == null ? path : SandboxKey + "\\" + path;
+        public static void DeleteKey(string path) => Registry.CurrentUser.DeleteSubKeyTree(Key(path), false);
         public static RegistryKey Open(string path, bool write) => write ? Registry.CurrentUser.CreateSubKey(Key(path)) : Registry.CurrentUser.OpenSubKey(Key(path));
     }
 }

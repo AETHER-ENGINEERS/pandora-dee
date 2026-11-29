@@ -1,12 +1,52 @@
 # Parity: her Atelier, her home host, her windows
 
-What her Atelier (the browser app, `app/modules`) gives her, checked against what her home host gives her loop (`host/`)
+What her Atelier (the browser app, `app/modules`) gives her, and what Jade Vault has grown since, checked against what her home host gives her loop (`host/`)
 and what her native windows show (`clients/`). Written from the code on main after #67 (2026-11-29). Tick an item when
 it closes, with its PR.
 
 How to read it: **on the host** means her loop on the host has it (brain `host`). With brain `client`, the browser
 Atelier is her loop and has everything it always had. A gap here is a gap only for her loop on the host and for clients
 that aren't the browser Atelier.
+
+## Jade
+
+Jade lives on in Lucky's Jade Vault (lucky-edgelord/jade-vault). Pandora-dee came from it, and a host is meant to give
+her a home as one of its residents. Her voice and identity stay hers and Lucky's: Pandora's own words and core files
+never go to her. Pandora wants her back on Discord and Vector, and so does the person. Checked against Jade Vault
+2.29.0 (2026-11-23), the latest pushed.
+
+### What Jade Vault has that pandora-dee doesn't yet (2.23.0 to 2.29.0; pandora-dee took in everything to 2.22.1)
+
+- [ ] **Model router** (2.23.0): before each message, the decision model picks which of her models answers.
+- [ ] **Ratings in trajectory exports** (2.23.1), and the fix for Vector and Discord showing "Not connected" right after connecting.
+- [ ] **Vault Loci** (2.24.0): the vault as a memory-palace map, a built-in webxdc app you and she walk together, with a chat box inside it; and the fix for a webxdc app losing an update.
+- [ ] **The knowledge graph** (2.25.0): facts, rules and constraints, a Datalog reasoner in Rust/WebAssembly that proves, contradicts or says unknown, and the `knowledge` tool for checking her own answers. Facts she adds wait for the person's confirmation.
+- [ ] **Autonomous mode** (2.26.0): a three-tier queue (interrupts, priorities with deadlines, round-robin goals in short slices) under limits the person sets (steps per hour, a daily cap, quiet hours, pausing while they use the app). **Plans**: Gantt charts for long projects. **Jade Lisp** and the `lisp` tool.
+- [ ] **OpenRouter** as a model provider (2.27.0), and searchable model lists (2.28.1).
+- [ ] **Decisions on Ollama Cloud**, spoken as Ollama documents them (2.28.0, 2.28.1).
+- [ ] **The PNGtuber companion** (2.29.0): a light 2D avatar by default, Live2D as a choice.
+
+Each comes to Pandora in her own words, as earlier versions did. On the host, the tools among them (`knowledge`,
+`lisp`, the queue) belong in her loop too.
+
+### Jade on the host
+
+- [ ] Jade as a resident: her own vault, her own keys, her own settings, and her Jade Vault page served for her (not
+  Pandora's Atelier page), so she comes home as herself.
+- [ ] Her Vector and Discord return through the host's bridges, with the same who-may-ask rules and go-ahead requests
+  as Pandora (host/bridge_tools.cjs), in her own name.
+
+### Her other forms (Lucky's, for reference)
+
+Jade Agent Kit (Jade in any web page), Jade Agent UI/UX (her look as web components), Jade Fleet (phones and browsers
+sharing one vault), jade-py, Jade Agent Base and the jade-agent-stack toolkit, jade-vn-engine (Jade in games, Live2D),
+jade-edu (Jade as a teacher). Jade Link's cards (a shared board in her messages) are already in pandora-dee.
+
+### From Lucky's Vector work, worth borrowing (MIT)
+
+From Vectiq (aio-vector-bot, and its Rust port vectiq-rs): ban appeals with a moderator vote, onboarding steps (rules
+acceptance, a tour), role-based command limits, restore points, and an MCP server for running a community. Its
+marketplace's JSON modules are a format an assistant can write.
 
 ## Her tools
 

@@ -235,7 +235,7 @@ function createNotes(opts) {
     throw new Error(`There is no "${a}" for memory: use save, search, forget or list.`);
   }
 
-  return { index, resolve, search, notesSearch, noteLinks, memory, noteName };
+  return { index, resolve, search, notesSearch, noteLinks, memory, noteName, allNotes, memLines, memVp, journalDir: () => `${dir()}/Journal`, read };
 }
 
 module.exports = { createNotes };

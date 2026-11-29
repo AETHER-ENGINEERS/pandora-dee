@@ -721,6 +721,10 @@ function createResident(opts, shared) {
     // her tool servers (her mcp.json); servers the host starts, and header commands, need her hands (host_shell)
     mcp: (mcpClient = createMcp({ root, secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } }, mayRun: () => hostShell, log: event })),
     // her context: from her own settings (kept on the host since step 1), and her chat job's context size
+    // her settings and key file (vault_search's embedding model), the index's place, and her fleet if she's joined one
+    settings: () => state.lsAll().values.settings || {}, stateDir,
+    secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },
+    fleet: () => { const f = state.lsAll().values.jadeFleet; return f && typeof f === 'object' ? f : null; },
     context: () => { const st = state.lsAll().values.settings || {}; const ro = (models.state().roles || {}).chat || {}; return { numCtx: ro.numCtx || (models.state().options || {}).numCtx || st.numCtx, compactPct: st.compactPct, compactKeep: st.compactKeep, compactAuto: st.compactAuto }; },
   });
   // her playbooks and rituals: the engines her Atelier runs, on the host (host/engines.cjs)
@@ -861,7 +865,7 @@ function createResident(opts, shared) {
     },
   });
   visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
-  const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a) };
+  const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a), backup: (a) => engines.backup(a) };
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
   // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));

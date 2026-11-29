@@ -110,9 +110,9 @@ try {
   const until = async (tid, token) => { for (let i = 0; i < 60; i++) { const x = await call(`/host/chat/turn/${tid}?wait=5000`, { token }); if (x.state !== 'running') return x; } return null; };
   try {
     const tok = (await call('/host/pair', { method: 'POST', body: { pin: host.newPin(), name: 'test' } })).token;
-    let t = await call('/host/chat', { method: 'POST', token: tok, body: { text: 'what tools?' } });
+    let t = await call('/host/chat', { method: 'POST', token: tok, body: { text: 'what tools? (and can you schedule things?)' } });
     let d = await until(t.turn, tok);
-    ok(d && d.reply === 'I have: web_search,schedule,tasks', 'her loop on the host is offered all three');
+    ok(d && d.reply === 'I have: web_search,schedule,tasks', 'her loop on the host is offered all three (schedule when the message points at it, as her Atelier\'s tool router sends it)');
     t = await call('/host/chat', { method: 'POST', token: tok, body: { chat: t.chat, text: 'make a plan' } });
     d = await until(t.turn, tok);
     const s2 = fae.state.dbGet('session:' + t.chat).value;

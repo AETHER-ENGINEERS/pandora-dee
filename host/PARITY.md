@@ -76,14 +76,15 @@ marketplace's JSON modules are a format an assistant can write.
 - [x] **tasks**: her task list, kept with the chat she's in (host/her_tools.cjs).
 - [x] **bash**: her Atelier's own shell over her vault, loaded unchanged (host/shell.cjs): pipes, redirects, her JS applets, `search`, `tags`, `links`, `backlinks`, and `node` in a sandbox process of its own. `host_shell` is still the host's real shell, only when it's in her hands. Still to come: `python` (her Atelier's MicroPython) and the BusyBox WASM applets.
 - [x] **look**: a PNG, JPEG, GIF or WebP picture from her vault, up to 5 MB, shown to her model in the next message (host/look.cjs). Still to come: shrinking bigger pictures, SVG, and video frames (her Atelier draws them on a canvas; the host has none).
-- [ ] **vision**, **vault_search** (fleet): image description and meaning-based vault search.
+- [x] **vision**: `describe` with her own vision model (the Harbor's Vision job), and the fleet's `detect` and `classify` when she's joined to a fleet (host/vision.cjs).
+- [x] **vault_search**: her vault, her Memory.md and her journal searched by meaning, with her own embedding model, fused with a word ranking as her Atelier fuses them; by words, saying so, when her embedding model is off or not answering (host/meaning.cjs).
 - [x] **decide**: Ollaya's judgement when she has it on, her own chat model when not, saying which (host/her_tools.cjs).
 - [x] **note_links**: the link graph around a note (host/notes.cjs).
 - [ ] **open_note**: show a note on the person's screen. Needs a client to show it in, so it goes with the client work.
-- [ ] **backup**: her own backups (the host imports and exports, but she has no tool for it).
+- [x] **backup**: her Atelier's own backup tool (status, now, list; never restore), through her Atelier's code on the host (host/engines.cjs).
 - [x] **vector**, **discord**, **discord_history**, **notify_owner**: at her own permission level in each community, with who-may-ask enforced by the host and heavy actions waiting for her person (host/bridge_tools.cjs).
-- [ ] **list_mcp_resources**, **list_mcp_resource_templates**, **read_mcp_resource**: MCP resources.
-- [ ] **more_tools**: her Atelier loads seldom-used tools on demand to save context; the host sends every tool every time.
+- [x] **list_mcp_resources**, **list_mcp_resource_templates**, **read_mcp_resource**: her tool servers' resources, offered when a server has some; anything that isn't text is kept under /attachments/mcp (host/mcp_client.cjs).
+- [x] **more_tools**: her Atelier's tool router (host/tool_router.cjs): her core tools always, the seldom-used ones when the message points at them or she asks, sticky per chat, her `toolRouter` setting (auto, on, off). The host's own (list, chat_history, host_info, waiting_messages, away_notices) count as core here.
 
 ### On the host, but less than in her Atelier
 
@@ -92,7 +93,7 @@ marketplace's JSON modules are a format an assistant can write.
 - [x] **memory**: saves, searches (her journal too), forgets and lists (`read`/`append` still work).
 - [x] **notes_search**: ranks by name and text, finds `#tags`, and gives a vault overview on an empty query.
 
-Still to come: memory search by meaning (her Atelier's embeddings), with `vault_search`.
+Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs). Her Atelier's `embeddings` tool (her own collections in sqlite-vec) is still to come.
 
 ## Around her tools
 

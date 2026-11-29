@@ -4,8 +4,8 @@
 //
 // Her core tools, on the host:
 //   read, write, edit, list           her vault: real files in her home (never her own key files, never outside it)
-//   notes_search                      words in her notes
-//   memory                            her Memory.md: read it, or add to it
+//   notes_search                      ranked, #tags, and a vault overview on an empty query (host/notes.cjs)
+//   memory                            her Memory.md: save, search (her Journal too), forget, list (host/notes.cjs)
 //   chat_history                      her chats and branches, kept on the host (host/state.cjs)
 //   web_fetch                         a web page as text (http and https only)
 //   think                             a moment to think, kept in the trace
@@ -21,19 +21,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { runCodemode, codemodeDef } = require('./codemode.cjs');
 const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
+const { createNotes } = require('./notes.cjs');
 
 const MAX_ROUNDS = 12;
 const READ_MAX = 200 * 1024;
+const READ_LINES = 2000;
 const FETCH_MAX = 300 * 1024;
 
 const def = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 const TOOLS = [
-  def('read', 'Read a file in your vault (a path like /Notes/idea.md).', { path: { type: 'string' } }, ['path']),
+  def('read', `Read a file in your vault (a path like /Notes/idea.md). Up to ${READ_LINES} lines at a time; use offset and limit to page through a large file.`, { path: { type: 'string' }, offset: { type: 'number', description: 'Line to start from (1 is the first)' }, limit: { type: 'number', description: 'How many lines at most' } }, ['path']),
   def('write', 'Write a file in your vault, replacing it if it is there.', { path: { type: 'string' }, content: { type: 'string' } }, ['path', 'content']),
-  def('edit', 'Change part of a file in your vault: the exact text to find, and what to put instead.', { path: { type: 'string' }, find: { type: 'string' }, replace: { type: 'string' } }, ['path', 'find', 'replace']),
+  def('edit', 'Change part of a file in your vault by replacing exact text. oldText must be in the file exactly once (spaces and line breaks too): read the file first.', { path: { type: 'string' }, oldText: { type: 'string', description: 'The exact text to find' }, newText: { type: 'string', description: 'What to put instead' } }, ['path', 'oldText', 'newText']),
   def('list', 'List a folder in your vault.', { path: { type: 'string' } }),
-  def('notes_search', 'Find notes in your vault that contain some words.', { query: { type: 'string' } }, ['query']),
-  def('memory', 'Your Memory.md: read it, or add a line to it.', { action: { type: 'string', enum: ['read', 'append'] }, text: { type: 'string' } }, ['action']),
+  def('notes_search', 'Search the notes in your vault, ranked by note name and text. A query like "#project" lists the notes with that tag. An empty query gives an overview of your vault (how many notes, folders, tags, the most-linked notes). Search before making a note, so you do not make it twice.', { query: { type: 'string', description: 'Words to find, or a #tag; empty for the overview' }, limit: { type: 'number', description: 'How many at most (10 unless you say, 30 at most)' } }),
+  def('memory', 'Your long-term memory across chats, kept in your Memory.md (you see its end in your instructions every chat). save: remember one lasting fact (who someone is, how they like things, projects, people, decisions, anything you are asked to remember). search: look through your memory and your journal of past chats. forget: remove remembered lines with this text. list: all of your memory.', { action: { type: 'string', enum: ['save', 'search', 'forget', 'list'] }, text: { type: 'string', description: 'save: the fact, as one short sentence. search: words to look for. forget: the text of the memory to remove.' }, section: { type: 'string', enum: ['about', 'preferences', 'projects', 'notes'], description: 'save: where it belongs (notes unless you say)' } }, ['action']),
   def('chat_history', 'Search your past chats and branches for some words.', { query: { type: 'string' } }, ['query']),
   def('web_fetch', 'Read a web page as text.', { url: { type: 'string' } }, ['url']),
   def('think', 'Think something through before acting. Nothing happens but the thought.', { thought: { type: 'string' } }, ['thought']),
@@ -77,34 +79,35 @@ function createLoop(opts) {
     }
   }
   const vpOf = (full) => '/' + path.relative(root, full).split(path.sep).join('/');
+  const notes = createNotes({ root, isHers: opts.isHers, herDir });
 
   const run = {
-    read({ path: p }) { const f = at(p); const b = fs.readFileSync(f.full); return b.length > READ_MAX ? b.subarray(0, READ_MAX).toString('utf8') + '\n…(cut: the file goes on)' : b.toString('utf8'); },
+    read({ path: p, offset, limit }) {
+      const f = at(p); const b = fs.readFileSync(f.full);
+      if (!offset && !limit && b.length <= READ_MAX && b.toString('utf8').split('\n').length <= READ_LINES) return b.toString('utf8');
+      const L = b.toString('utf8').split('\n');
+      const off = Math.max(1, Math.floor(+offset) || 1); const lim = Math.max(1, Math.floor(+limit) || READ_LINES);
+      if (off > L.length) return `(the file has ${L.length} lines: nothing from line ${off})`;
+      let out = L.slice(off - 1, off - 1 + lim); let shown = off - 1 + out.length; let s = out.join('\n');
+      if (Buffer.byteLength(s) > READ_MAX) { let n = 0, k = 0; for (; k < out.length; k++) { n += Buffer.byteLength(out[k]) + 1; if (n > READ_MAX) break; } if (k === 0) { s = Buffer.from(out[0]).subarray(0, READ_MAX).toString('utf8') + '\n…(that line goes on)'; k = 1; } else s = out.slice(0, k).join('\n'); shown = off - 1 + k; }
+      if (shown < L.length) s += `\n\n[${L.length - shown} more lines. Use offset=${shown + 1} to go on.]`;
+      return s;
+    },
     write({ path: p, content }) { writable(); const f = at(p); fs.mkdirSync(path.dirname(f.full), { recursive: true }); fs.writeFileSync(f.full, String(content ?? '')); log('her.write', { path: f.vp }); return `Written: ${f.vp}`; },
-    edit({ path: p, find, replace }) {
-      writable(); const f = at(p); const t = fs.readFileSync(f.full, 'utf8'); const n = t.split(String(find)).length - 1;
-      if (!find || n === 0) throw new Error('That text is not in the file.');
-      if (n > 1) throw new Error(`That text is in the file ${n} times: give more of it, so it is found once.`);
-      fs.writeFileSync(f.full, t.replace(String(find), String(replace ?? ''))); log('her.edit', { path: f.vp }); return `Changed: ${f.vp}`;
+    edit({ path: p, oldText, newText, find, replace }) {
+      // oldText and newText, as her Atelier's; find and replace, as the host's first edit, still work
+      writable(); const f = at(p); const t = fs.readFileSync(f.full, 'utf8');
+      const o = String(oldText ?? find ?? ''), n = String(newText ?? replace ?? '');
+      if (!o) throw new Error('Give oldText: the exact text to change.');
+      const count = t.split(o).length - 1;
+      if (count === 0) throw new Error(`That text is not in ${f.vp}. oldText must match exactly, spaces and line breaks too: read the file and try again.`);
+      if (count > 1) throw new Error(`That text is in ${f.vp} ${count} times: give more of what's around it, so it is found once.`);
+      const i = t.indexOf(o); fs.writeFileSync(f.full, t.slice(0, i) + n + t.slice(i + o.length));
+      const line = t.slice(0, i).split('\n').length; log('her.edit', { path: f.vp }); return `Changed ${f.vp} (at line ${line}).`;
     },
     list({ path: p = '/' } = {}) { const f = at(p); return fs.readdirSync(f.full, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') && !(opts.isHers && opts.isHers(path.posix.join(f.vp, e.name)))).map((e) => (e.isDirectory() ? e.name + '/' : e.name)).sort().join('\n') || '(empty)'; },
-    notes_search({ query }) {
-      const q = String(query || '').toLowerCase().trim(); if (!q) throw new Error('Search for some words.');
-      const hits = [];
-      for (const full of walk(root)) {
-        if (!/\.md$/i.test(full) || hits.length >= 20) continue;
-        const vp = vpOf(full); if (opts.isHers && opts.isHers(vp)) continue;
-        let t = ''; try { t = fs.readFileSync(full, 'utf8'); } catch { continue; }
-        const i = t.toLowerCase().indexOf(q); if (i < 0 && !vp.toLowerCase().includes(q)) continue;
-        hits.push(`${vp}${i >= 0 ? ': …' + t.slice(Math.max(0, i - 60), i + 100).replace(/\s+/g, ' ') + '…' : ''}`);
-      }
-      return hits.length ? hits.join('\n') : 'No notes with those words.';
-    },
-    memory({ action, text }) {
-      const f = at(`/${herDir() ? herDir() + '/' : ''}Memory.md`);
-      if (action === 'append') { writable(); if (!String(text || '').trim()) throw new Error('Nothing to add.'); fs.mkdirSync(path.dirname(f.full), { recursive: true }); fs.appendFileSync(f.full, (fs.existsSync(f.full) && fs.readFileSync(f.full, 'utf8').endsWith('\n') ? '' : '\n') + String(text).trim() + '\n'); log('her.memory', {}); return 'Added to your Memory.md.'; }
-      try { return fs.readFileSync(f.full, 'utf8') || '(empty)'; } catch { return '(no Memory.md yet)'; }
-    },
+    notes_search(a) { return notes.notesSearch(a || {}); },
+    memory(a) { const r = notes.memory(a || {}, writable); if (/^(save|remember|add|forget|remove|delete|append)$/i.test(String((a && a.action) || ''))) log('her.memory', {}); return r; },
     chat_history({ query }) {
       const q = String(query || '').toLowerCase().trim(); if (!q || !opts.state) throw new Error('Search for some words.');
       const list = opts.state.dbGet('sessions').value || [];

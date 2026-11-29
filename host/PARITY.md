@@ -54,9 +54,9 @@ marketplace's JSON modules are a format an assistant can write.
 
 | Tool | On the host |
 |---|---|
-| read, write, edit, list | her vault, as real files in her home |
-| notes_search | words in her notes |
-| memory | read, append |
+| read, write, edit, list | her vault, as real files in her home; read pages, edit matches exactly once |
+| notes_search | ranked, #tags, a vault overview (host/notes.cjs) |
+| memory | save, search (her Journal too), forget, list (host/notes.cjs) |
 | chat_history | her chats and branches |
 | web_fetch | yes |
 | think | yes |
@@ -87,10 +87,12 @@ marketplace's JSON modules are a format an assistant can write.
 
 ### On the host, but less than in her Atelier
 
-- [ ] **read**: no paging (offset, limit) for large files.
-- [ ] **edit**: the host's takes `find`/`replace`; her Atelier's takes `oldText` and checks that it matches exactly once.
-- [ ] **memory**: the host's reads and appends; her Atelier's saves, searches (her journal too), forgets and lists.
-- [ ] **notes_search**: the host's finds words; her Atelier's ranks by name and text, finds `#tags`, and gives a vault overview on an empty query.
+- [x] **read**: pages through large files (offset, limit).
+- [x] **edit**: takes `oldText` and `newText` and checks the text is found exactly once (`find`/`replace` still work).
+- [x] **memory**: saves, searches (her journal too), forgets and lists (`read`/`append` still work).
+- [x] **notes_search**: ranks by name and text, finds `#tags`, and gives a vault overview on an empty query.
+
+Still to come: memory search by meaning (her Atelier's embeddings), with `vault_search`.
 
 ## Around her tools
 

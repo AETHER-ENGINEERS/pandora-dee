@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Her vault tools on the host, as full as in her Atelier** (`host/notes.cjs`): `read` pages through a large file
+  (`offset`, `limit`), `edit` replaces `oldText` found exactly once and says the line, `memory` saves a dated fact
+  under its section (once), searches her memory and her Journal, forgets and lists, and `notes_search` ranks by note
+  name and text, lists a `#tag`'s notes, and gives a vault overview (notes, links, folders, tags, the most linked) on
+  an empty query. The host's first shapes (`find`/`replace`, `read`/`append`) still work.
 - **Her Vector and Discord tools on the host, at her own permission level** (`host/bridge_tools.cjs`): `vector`,
   `discord`, `discord_history` and `notify_owner`, grown into running her communities where her roles allow: channels,
   categories, private channel access, permission overwrites, roles and admins, invites, nicknames, pins, threads,

@@ -66,6 +66,7 @@ namespace PandoraDee.Window
             // --say <text>: with --snapshot, say this first and wait for her answer
             // --vault <path>: open one of her notes in the vault view first (as when she shows it)
             // --attach <file>: with --say, attach this file to what is said
+            // --view <chats|vault|settings>: which view it opens on
             var s = Settings.Load(Arg("--profile"));
             // her own taskbar button: windows for two residents never group together
             try { SetCurrentProcessExplicitAppUserModelID("AetherEngineers.PandoraDee." + s.Profile); } catch { /* old Windows */ }
@@ -73,7 +74,7 @@ namespace PandoraDee.Window
             try { if (s.Options.TryGetValue("accent", out var a) && a is string hex) Resources["Accent"] = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)); } catch { /* the default */ }
             if (Arg("--host") != null) s.Host = Arg("--host");
             if (Arg("--resident") != null) s.Resident = Arg("--resident");
-            var w = new MainWindow(s, Arg("--snapshot"), Arg("--say"), Arg("--vault"), Arg("--attach"));
+            var w = new MainWindow(s, Arg("--snapshot"), Arg("--say"), Arg("--vault"), Arg("--attach"), Arg("--view"));
             MainWindow = w;
             w.Show();
         }

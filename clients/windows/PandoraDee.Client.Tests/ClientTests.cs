@@ -252,6 +252,42 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task Her_switches_model_and_settings_are_read_and_changed()
+    {
+        var status = "{\"napping\":false,\"model\":{\"attached\":false,\"kind\":\"auth\"},\"brain\":\"host\",\"you\":{\"place\":\"lan\",\"mayChange\":true}," +
+                     "\"switches\":{\"loop\":{\"name\":\"Agent loop\",\"wanted\":true,\"on\":false,\"why\":[\"no model\"]},\"heartbeat\":{\"name\":\"Heartbeat\",\"wanted\":false,\"on\":false,\"why\":[\"off since the model outage\",\"no model\"]}}," +
+                     "\"models\":{\"roles\":{\"chat\":{\"provider\":\"p1\",\"model\":\"m1\"},\"vision\":{\"provider\":\"p1\",\"model\":\"\"}},\"providers\":{\"p1\":{\"label\":\"Stand-in\"}},\"roleNames\":{\"chat\":\"Her turns\",\"vision\":\"Vision\"}}}";
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.RequestUri.AbsolutePath switch
+            {
+                "/host/status" => StandIn.Json(200, status),
+                "/host/her/settings" when r.Method.Method == "PATCH" => StandIn.Json(200, "{\"settings\":{\"storyOn\":true,\"compactPct\":90},\"mayChange\":true}"),
+                "/host/her/settings" => StandIn.Json(200, "{\"settings\":{\"storyOn\":false,\"compactPct\":85,\"toolRouter\":\"off\"},\"mayChange\":false}"),
+                "/host/model/check" => StandIn.Json(200, "{\"ok\":true}"),
+                _ => StandIn.Json(200, "{}"),
+            },
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var st = await c.Status();
+            Assert.False(st.ModelAttached); Assert.Equal("auth", st.ModelTrouble); Assert.True(st.MayChange);
+            Assert.Equal(("Agent loop", true, false, "no model"), (st.Switches[0].Name, st.Switches[0].Wanted, st.Switches[0].On, st.Switches[0].Why));
+            Assert.True(st.AnyOffByHost);
+            Assert.Equal(("Her turns", "m1 · Stand-in"), (st.Jobs[0].Name, st.Jobs[0].Model));
+            Assert.Equal("(the chat model)", st.Jobs[1].Model);
+            await c.SetSwitch("heartbeat", true);
+            Assert.Equal(("PATCH", "/host/settings"), (h.Seen[1].method, h.Seen[1].path)); Assert.Contains("\"switches\":{\"heartbeat\":true}", h.Seen[1].body);
+            await c.Resume(); Assert.Equal("/host/switches/resume", h.Seen[2].path);
+            Assert.True(await c.CheckModel());
+            var (her, may) = await c.HerSettings();
+            Assert.False(may); Assert.Equal(85.0, her["compactPct"]);
+            var back = await c.SetHerSettings(new Dictionary<string, object> { ["storyOn"] = true, ["compactPct"] = 90 });
+            Assert.Contains("\"compactPct\":90", h.Seen[5].body); Assert.Equal(true, back["storyOn"]);
+        }
+    }
+
+    [Fact]
     public async Task A_note_she_shows_comes_on_the_stream()
     {
         var h = new StandIn { Answer = (r, b) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"hello\":true}\n{\"kind\":\"show\",\"path\":\"/Garden/Lilacs.md\",\"mode\":\"edit\"}\n"))) } };

@@ -23,8 +23,8 @@ rep("activeProv === 'local' ? 'Config → Context window (num_ctx)'", "(activePr
 rep("setOllamaChip('ok', activeProv === 'local' ?", "setOllamaChip('ok', activeProv === 'local2' ? `${new URL(S.host2).host} · 2nd` : activeProv === 'local' ?")
 
 # settings: on by default in the fallback order (unticked), an address field, and in every provider list
-rep("fallbackOrder: ['local', 'llamacpp', 'cloud', 'groq', 'openai', 'aicord'],", "fallbackOrder: ['local', 'local2', 'llamacpp', 'cloud', 'groq', 'openai', 'aicord'], host2: '',")
-rep("...S.fallbacks, 'local', 'llamacpp', 'cloud', 'groq', 'openai', 'aicord'])]", "...S.fallbacks, 'local', 'local2', 'llamacpp', 'cloud', 'groq', 'openai', 'aicord'])]")
+rep("fallbackOrder: ['local', 'llamacpp', 'cloud', 'groq', 'openrouter', 'openai', 'aicord'],", "fallbackOrder: ['local', 'local2', 'llamacpp', 'cloud', 'groq', 'openrouter', 'openai', 'aicord'], host2: '',")
+rep("...S.fallbacks, 'local', 'llamacpp', 'cloud', 'groq', 'openrouter', 'openai', 'aicord'])]", "...S.fallbacks, 'local', 'local2', 'llamacpp', 'cloud', 'groq', 'openrouter', 'openai', 'aicord'])]")
 s = s.replace('<option value="local">Ollama on my computer</option>', '<option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option>')
 rep('          <div data-prov="llamacpp"><label class="lbl" for="sLcppHost">',
     '          <div data-prov="local2"><label class="lbl" for="sHost2">Second Ollama address</label><input id="sHost2" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>\n'

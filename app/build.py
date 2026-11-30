@@ -2109,6 +2109,46 @@ rep('[hidden]{display:none!important}', '[hidden]{display:none!important}\n' + "
 .aq-add,.aq-set{border:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:8px}.aq-add summary,.aq-set summary{cursor:pointer}
 .aq-add[open],.aq-set[open]{gap:8px}.aq-add>*+*,.aq-set>*+*{margin-top:8px}
 .aq-log{font-size:12px;padding:4px 0;border-bottom:1px solid var(--line);word-break:break-word}.aq-log span{color:var(--dim);font-family:var(--f-mono,monospace)}""")
+# ================= v2.27: OpenRouter, as a model provider and as a decision server =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('openrouter.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep("lcppKey: '', aicKey: '',", "lcppKey: '', aicKey: '', orKey: '',")
+rep("'groq', 'openai', 'aicord'],", "'groq', 'openrouter', 'openai', 'aicord'],")
+for _o in ('<option value="openai">OpenAI-compatible endpoint</option>', '<option value="openai">OpenAI-compatible</option>'):
+    assert s.count(_o) >= 1, _o
+    s = s.replace(_o, '<option value="openrouter">OpenRouter</option>' + _o)
+rep("""          <div data-prov="aicord"><label class="lbl" for="sAicKey">""", """          <div data-prov="openrouter"><label class="lbl" for="sOrKey">OpenRouter API key</label><input id="sOrKey" type="password" class="field mt-1" autocomplete="off" placeholder="sk-or-… from openrouter.ai/keys" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="aicord"><label class="lbl" for="sAicKey">""")
+rep("  aicord: 'Chat with your AICord", "  openrouter: 'Hundreds of models (Claude, GPT, Gemini, Llama, Qwen, DeepSeek…) behind one key, paid per token. The model list shows the models that can call tools. Model ids look like anthropic/claude-sonnet-4.5. The key stays on this device.',\n  aicord: 'Chat with your AICord")
+rep("S.aicKey = $('#sAicKey').value.trim();", "S.aicKey = $('#sAicKey').value.trim(); S.orKey = $('#sOrKey').value.trim();")
+rep("$('#sAicKey').value = S.aicKey || '';", "$('#sAicKey').value = S.aicKey || ''; $('#sOrKey').value = S.orKey || '';")
+rep("aicKey: $('#sAicKey')?.value.trim() || '',", "aicKey: $('#sAicKey')?.value.trim() || '', orKey: $('#sOrKey')?.value.trim() || '',")
+rep("'vecToken', 'aicKey', 'dcToken',", "'vecToken', 'aicKey', 'orKey', 'dcToken',")
+rep("openai (the OpenAI-compatible endpoint), aicord", "openrouter (model ids like openai/gpt-4o-mini), openai (the OpenAI-compatible endpoint), aicord")
+# ================= v2.28.1: decisions on Ollama and Ollama Cloud (docs.ollama.com/api/systemone); none on OpenRouter =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('ollama_decide.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep("const decName = () => S.decideProv === 'ollama' ? 'Ollama' : 'Ollaya';", "const decName = () => S.decideProv === 'ollama' ? 'Ollama' : S.decideProv === 'cloud' ? 'Ollama Cloud' : 'Ollaya';")
+rep("const ollayaBase = () => (S.decideProv === 'ollama' ?", "const ollayaBase = () => S.decideProv === 'cloud' ? OLC_BASE : (S.decideProv === 'ollama' ?")
+rep("const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; if (S.ollayaKey) h.Authorization = 'Bearer ' + S.ollayaKey; return h; };",
+    "const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; const k = S.decideProv === 'cloud' ? olcKey() : S.ollayaKey; if (k) h.Authorization = 'Bearer ' + k; return h; };")
+rep("async function ollayaFetch(path, init = {}) {", "async function ollayaFetch(path, init = {}) {\n  if (S.decideProv === 'ollama' || S.decideProv === 'cloud') return olDecideFetch(path, init);")
+rep('<option value="ollama">Ollama (0.35+)</option></select>', '<option value="ollama">Ollama (0.35+)</option><option value="cloud">Ollama Cloud (clef)</option></select>')
+rep("const decDraft = { ollaya: '', ollama: '' };", "const decDraft = { ollaya: '', ollama: '', cloud: '' };")
+rep("const decAddr = (p, v) => ({", "const decAddr = (p, v) => p === 'cloud' ? {} : ({")
+rep("$('#sDecideProv').onchange = () => { const other = $('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama'; decDraft[other] = $('#sOllayaHost').value.trim(); decFill(); };",
+    "let decPrev = null; $('#sDecideProv').onfocus = () => { decPrev = $('#sDecideProv').value; };\n$('#sDecideProv').onchange = () => { if (decPrev) decDraft[decPrev] = $('#sOllayaHost').value.trim(); decPrev = $('#sDecideProv').value; if (decPrev === 'cloud' && !$('#sOllayaModel').value) { $('#sOllayaModel').innerHTML = '<option>clef</option>'; } decFill(); };")
+rep("$('#sOllayaHost').placeholder = p === 'ollama' ?", "$('#sOllayaHost').closest('div').hidden = p === 'cloud'; $('#sOllayaKey').placeholder = p === 'cloud' ? 'blank: the Ollama Cloud key from Model provider' : 'optional'; $('#sOllayaHost').placeholder = p === 'ollama' ?")
+rep("'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b'", "(S.decideProv === 'cloud' ? 'Ollama Cloud listed no decision models for this key.' : S.decideProv === 'ollama' ? 'Connected, but no decision models are pulled yet. Run: ollama pull clef-flash' : 'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b')")
+
+# ================= v2.28.1: search in the model dropdowns =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('model_search.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep('[hidden]{display:none!important}', '[hidden]{display:none!important}\n' + """.ms-bg{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 12px}
+.ms-box{width:100%;max-width:560px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel,#0b0f14)}
+.ms-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line)}
+.ms-it{text-align:left;padding:10px 12px;font-size:14px;border-bottom:1px dashed var(--line);overflow-wrap:anywhere;background:none;color:inherit}
+.ms-it:hover,.ms-it:focus{background:rgba(255,255,255,.06);outline:none}
+.ms-on{color:var(--yl);font-weight:600}
+.ms-use{color:var(--ok,#34d399)}""")
+
 # ---------- v22: Pandora Dee's moving day: /Jade → /Pandora, flows → rituals; old paths still resolve ----------
 rep("    return '/' + out.join('/');\n  }\n  parent(p)", "    return pandoraPath('/' + out.join('/'));\n  }\n  parent(p)")
 s = s.replace('/* =====================================================================\n   BOOT', rd('migrate.js') + '\n/* =====================================================================\n   BOOT', 1)

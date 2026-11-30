@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **From Jade Vault 2.24.0 (merged from lucky-edgelord/jade-vault): Vault Loci,** a memory palace you and Pandora walk
+  together, as a built-in app (off until switched on, in Settings with her other switches; switched on, it puts the app
+  in Apps, its skill in /Pandora/skills and the `vault_map` tool in her hands). Hers is her Atelier: a room painted anew
+  for her, candlelit, with a strongbox, a workbench, shelves, a writing desk and a clock where Jade's server room has
+  racks and consoles, the same eleven places laid out on it, her name, and Jade's sprite in Pandora's purple. Jade's
+  own map stays as Lucky made it. Also from 2.24: a webxdc app sending two updates at once no longer loses one.
 - **From Jade Vault 2.23.0 and 2.23.1 (merged from lucky-edgelord/jade-vault):** the model router, where the decision
   model picks which of her models answers each message she's sent (Config → Decision models → Model router, off until
   switched on), working with her fallback models, which still move a turn it didn't route; ratings (👍/👎) and run info

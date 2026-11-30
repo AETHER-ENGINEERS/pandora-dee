@@ -44,11 +44,21 @@ rep("  const mode = S.toolRouter || 'auto';", "  const mode = S.toolRouter || 'o
 # 2.22: USB devices (the usb tool) start off here, with their own switch (Jade Vault has them on, with no box)
 rep("...USB_TOOL_DEFS.filter(() => S.usbOn !== false)", "...USB_TOOL_DEFS.filter(() => !!S.usbOn)")
 
+# ---------- 2.24: Vault Loci, off until switched on (Jade Vault installs it, its skill and its tool on first start) ----------
+rep("setTimeout(() => { seedVaultLoci().catch(e => console.warn('Vault Loci not installed', e)); vmSeedSkill(); }, 1800);",
+    "setTimeout(() => { if (!S.vaultLociOn) return; seedVaultLoci().catch(e => console.warn('Vault Loci not installed', e)); vmSeedSkill(); }, 1800);")
+# her skills are hers: in /Pandora/skills, written by her Atelier
+rep("const VM_SKILL_PATH = '/Jade/skills/vault-map/SKILL.md'", "const VM_SKILL_PATH = '/Pandora/skills/vault-map/SKILL.md'")
+# the map is her Atelier (app/tools/pandora_loci.mjs paints it so)
+rep("Walk the Vault Loci map (the memory palace of this vault you share with the user)", "Walk the Vault Loci map (the memory palace of your Atelier, which you share with the user)")
+rep("<!-- vault-map-skill v${VM_SKILL_VER}: written by Jade Vault; delete this line to keep your own edits -->", "<!-- vault-map-skill v${VM_SKILL_VER}: written by Pandora Dee; delete this line to keep your own edits -->")
+
 # ---------- the switches Jade Vault has no box for ----------
 rep("""        <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told""", """        <label class="flex items-center gap-2 text-sm" for="sLookOn"><input type="checkbox" id="sLookOn" class="accent-emerald-400 w-4 h-4"> Let Pandora look at images and videos in the Atelier (look) and run models on this device: .tflite (litert) and .onnx (onnx)</label>
         <label class="flex items-center gap-2 text-sm" for="sUsbOn"><input type="checkbox" id="sUsbOn" class="accent-emerald-400 w-4 h-4"> Let Pandora use USB devices you plug in and allow, one at a time (usb)</label>
         <label class="flex items-center gap-2 text-sm" for="sChatHistoryOn"><input type="checkbox" id="sChatHistoryOn" class="accent-emerald-400 w-4 h-4"> Let Pandora search and read your past chats (chat_history; needs memory on)</label>
         <label class="flex items-center gap-2 text-sm" for="sPlaybookOn"><input type="checkbox" id="sPlaybookOn" class="accent-emerald-400 w-4 h-4"> Playbooks: saved automations you approve, run without the model (adds the Playbooks tab, the playbook tool and playbook schedules)</label>
+        <label class="flex items-center gap-2 text-sm" for="sVaultLociOn"><input type="checkbox" id="sVaultLociOn" class="accent-emerald-400 w-4 h-4"> Vault Loci: a map of the Atelier as a memory palace, which you and Pandora walk together (installs the app in Apps, its skill, and the vault_map tool)</label>
         <label class="flex items-center gap-2 text-sm" for="sSkillRouterOn"><input type="checkbox" id="sSkillRouterOn" class="accent-emerald-400 w-4 h-4"> Skill router: with many skills, put only the ones that match the message in the prompt (find_skill for the rest)</label>
         <div><label class="lbl" for="sToolRouter">Tool router</label><select id="sToolRouter" class="field mt-1"><option value="off">Off: every tool that is on goes to the model</option><option value="auto">Auto: only when it saves a lot of context</option><option value="on">On: send the tools that match the message, more_tools for the rest</option></select></div>
         <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told""")

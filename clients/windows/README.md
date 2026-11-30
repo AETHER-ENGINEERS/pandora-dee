@@ -20,6 +20,10 @@ One codebase, two builds:
   tools she reaches for show as folded steps you can open, since their results may quote untrusted pages.
 - **Talking with her:** Enter sends (Shift+Enter starts a new line). Her loop on the host answers with her own SOUL,
   memory and tools. Each step arrives live as she works, and **Stop** stops her between steps.
+- **A chat itself:** **Edit** under one of your messages puts it back in the box: Send goes back to that message and
+  asks her again from there (what came after goes from this chat). **Retry** under her latest answer asks her again.
+  **Branch from here**, under any message, makes a new chat with everything up to it, to go on another way while the
+  first stays as it was. **Rename** and **Delete** are at the top of the chat.
 - **Her vault:** **Vault**, beside **Chats**, shows her folders and notes, the real ones in her home on the host. A
   note is drawn from Markdown, and **Edit** changes it as plain text. **Save** writes it back, unless someone changed it
   since it was opened: then nothing is written, and the window says so and keeps the text. **New note** makes one in

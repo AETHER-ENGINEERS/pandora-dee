@@ -199,6 +199,36 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task A_chat_is_edited_retried_branched_renamed_and_deleted()
+    {
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.RequestUri.AbsolutePath switch
+            {
+                "/host/chat/c1/edit" or "/host/chat/c1/retry" => StandIn.Json(202, "{\"turn\":\"t2\",\"chat\":\"c1\",\"state\":\"running\",\"steps\":0}"),
+                "/host/chat/c1/branch" => StandIn.Json(200, "{\"chat\":\"c7\",\"title\":\"Tea · branch\",\"messages\":3}"),
+                "/host/chat/c1" when r.Method == HttpMethod.Delete => StandIn.Json(409, "{\"error\":\"She's answering in this chat: stop that turn before deleting it.\"}"),
+                "/host/chat/c1" => StandIn.Json(200, "{\"chat\":\"c1\",\"title\":\"Tea, then\"}"),
+                _ => StandIn.Json(404, "{}"),
+            },
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var t = await c.Edit("c1", 2, "changed words");
+            Assert.True(t.Running); Assert.Equal("c1", t.Chat);
+            Assert.Equal(("POST", "/host/chat/c1/edit"), (h.Seen[0].method, h.Seen[0].path));
+            Assert.Contains("\"at\":2", h.Seen[0].body); Assert.Contains("\"text\":\"changed words\"", h.Seen[0].body);
+            Assert.Equal("t2", (await c.Retry("c1")).Id);
+            Assert.Equal("c7", await c.Branch("c1", 3));
+            Assert.Contains("\"upto\":3", h.Seen[2].body);
+            await c.Rename("c1", "Tea, then");
+            Assert.Equal(("PUT", "/host/chat/c1"), (h.Seen[3].method, h.Seen[3].path));
+            var e = await Assert.ThrowsAsync<HostException>(() => c.Delete("c1"));
+            Assert.Equal(409, e.Status); Assert.StartsWith("She's answering", e.Message);
+        }
+    }
+
+    [Fact]
     public async Task A_note_she_shows_comes_on_the_stream()
     {
         var h = new StandIn { Answer = (r, b) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"hello\":true}\n{\"kind\":\"show\",\"path\":\"/Garden/Lilacs.md\",\"mode\":\"edit\"}\n"))) } };

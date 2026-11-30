@@ -144,6 +144,8 @@ namespace PandoraDee.Window
         async Task Open(string id)
         {
             openChat = id; settings.LastChat = id ?? ""; try { settings.Save(); } catch { }
+            EndEdit(); EndRename();
+            ChatActions.Visibility = id == null ? Visibility.Collapsed : Visibility.Visible;
             if (id == null) { ChatTitle.Text = "A new chat"; Messages.ItemsSource = new List<Msg>(); return; }
             await ShowChat();
         }
@@ -155,7 +157,7 @@ namespace PandoraDee.Window
             {
                 var chat = await client.Chat(openChat);
                 if (chat == null) { await Open(null); return; }
-                ChatTitle.Text = chat.Title;
+                ChatTitle.Text = chat.Title; ChatActions.Visibility = Visibility.Visible;
                 var items = ChatView.Of(chat, settings.Opt("toolSteps", "folded"), settings.Opt("showThinking", true));
                 if (turn != null && turn.Chat == openChat) items.Add(new WorkingMsg { Text = "she's working…" });
                 var atEnd = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 40;
@@ -186,11 +188,20 @@ namespace PandoraDee.Window
         {
             var text = Input.Text.Trim();
             if (text.Length == 0 || turn != null || client == null) return;
+            var at = editAt; // changing one of the person's messages: back to it, and on from there
+            await Go(() => at.HasValue && openChat != null ? client.Edit(openChat, at.Value, text) : client.Say(text, openChat), true);
+        }
+
+        /// <summary>Start one of her turns (a message, an edit, a retry) and follow it to its end.</summary>
+        async Task Go(Func<Task<Turn>> start, bool clearInput)
+        {
+            if (turn != null || client == null) return;
             Note.Text = ""; SendButton.IsEnabled = false;
             try
             {
-                turn = await client.Say(text, openChat);
-                Input.Text = "";
+                turn = await start();
+                if (clearInput) Input.Text = "";
+                EndEdit();
                 if (openChat != turn.Chat) { openChat = turn.Chat; settings.LastChat = openChat; try { settings.Save(); } catch { } await RefreshChats(); }
                 StopButton.Visibility = Visibility.Visible;
                 await ShowChat();

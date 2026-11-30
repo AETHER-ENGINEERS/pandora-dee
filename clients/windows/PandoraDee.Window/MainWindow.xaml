@@ -8,13 +8,33 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextRenderingMode="ClearType">
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="Vis"/>
+    <!-- the small actions under a message: quiet until pointed at -->
+    <Style x:Key="Act" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="10,2,0,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button"><TextBlock x:Name="t" Text="{TemplateBinding Content}" Background="Transparent"/>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Foreground" Value="{StaticResource Accent}"/><Setter TargetName="t" Property="TextDecorations" Value="Underline"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <DataTemplate DataType="{x:Type local:PersonMsg}">
-      <Border Background="{StaticResource UserBubble}" CornerRadius="10" Padding="14,10" Margin="120,6,16,6" HorizontalAlignment="Right">
-        <StackPanel>
-          <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding By}" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+      <StackPanel Margin="120,6,16,6" HorizontalAlignment="Right">
+        <Border Background="{StaticResource UserBubble}" CornerRadius="10" Padding="14,10">
+          <StackPanel>
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding By}" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+          </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Content="Edit" Style="{StaticResource Act}" Click="EditMsg_Click" ToolTip="Change what you said and ask her again from here (what came after goes from this chat: branch first to keep it)"/>
+          <Button Content="Branch from here" Style="{StaticResource Act}" Click="BranchMsg_Click" ToolTip="A new chat with everything up to this message, to go on another way"/>
         </StackPanel>
-      </Border>
+      </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type local:HerMsg}">
       <StackPanel Margin="16,6,80,6">
@@ -22,6 +42,10 @@
           <TextBlock Text="{Binding Reasoning}" TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="13" Margin="16,4,0,4"/>
         </Expander>
         <local:MarkdownBox Markdown="{Binding Text}" Foreground="{StaticResource Ink}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <StackPanel Orientation="Horizontal" Margin="-10,0,0,0">
+          <Button Content="Retry" Style="{StaticResource Act}" Click="RetryMsg_Click" Visibility="{Binding Last, Converter={StaticResource Vis}}" ToolTip="Ask her again: her answer is said anew"/>
+          <Button Content="Branch from here" Style="{StaticResource Act}" Click="BranchMsg_Click" ToolTip="A new chat with everything up to her answer, to go on another way"/>
+        </StackPanel>
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type local:ToolMsg}">
@@ -143,11 +167,22 @@
         </Grid>
       </DockPanel>
       <DockPanel Grid.Column="1" x:Name="ChatMain">
-        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
-          <TextBlock x:Name="ChatTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="A new chat"/>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,10">
+          <DockPanel>
+            <StackPanel x:Name="ChatActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+              <Button x:Name="RenameButton" Content="Rename" Click="Rename_Click" Margin="8,0,0,0"/>
+              <Button x:Name="DeleteButton" Content="Delete" Click="Delete_Click" Margin="8,0,0,0" ToolTip="Delete this chat, from every device of hers"/>
+            </StackPanel>
+            <TextBox x:Name="RenameBox" Visibility="Collapsed" FontSize="15" KeyDown="RenameBox_KeyDown" LostFocus="RenameBox_LostFocus" ToolTip="Enter keeps the new name; Esc leaves it as it was"/>
+            <TextBlock x:Name="ChatTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="A new chat" VerticalAlignment="Center"/>
+          </DockPanel>
         </Border>
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,12" Background="{StaticResource Panel}">
           <DockPanel>
+            <DockPanel x:Name="EditBanner" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+              <Button Content="Cancel" DockPanel.Dock="Right" Click="CancelEdit_Click"/>
+              <TextBlock Text="Changing what you said: Send goes back to that message and asks her again from there." Foreground="{StaticResource Accent}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,0,0">
               <Button x:Name="StopButton" Content="Stop" Visibility="Collapsed" Click="Stop_Click" Margin="0,0,8,0"/>
               <Button x:Name="SendButton" Content="Send" Style="{StaticResource Solid}" Click="Send_Click"/>

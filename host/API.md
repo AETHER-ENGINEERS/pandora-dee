@@ -152,9 +152,13 @@ can offer them to her loop on the host. See `host/devices.cjs`:
 
 - `PUT /host/devices/offer` `{ tools: [definitions] }`;
 - `GET /host/devices/next?wait=25000` (a long poll for her next call);
-- `POST /host/devices/result` `{ id, ok, out }`.
+- `POST /host/devices/result` `{ id, ok, out, images?, imageTypes?, files? }`: `images` (base64, PNG, JPEG, GIF or WebP, 4 at
+  most) are shown to her model in the next message, as `look` shows pictures; `files` (`[{ name, type, data }]`, as with
+  a message's attachments) are kept in her vault under `/attachments/<day>/`, and she's told where.
 
-Only device tools travel this way. The client runs each call itself, with its own checks and the person's own yes.
+Only device tools travel this way: her Atelier's (`phone`, `screen`, `senses`, `sentry`, `usb`, `browser`, `ssh`,
+`litert`, `onnx`) and a computer's `desktop` (the Windows window's). The client runs each call itself, with its own
+checks and the person's own yes.
 
 ## Not for clients
 

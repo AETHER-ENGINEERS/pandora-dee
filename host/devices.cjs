@@ -6,6 +6,9 @@
 // there, with its own checks and the person's own yes where her Atelier asks for one, and sends back what happened.
 // Nothing is lost when she moves: the tools are the device's, and they go where the device goes. The host itself can
 // hold one too (her own browser on the host, host/browser.cjs): it is listed like a device, as "this host".
+// A computer's window (clients/windows) offers desktop: a notification there, and, with the person's yes each time,
+// the screen, its windows, the clipboard, a link opened, files the person picks. A device's answer can bring pictures
+// (shown to her model in the next message, as look shows them) and files (kept in her vault, as attachments are).
 //
 // The way between them is plain HTTP, so old devices can take part: a device offers its tools, then asks for its next
 // call (a long poll), and posts the answer. A device is here while it is asking (it always is, but for a moment between
@@ -15,13 +18,15 @@ const crypto = require('node:crypto');
 
 // the device tools her Atelier has (app/modules: phone_tool, screen_tool, world (senses, litert, onnx), sentry_tool, usb,
 // browser_tool, ssh_tool); only these travel this way
-const DEVICE_TOOLS = ['phone', 'screen', 'senses', 'sentry', 'usb', 'browser', 'ssh', 'litert', 'onnx'];
+const DEVICE_TOOLS = ['phone', 'screen', 'senses', 'sentry', 'usb', 'browser', 'ssh', 'litert', 'onnx', 'desktop'];
 const GONE_MS = 8000; // between one ask's end and the next
-const CALL_MS = { browser: 300000, ssh: 300000, litert: 300000, onnx: 300000 };
+const CALL_MS = { browser: 300000, ssh: 300000, litert: 300000, onnx: 300000, desktop: 300000 }; // (the person may be asked first)
+const PICTURES = 4, PICTURE_MAX = 7 * 1024 * 1024; // base64 of one, at most
+const PICTURE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const OUT_MAX = 200 * 1024;
 const RECENT = 30;
 
-/** opts: { log(kind, fields), trace(kind, fields), now? } */
+/** opts: { log(kind, fields), trace(kind, fields), now?, keep(files) → [{ path }] (files a device sends: kept in her vault) } */
 function createDevices(opts = {}) {
   const log = opts.log || (() => {}), trace = opts.trace || (() => {});
   const now = opts.now || Date.now;
@@ -73,20 +78,32 @@ function createDevices(opts = {}) {
     p.seen = Math.min(p.seen, now() - GONE_MS + 3000);
   }
   /** A device's page answers a call. */
-  function result(page, id, { ok, out }) {
+  function result(page, id, { ok, out, images, imageTypes, files }) {
     const w = waiting.get(id);
     if (!w || w.page !== page) return { ok: false };
     waiting.delete(id); clearTimeout(w.timer);
     const p = pages.get(page); if (p) p.seen = now();
     let text = typeof out === 'string' ? out : JSON.stringify(out ?? '');
     if (text.length > OUT_MAX) text = text.slice(0, OUT_MAX) + '\n…(cut: the device sent more)';
-    w.resolve({ ok: !!ok, out: text });
+    // pictures it sends: shown to her model (a few, of the kinds a model takes)
+    const pics = [], types = [];
+    (Array.isArray(images) ? images : []).slice(0, PICTURES).forEach((b, i) => {
+      const t = String((Array.isArray(imageTypes) && imageTypes[i]) || 'image/png');
+      if (typeof b === 'string' && b.length && b.length <= PICTURE_MAX && PICTURE_TYPES.has(t) && /^[A-Za-z0-9+/=]+$/.test(b.slice(0, 200))) { pics.push(b); types.push(t); }
+    });
+    // files it sends: kept in her vault, under /attachments/<day>/
+    let saved = [], keepErr = '';
+    if (ok && Array.isArray(files) && files.length) {
+      if (!opts.keep) keepErr = 'the host can\u2019t keep files from a device here';
+      else { try { saved = (opts.keep(files) || []).map((f) => f.path); } catch (e) { keepErr = e && e.message ? e.message : 'the files couldn\u2019t be kept'; } }
+    }
+    w.resolve({ ok: !!ok, out: text, images: pics, imageTypes: types, saved, keepErr });
     return { ok: true };
   }
   /** The devices that have a tool, the one seen last first. */
   const holders = (tool) => live().filter((p) => p.tools.some((t) => t.name === tool)).sort((a, b) => b.seen - a.seen);
   /** Her loop calls a device tool. → text (what the device said, or why it couldn't) */
-  async function call(tool, args = {}) {
+  async function call(tool, args = {}, ctx = null) {
     const a = { ...(args || {}) }; const named = String(a.device || '').trim(), want = named.toLowerCase(); delete a.device;
     const all = holders(tool);
     if (!all.length) return `None of your devices that can do ${tool} is here right now: it comes back when one that has it is open.`;
@@ -104,7 +121,15 @@ function createDevices(opts = {}) {
     recent.unshift({ tool, device: p.name, at, ok: r.ok, ms: now() - at }); recent.length = Math.min(recent.length, RECENT);
     log('devices.call', { tool, device: p.device, ok: r.ok });
     trace('her.device.result', { tool, device: p.device, ok: r.ok, out: String(r.out).slice(0, 4000) });
-    return r.ok ? `(${tool}, on ${p.name})\n${r.out}` : `Not done on ${p.name}: ${r.out}`;
+    if (!r.ok) return `Not done on ${p.name}: ${r.out}`;
+    let more = '';
+    if (r.images && r.images.length) {
+      if (ctx && Array.isArray(ctx.views)) { r.images.forEach((b, i) => ctx.views.push({ b64: b, mime: r.imageTypes[i], label: `${tool} on ${p.name}` })); more += `\n(The picture${r.images.length > 1 ? 's follow' : ' follows'} in the next message.)`; }
+      else more += '\n(It sent a picture, which can\u2019t be shown here.)';
+    }
+    if (r.saved && r.saved.length) more += `\nKept in your vault: ${r.saved.join(', ')}`;
+    if (r.keepErr) more += `\nThe files it sent weren't kept: ${r.keepErr}`;
+    return `(${tool}, on ${p.name})\n${r.out}${more}`;
   }
   /** Her loop's view: one tool per kind, from the device seen last, with which devices have it. */
   function defs() {

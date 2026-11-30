@@ -272,6 +272,9 @@
             <CheckBox x:Name="FlashBox" Content="The taskbar button glows when she answers while the window is behind others" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
             <CheckBox x:Name="LastChatBox" Content="Open the last chat again next time" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
             <CheckBox x:Name="MinimizedBox" Content="Start minimized" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
+            <CheckBox x:Name="LendBox" Foreground="{StaticResource Ink}" Margin="0,10,0,3" Click="WindowOption_Changed">
+              <TextBlock TextWrapping="Wrap" Text="Lend her this computer while this window is open: notifications and the clipboard, and, with your yes each time, the screen, its windows, links in your browser, and files you choose"/>
+            </CheckBox>
             <TextBlock Text="This window's options are kept on this computer, for this window only." TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0"/>
           </StackPanel>
         </ScrollViewer>

@@ -153,7 +153,7 @@ function createResident(opts, shared) {
   // stopped. Kept on the host, for the person to look at (the settings page shows it); never sent anywhere.
   const traceFile = path.join(stateDir, 'trace.jsonl');
   // her device tools: the devices that visit say what they have (host/devices.cjs)
-  const visiting = createDevices({ log: (k, f) => event(k, f), trace: (k, f) => trace(k, f) });
+  const visiting = createDevices({ log: (k, f) => event(k, f), trace: (k, f) => trace(k, f), keep: (files) => attach.save(files) }); // a device's files: kept as attachments are
   function trace(kind, fields = {}) {
     try { fs.appendFileSync(traceFile, JSON.stringify({ at: new Date().toISOString(), kind, ...fields }) + '\n'); } catch { /* as above */ }
   }
@@ -671,8 +671,9 @@ function createResident(opts, shared) {
             return send(res, 200, c || {});
           }
           if (p === '/host/devices/result' && req.method === 'POST') {
-            const b = JSON.parse(await readBody(req, 4 * 1048576) || '{}');
-            return send(res, 200, visiting.result(pageId, String(b.id || ''), { ok: b.ok, out: b.out }));
+            // an answer, with pictures (a screen) or files (ones the person picked) it may bring: 64 MB at most
+            const b = JSON.parse(await readBody(req, 64 * 1048576) || '{}');
+            return send(res, 200, visiting.result(pageId, String(b.id || ''), { ok: b.ok, out: b.out, images: b.images, imageTypes: b.imageTypes, files: b.files }));
           }
           if (p === '/host/devices/bye' && req.method === 'POST') { visiting.forget(pageId); return send(res, 200, { ok: true }); }
           return send(res, 405, { error: 'Not that way.' });
@@ -773,7 +774,7 @@ function createResident(opts, shared) {
   const people = createPeople({ root, settings: () => state.lsAll().values.settings || {} });
   const loop = createLoop({
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
-    devices: () => visiting.defs().map((def) => ({ def, run: (a) => visiting.call(def.function.name, a) })),
+    devices: () => visiting.defs().map((def) => ({ def, run: (a, ctx) => visiting.call(def.function.name, a, ctx) })),
     // names, not ranks: {{PERSON_NAME}} and the other labels filled in on the way to her model (host/people.cjs)
     root, chat: (role, req) => models.chat(role, people.fillRequest(req)), state,
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },

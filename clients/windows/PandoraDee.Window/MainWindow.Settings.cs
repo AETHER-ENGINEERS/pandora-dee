@@ -115,6 +115,7 @@ namespace PandoraDee.Window
                 FlashBox.IsChecked = settings.Opt("flashOnReply", true);
                 LastChatBox.IsChecked = settings.Opt("rememberLastChat", true);
                 MinimizedBox.IsChecked = settings.Opt("startMinimized", false);
+                LendBox.IsChecked = settings.Opt("lendDesktop", false);
             }
             finally { fillingOptions = false; }
         }
@@ -137,6 +138,8 @@ namespace PandoraDee.Window
             o["flashOnReply"] = FlashBox.IsChecked == true;
             o["rememberLastChat"] = LastChatBox.IsChecked == true;
             o["startMinimized"] = MinimizedBox.IsChecked == true;
+            o["lendDesktop"] = LendBox.IsChecked == true;
+            if (LendBox.IsChecked == true) StartLending(); else StopLending();
             Input.ToolTip = settings.Opt("enterSends", true) ? "Enter sends; Shift+Enter starts a new line" : "Ctrl+Enter sends; Enter starts a new line";
             try { settings.Save(); SettingsNote.Text = "This window's options are saved (its colour is everywhere the next time it opens)."; }
             catch (Exception ex) { SettingsNote.Text = $"This window's options couldn't be saved: {ex.Message}"; }

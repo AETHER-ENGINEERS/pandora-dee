@@ -5,6 +5,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFrameworks>net48;net10.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
+    <!-- the notification area (a notification of hers on this computer: desktop's notify) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>12</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>PandoraDee</AssemblyName>

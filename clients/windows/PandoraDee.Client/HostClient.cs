@@ -120,6 +120,16 @@ namespace PandoraDee.Client
         public bool AnyOffByHost => Switches.Any(x => !x.Wanted && x.Why.StartsWith("off since"));
     }
 
+    /// <summary>A call of hers to one of this device's tools: its id, the tool, and what she asked.</summary>
+    public sealed class DeviceCall { public string Id, Tool; public Dictionary<string, object> Args = new Dictionary<string, object>(); }
+    /// <summary>What this device answers a call with: words, and pictures or files it brings.</summary>
+    public sealed class DeviceAnswer
+    {
+        public bool Ok; public string Out = "";
+        public List<(string data, string type)> Images = new List<(string, string)>();
+        public List<Outgoing> Files = new List<Outgoing>();
+    }
+
     public sealed class HostClient : IDisposable
     {
         readonly HttpClient http, longHttp;
@@ -290,6 +300,30 @@ namespace PandoraDee.Client
         /// <summary>Change some of them; each is checked by the host, the rest are left as they are.</summary>
         public async Task<Dictionary<string, object>> SetHerSettings(Dictionary<string, object> patch, CancellationToken ct = default)
             => J.Obj(await Send(new HttpMethod("PATCH"), "/host/her/settings", patch, ct: ct).ConfigureAwait(false), "settings") ?? new Dictionary<string, object>();
+
+        // ---- this device's own tools, for her loop (host/API.md, "A device's own tools") ----
+        /// <summary>Say which tools this device has (their definitions). Returns the names the host took.</summary>
+        public async Task<List<string>> OfferTools(IList<object> tools, CancellationToken ct = default)
+            => J.List(await Send(HttpMethod.Put, "/host/devices/offer", J.O("tools", tools), ct: ct).ConfigureAwait(false), "tools").OfType<string>().ToList();
+        /// <summary>Her next call to this device, waiting up to waitMs for one; null when none came. Throws when the host
+        /// wants the tools offered again first (it forgot this window).</summary>
+        public async Task<DeviceCall> NextCall(int waitMs = 25000, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, $"/host/devices/next?wait={waitMs}", via: longHttp, ct: ct).ConfigureAwait(false);
+            if (J.Bool(o, "offer")) throw new HostException(409, "offer again");
+            var id = J.Str(o, "id"); if (id == null) return null;
+            return new DeviceCall { Id = id, Tool = J.Str(o, "tool", ""), Args = J.Obj(o, "args") ?? new Dictionary<string, object>() };
+        }
+        /// <summary>Answer one of her calls.</summary>
+        public async Task Answer(string id, DeviceAnswer a, CancellationToken ct = default)
+        {
+            var body = J.O("id", id, "ok", a.Ok, "out", a.Out ?? "");
+            if (a.Images.Count > 0) { body["images"] = a.Images.Select(x => (object)x.data).ToList(); body["imageTypes"] = a.Images.Select(x => (object)x.type).ToList(); }
+            if (a.Files.Count > 0) body["files"] = a.Files.Select(f => (object)J.O("name", f.Name, "type", f.Type ?? "", "data", Convert.ToBase64String(f.Data ?? new byte[0]))).ToList();
+            await Send(HttpMethod.Post, "/host/devices/result", body, via: longHttp, ct: ct).ConfigureAwait(false);
+        }
+        /// <summary>This window's tools go away (it closes, or the person stops lending them).</summary>
+        public async Task ByeTools(CancellationToken ct = default) => await Send(HttpMethod.Post, "/host/devices/bye", J.O(), ct: ct).ConfigureAwait(false);
 
         // ---- her vault ----
         static string Q(string path) => Uri.EscapeDataString(path ?? "/");

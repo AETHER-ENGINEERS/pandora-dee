@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her tools on a Windows computer:** the window can lend her `desktop` while it's open (off until the person turns it
+  on in Settings): a notification and the clipboard, and, with the person's yes each time, the screen (she sees it),
+  the open windows, a link in their browser, and files they choose (kept in her vault). A device's answer can now
+  bring pictures and files on the host.
 - **Settings in her Windows window:** her switches (and why each is off), her models job by job, the settings of hers
   the host uses (journal, Storybook, making chats fit, tool router, search by meaning, shell), and the window's own
   options, applied at once. New on the host: `/host/her/settings`, each key checked, from home only.

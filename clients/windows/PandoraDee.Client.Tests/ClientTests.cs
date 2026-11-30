@@ -288,6 +288,41 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task This_devices_tools_are_offered_called_and_answered()
+    {
+        var calls = 0;
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.RequestUri.AbsolutePath switch
+            {
+                "/host/devices/offer" => StandIn.Json(200, "{\"tools\":[\"desktop\"]}"),
+                "/host/devices/next" => ++calls == 1 ? StandIn.Json(200, "{\"id\":\"k1\",\"tool\":\"desktop\",\"args\":{\"action\":\"screenshot\"}}") : calls == 2 ? StandIn.Json(200, "{}") : StandIn.Json(200, "{\"offer\":true}"),
+                _ => StandIn.Json(200, "{\"ok\":true}"),
+            },
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var took = await c.OfferTools(new List<object> { J.O("type", "function", "function", J.O("name", "desktop")) });
+            Assert.Equal("desktop", took.Single());
+            Assert.Equal("PUT", h.Seen[0].method); Assert.Equal(c.Page, h.Seen[0].page);
+            var call = await c.NextCall(2000);
+            Assert.Equal(("k1", "desktop", "screenshot"), (call.Id, call.Tool, (string)call.Args["action"]));
+            Assert.Equal("/host/devices/next?wait=2000", h.Seen[1].path);
+            Assert.Null(await c.NextCall(2000)); // none came
+            var again = await Assert.ThrowsAsync<HostException>(() => c.NextCall(2000)); // the host forgot it: offer again
+            Assert.Equal(409, again.Status);
+            var a = new DeviceAnswer { Ok = true, Out = "The screen." };
+            a.Images.Add(("AQID", "image/jpeg"));
+            a.Files.Add(new Outgoing { Name = "list.txt", Type = "text/plain", Data = new byte[] { 112 } });
+            await c.Answer("k1", a);
+            var body = h.Seen[4].body;
+            Assert.Contains("\"id\":\"k1\"", body); Assert.Contains("\"images\":[\"AQID\"]", body); Assert.Contains("\"imageTypes\":[\"image/jpeg\"]", body);
+            Assert.Contains("\"files\":[{\"name\":\"list.txt\",\"type\":\"text/plain\",\"data\":\"cA==\"}]", body);
+            await c.ByeTools(); Assert.Equal("/host/devices/bye", h.Seen[5].path);
+        }
+    }
+
+    [Fact]
     public async Task A_note_she_shows_comes_on_the_stream()
     {
         var h = new StandIn { Answer = (r, b) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"hello\":true}\n{\"kind\":\"show\",\"path\":\"/Garden/Lilacs.md\",\"mode\":\"edit\"}\n"))) } };

@@ -37,6 +37,11 @@ One codebase, two builds:
   hers that the host uses (her journal and Storybook, how long chats are made to fit, her tool router, search by
   meaning, her shell's commands), and this window's own options, used at once and kept on this computer. From
   outside the house's network or the tailnet it shows her things and says they can't be changed from there.
+- **Lending her this computer** (Settings → This window, off until you turn it on): while the window is open, her loop
+  can use `desktop` here. A notification, and text put on the clipboard, happen without asking. Seeing the screen, the
+  open windows' titles or the clipboard, opening a link in your browser, and files she asks for each ask you first, every
+  time, saying what she asks for (files are only the ones you choose, and are kept in her vault). The screen is sent to
+  her shrunk to 1568 px, with this window out of the way.
 - **Live:** it watches the host's stream of changes, so what another device says shows up here as it happens. If the
   stream drops, it opens it again, and asks after her turn in the meantime.
 

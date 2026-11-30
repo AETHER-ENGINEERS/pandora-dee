@@ -35,7 +35,7 @@ namespace PandoraDee.Window
             if (!s.Opt("enterSends", true)) Input.ToolTip = "Ctrl+Enter sends; Enter starts a new line";
             if (s.Opt("startMinimized", false) && snapshot == null) WindowState = WindowState.Minimized;
             Loaded += async (_, __) => await Start();
-            Closed += (_, __) => { watching?.Cancel(); client?.Dispose(); };
+            Closed += (_, __) => { StopLending(); if (tray != null) { tray.Visible = false; tray.Dispose(); } watching?.Cancel(); client?.Dispose(); };
         }
 
         async Task Start()
@@ -44,12 +44,14 @@ namespace PandoraDee.Window
             try { client = new HostClient(settings.Host, settings.Resident, settings.Token); }
             catch (Exception e) { ShowPair(e.Message); await Snap(); return; }
             await ShowChats();
+            StartLending(); // this computer's tools, if the person lends them
             if (viewFirst == "settings") { ShowView("settings"); FillWindowOptions(); await LoadSettings(); }
             else if (viewFirst == "vault") await ShowVault();
             if (showFirst != null) await OnShow(new Change { Kind = "show", Path = showFirst });
             if (snapshot != null)
             {
                 if (attachFirst != null) AddFiles(new[] { attachFirst });
+                if (lending != null) await Task.WhenAny(lentOnce.Task, Task.Delay(5000)); // her tools on this computer, offered first
                 if (sayFirst != null) { Input.Text = sayFirst; await SendNow(); for (var i = 0; i < 120 && turn != null; i++) await Task.Delay(500); }
                 await Snap();
             }
@@ -92,6 +94,7 @@ namespace PandoraDee.Window
                 client?.Dispose(); client = c;
                 PinBox.Text = "";
                 await ShowChats();
+                StartLending();
             }
             catch (Exception ex) { PairNote.Text = ex.Message; }
             finally { PairButton.IsEnabled = true; }

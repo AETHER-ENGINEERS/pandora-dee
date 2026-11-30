@@ -78,7 +78,8 @@ function createRuntime(opts) {
   async function callModel(messages, why, ...sw) { return callModelWith({}, messages, why, ...sw); }
   async function callModelWith(extra, messages, why, ...sw) {
     need(why, 'loop', ...sw);
-    trace('model.request', { why, messages });
+    // pictures go to her model, not into the trace: it says how many
+    trace('model.request', { why, messages: messages.map((m) => (Array.isArray(m.images) && m.images.length ? { ...m, images: `[${m.images.length} picture${m.images.length > 1 ? 's' : ''}]` } : m)) });
     try {
       const reply = String(await opts.model({ messages, why, ...extra }));
       trace('model.reply', { why, text: reply });
@@ -98,9 +99,9 @@ function createRuntime(opts) {
     for (const m of list) { const k = `${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge} from ${m.from || 'someone'}`; by.set(k, (by.get(k) || 0) + 1); }
     return `${list.length} message${list.length === 1 ? '' : 's'} came while you were away and ${list.length === 1 ? 'is' : 'are'} waiting for you: ${[...by].map(([k, n]) => `${k}${n > 1 ? ` (${n})` : ''}`).join(', ')}. Look at them with waiting_messages whenever you choose.`;
   }
-  async function turn({ text, from = 'client', history = [], onStep, signal, scope, note }) {
+  async function turn({ text, from = 'client', history = [], onStep, signal, scope, note, images, imageTypes }) {
     const n = notice();
-    return callModelWith({ onStep, signal, scope }, [...(n ? [{ role: 'system', content: n }] : []), ...(note ? [{ role: 'system', content: note }] : []), ...history, { role: 'user', content: String(text) }], `turn:${from}`);
+    return callModelWith({ onStep, signal, scope }, [...(n ? [{ role: 'system', content: n }] : []), ...(note ? [{ role: 'system', content: note }] : []), ...history, { role: 'user', content: String(text), ...(Array.isArray(images) && images.length ? { images, imageTypes } : {}) }], `turn:${from}`);
   }
   /** Who is talking, for her: their name, who they are to her, and where. */
   function whoNote(m, role) {

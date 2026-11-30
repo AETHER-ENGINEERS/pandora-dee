@@ -11,7 +11,7 @@ namespace PandoraDee.Window
 {
     public abstract class Msg { }
     /// <summary>What the person said. At: its place in the chat (to edit it, or branch from it).</summary>
-    public sealed class PersonMsg : Msg { public string Text { get; set; } public string By { get; set; } public int At { get; set; } }
+    public sealed class PersonMsg : Msg { public string Text { get; set; } public string By { get; set; } public int At { get; set; } public List<Attachment> Files { get; set; } = new List<Attachment>(); public bool HasFiles => Files.Count > 0; public bool HasText => !string.IsNullOrWhiteSpace(Text); }
     /// <summary>What she said. Upto: how much of the chat a branch from here keeps; Last: her latest answer (Retry).</summary>
     public sealed class HerMsg : Msg { public string Text { get; set; } public string Reasoning { get; set; } public bool HasReasoning => !string.IsNullOrWhiteSpace(Reasoning); public int Upto { get; set; } public bool Last { get; set; } }
     /// <summary>A tool she reached for, and what it gave back (shown folded; it may quote untrusted pages).</summary>
@@ -31,7 +31,7 @@ namespace PandoraDee.Window
             for (var i = 0; i < chat.Messages.Count; i++)
             {
                 var m = chat.Messages[i];
-                if (m.Role == "user") list.Add(new PersonMsg { Text = m.Content, By = m.Via ?? "", At = i });
+                if (m.Role == "user") list.Add(new PersonMsg { Text = m.Attachments.Count > 0 && (m.Display ?? "").StartsWith("\U0001F4CE ") ? "" : m.Display ?? m.Content, By = m.Via ?? "", At = i, Files = m.Attachments });
                 else if (m.Role == "assistant")
                 {
                     if (!string.IsNullOrEmpty(m.Error)) { list.Add(new NoteMsg { Text = m.Error }); continue; }

@@ -29,11 +29,26 @@ namespace PandoraDee.Client
 
     public sealed class ToolCall { public string Name, Id; public object Arguments; }
 
+    /// <summary>A file that came with a message: its name, where it was saved in her vault, and its kind (image, text, pdf, file).</summary>
+    public sealed class Attachment
+    {
+        public string Name { get; set; }
+        public string Path { get; set; }
+        public string Kind { get; set; }
+        public double Size { get; set; }
+        public string Icon => Kind == "image" ? "\U0001F5BC" : Kind == "text" ? "\U0001F4DD" : Kind == "pdf" ? "\U0001F4D1" : "\U0001F4CE";
+    }
+    /// <summary>A file to send with a message.</summary>
+    public sealed class Outgoing { public string Name, Type; public byte[] Data; }
+
     /// <summary>One message in a chat, in her Atelier's own shape.</summary>
     public sealed class ChatMessage
     {
         public string Role, Content, ToolName, For, Error, Via, Thinking, Model;
+        /// <summary>What the person said, as they said it (Content also carries what was attached, for her).</summary>
+        public string Display;
         public List<ToolCall> ToolCalls = new List<ToolCall>();
+        public List<Attachment> Attachments = new List<Attachment>();
         public double T;
         /// <summary>A tool's result that was an error (_err).</summary>
         public bool ToolFailed;
@@ -41,6 +56,8 @@ namespace PandoraDee.Client
         {
             Role = J.Str(m, "role", ""), Content = J.Str(m, "content", ""), ToolName = J.Str(m, "tool_name"), For = J.Str(m, "_for"),
             Error = J.Str(m, "_error"), Via = J.Str(m, "via"), Thinking = J.Str(m, "thinking"), Model = J.Str(m, "model"), T = J.Num(m, "t"), ToolFailed = J.Bool(m, "_err"),
+            Display = J.Str(m, "display"),
+            Attachments = J.List(m, "attachments").Select(a => new Attachment { Name = J.Str(a, "name", "a file"), Path = J.Str(a, "path", ""), Kind = J.Str(a, "kind", "file"), Size = J.Num(a, "size") }).ToList(),
             ToolCalls = J.List(m, "tool_calls").Select(c => new ToolCall { Name = J.Str(J.Get(c, "function"), "name", "a tool"), Arguments = J.Get(J.Get(c, "function"), "arguments"), Id = J.Str(c, "_id") }).ToList(),
         };
     }
@@ -184,6 +201,14 @@ namespace PandoraDee.Client
         /// <summary>Say something to her, in a chat (or a new one when chat is null).</summary>
         public async Task<Turn> Say(string text, string chat = null, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Post, "/host/chat", J.O("text", text, "chat", chat), ct: ct).ConfigureAwait(false));
+        /// <summary>Say something to her with files attached (10 at most, 25 MB each): they're saved in her vault, text files
+        /// are put in the message, and pictures are shown to her model.</summary>
+        public async Task<Turn> Say(string text, string chat, IList<Outgoing> files, CancellationToken ct = default)
+        {
+            if (files == null || files.Count == 0) return await Say(text, chat, ct).ConfigureAwait(false);
+            var list = files.Select(f => (object)J.O("name", f.Name, "type", f.Type ?? "", "data", Convert.ToBase64String(f.Data ?? new byte[0]))).ToList();
+            return Turn.From(await Send(HttpMethod.Post, "/host/chat", J.O("text", text ?? "", "chat", chat, "files", list), via: longHttp, ct: ct).ConfigureAwait(false));
+        }
         /// <summary>The turn as it stands; with waitMs, once it has more than seenSteps steps, or ends (up to 30 s).</summary>
         public async Task<Turn> TurnNow(string turn, int waitMs = 0, int seenSteps = 0, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Get, $"/host/chat/turn/{Uri.EscapeDataString(turn)}?wait={waitMs}&steps={seenSteps}", via: longHttp, ct: ct).ConfigureAwait(false));

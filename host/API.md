@@ -45,7 +45,7 @@ Her chats are kept on the host, one copy for every device, in her Atelier's own 
 |---|---|
 | `GET /host/state/db/sessions` | Her chat list: `{ value: [{ id, title, updated }], rev, exists }`, newest first |
 | `GET /host/state/db/session:<id>` | One chat: `{ value: { id, title, messages: [...], created, updated }, rev, exists }` |
-| `POST /host/chat` `{ text, chat?, title? }` | Say something to her, in a chat or a new one (`title` names a new one; else its first words). → `202 { turn, chat, state: "running", steps: 0 }` |
+| `POST /host/chat` `{ text, chat?, title?, files? }` | Say something to her, in a chat or a new one (`title` names a new one; else its first words). → `202 { turn, chat, state: "running", steps: 0 }`. `files`: `[{ name, type, data (base64) }]`, 10 at most, 25 MB each, 64 MB in all: see **Attachments** below. |
 | `GET /host/chat/turn/<turn>?wait=<ms>&steps=<n>` | The turn as it stands: `{ turn, chat, state, steps, reply?, error? }`. With `wait` (up to 30000), it answers once something changes: a new step (more than `steps`), or the turn's end. A turn is kept for an hour after it ends. |
 | `POST /host/chat/turn/<turn>/stop` | Stop it. She stops between steps, and the chat says so. |
 | `POST /host/chat/<chat>/edit` `{ at, text }` | Change one of the person's messages (`at`: its place in the chat) and go on from there, as her Atelier's edit does: what came after it is gone from this chat (branch first to keep it), and her turn starts → `202` as `POST /host/chat`. Her journal reads that part again. |
@@ -65,9 +65,17 @@ Her chats are kept on the host, one copy for every device, in her Atelier's own 
 - **Her loop must be on the host.** While it runs in her Atelier (her `brain` is `client`), a chat turn is 409, saying
   so; the keeper moves it at her well in the Harbor.
 
+**Attachments.** Files sent with a message are saved in her vault under `/attachments/YYYY-MM-DD/` (never over a file
+that's there; a name like one of her key files is refused). As in her Atelier, the message tells her what came: a text
+file's words are in it (8000 characters each, 16000 in all), a picture (PNG, JPEG, GIF or WebP up to 5 MB) is shown to
+her model with it, and a PDF or anything else is named, with where it was saved. Editing or retrying a message keeps its
+files.
+
 **Messages** in a chat, in order:
 
-- `{ role: "user", content, t, via? }`: what someone said (`via`: the device it came from).
+- `{ role: "user", content, t, via?, display?, attachments? }`: what someone said (`via`: the device it came from).
+  With files, `content` is what she reads (their words included), `display` what the person said, and `attachments`
+  `[{ name, type, size, path, kind }]` (kind: `image`, `text`, `pdf` or `file`).
 - `{ role: "assistant", content, model?, t, tool_calls?: [{ function: { name, arguments }, _id }], thinking? }`: what
   she said, and the tools she reached for in that step.
 - `{ role: "tool", tool_name, content, _for, _err? }`: what a tool gave back. `_for` is the `_id` of the call it

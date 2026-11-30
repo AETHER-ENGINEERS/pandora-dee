@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Attachments, from her windows:** pictures and files go with a message (the window's 📎, a picture pasted, files
+  dropped), are saved in her vault under /attachments/<day>/, and are put in the message as her Atelier puts them:
+  text read in, pictures shown to her model. Editing or retrying a message keeps its files.
 - **Editing and branching chats, from her windows:** change something you said and ask her again from there, retry
   her latest answer, branch a chat from any message into a new one (the first stays as it was), rename and delete
   chats: new chat calls on the host (host/API.md, "Her chats"), and the buttons in her Windows window.

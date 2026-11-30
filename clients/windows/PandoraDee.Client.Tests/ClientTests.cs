@@ -229,6 +229,29 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task Files_go_with_a_message_and_come_back_as_attachments()
+    {
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.Method == HttpMethod.Post
+                ? StandIn.Json(202, "{\"turn\":\"t3\",\"chat\":\"c2\",\"state\":\"running\",\"steps\":0}")
+                : StandIn.Json(200, "{\"value\":{\"id\":\"c2\",\"title\":\"A leaf\",\"messages\":[{\"role\":\"user\",\"content\":\"what is this?\\n\\n[Attached: 1 file, saved in the vault]\",\"display\":\"what is this?\",\"attachments\":[{\"name\":\"leaf.png\",\"type\":\"image/png\",\"size\":70,\"path\":\"/attachments/2026-11-30/leaf.png\",\"kind\":\"image\"}]}]},\"rev\":1}"),
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var t = await c.Say("what is this?", null, new List<Outgoing> { new Outgoing { Name = "leaf.png", Type = "image/png", Data = new byte[] { 1, 2, 3 } } });
+            Assert.True(t.Running);
+            Assert.Contains("\"files\":[{\"name\":\"leaf.png\",\"type\":\"image/png\",\"data\":\"AQID\"}]", h.Seen[0].body);
+            var x = await c.Chat("c2");
+            var m = x.Messages[0];
+            Assert.Equal("what is this?", m.Display);
+            Assert.Equal(("leaf.png", "/attachments/2026-11-30/leaf.png", "image"), (m.Attachments[0].Name, m.Attachments[0].Path, m.Attachments[0].Kind));
+            await c.Say("no files", null, new List<Outgoing>());
+            Assert.DoesNotContain("\"files\":", h.Seen[2].body); // none attached: an ordinary message
+        }
+    }
+
+    [Fact]
     public async Task A_note_she_shows_comes_on_the_stream()
     {
         var h = new StandIn { Answer = (r, b) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"hello\":true}\n{\"kind\":\"show\",\"path\":\"/Garden/Lilacs.md\",\"mode\":\"edit\"}\n"))) } };

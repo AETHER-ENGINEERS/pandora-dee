@@ -10,8 +10,10 @@ using PandoraDee.Client;
 namespace PandoraDee.Window
 {
     public abstract class Msg { }
-    public sealed class PersonMsg : Msg { public string Text { get; set; } public string By { get; set; } }
-    public sealed class HerMsg : Msg { public string Text { get; set; } public string Reasoning { get; set; } public bool HasReasoning => !string.IsNullOrWhiteSpace(Reasoning); }
+    /// <summary>What the person said. At: its place in the chat (to edit it, or branch from it).</summary>
+    public sealed class PersonMsg : Msg { public string Text { get; set; } public string By { get; set; } public int At { get; set; } }
+    /// <summary>What she said. Upto: how much of the chat a branch from here keeps; Last: her latest answer (Retry).</summary>
+    public sealed class HerMsg : Msg { public string Text { get; set; } public string Reasoning { get; set; } public bool HasReasoning => !string.IsNullOrWhiteSpace(Reasoning); public int Upto { get; set; } public bool Last { get; set; } }
     /// <summary>A tool she reached for, and what it gave back (shown folded; it may quote untrusted pages).</summary>
     public sealed class ToolMsg : Msg { public string Line { get; set; } public string Text { get; set; } public bool Open { get; set; } }
     public sealed class NoteMsg : Msg { public string Text { get; set; } }
@@ -26,13 +28,14 @@ namespace PandoraDee.Window
             var list = new List<Msg>();
             if (chat == null) return list;
             var results = chat.Messages.Where(m => m.Role == "tool" && m.For != null).GroupBy(m => m.For).ToDictionary(g => g.Key, g => g.Last());
-            foreach (var m in chat.Messages)
+            for (var i = 0; i < chat.Messages.Count; i++)
             {
-                if (m.Role == "user") list.Add(new PersonMsg { Text = m.Content, By = m.Via ?? "" });
+                var m = chat.Messages[i];
+                if (m.Role == "user") list.Add(new PersonMsg { Text = m.Content, By = m.Via ?? "", At = i });
                 else if (m.Role == "assistant")
                 {
                     if (!string.IsNullOrEmpty(m.Error)) { list.Add(new NoteMsg { Text = m.Error }); continue; }
-                    if (!string.IsNullOrWhiteSpace(m.Content) || (showThinking && !string.IsNullOrWhiteSpace(m.Thinking))) list.Add(new HerMsg { Text = m.Content, Reasoning = showThinking ? m.Thinking : null });
+                    if (!string.IsNullOrWhiteSpace(m.Content) || (showThinking && !string.IsNullOrWhiteSpace(m.Thinking))) list.Add(new HerMsg { Text = m.Content, Reasoning = showThinking ? m.Thinking : null, Upto = i + 1 });
                     if (toolSteps == "hidden") continue;
                     foreach (var c in m.ToolCalls)
                     {
@@ -43,6 +46,9 @@ namespace PandoraDee.Window
                 else if (m.Role == "tool" && toolSteps != "hidden" && (m.For == null || !chat.Messages.Any(x => x.ToolCalls.Any(c => c.Id == m.For))))
                     list.Add(new ToolMsg { Line = $"✓ {m.ToolName}", Text = m.Content });
             }
+            // her latest answer, if nothing was said after it: Retry asks her again
+            var lastHer = list.OfType<HerMsg>().LastOrDefault();
+            if (lastHer != null && !list.Skip(list.IndexOf(lastHer) + 1).OfType<PersonMsg>().Any()) lastHer.Last = true;
             return list;
         }
 

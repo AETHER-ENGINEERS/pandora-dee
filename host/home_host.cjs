@@ -593,6 +593,23 @@ function createResident(opts, shared) {
         if (t.state === 'running') { t.ctl.abort(); event('chat.turn.stopped', { chat: t.chat, device: dev.id }); }
         return send(res, 200, turnView(t));
       }
+      // a chat itself: edit a message of the person's and go on from there, retry her last answer, branch, rename, delete
+      const ck = /^\/host\/chat\/([A-Za-z0-9_-]{1,64})(?:\/(edit|retry|branch))?$/.exec(p);
+      if (ck && ck[1] !== 'turn') {
+        const sid = ck[1]; let b = {};
+        if (req.method === 'POST' || req.method === 'PUT') { try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}') || {}; } catch { return send(res, 400, { error: 'Not JSON.' }); } }
+        if (ck[2] === 'edit' && req.method === 'POST') { const r = await chatTurn({ chat: sid, at: b.at, text: b.text }, dev.name); return send(res, r.status, r.body); }
+        if (ck[2] === 'retry' && req.method === 'POST') {
+          const sess = sessionOf(sid); if (!sess) return send(res, 404, { error: 'No such chat.' });
+          let at = -1; for (let i = sess.messages.length - 1; i >= 0; i--) if (sess.messages[i].role === 'user') { at = i; break; }
+          if (at < 0) return send(res, 400, { error: 'Nothing was said to her in this chat yet.' });
+          const m = sess.messages[at]; const r = await chatTurn({ chat: sid, at, text: String(m.display || m.content || '') }, dev.name); return send(res, r.status, r.body);
+        }
+        if (ck[2] === 'branch' && req.method === 'POST') { const r = branchChat(sid, b.upto, dev.name); return send(res, r.status, r.body); }
+        if (!ck[2] && req.method === 'PUT') { const r = renameChat(sid, b.title, dev.name); return send(res, r.status, r.body); }
+        if (!ck[2] && req.method === 'DELETE') { const r = deleteChat(sid, dev.name); return send(res, r.status, r.body); }
+        return send(res, 405, { error: 'Not that way.' });
+      }
       // ---- her visits: a place she visits (SEASIDE) asks for her turn in its room ----
       if (p === '/host/visit/turn' && req.method === 'POST') {
         let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { ok: false, error: 'Not JSON.' }); }
@@ -804,6 +821,17 @@ function createResident(opts, shared) {
     if (b.chat) { sess = sessionOf(String(b.chat)); if (!sess) return { status: 404, body: { error: 'No such chat.' } }; }
     if (!sess) sess = { id: newId(), title: String(b.title || text.split('\n')[0]).replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || 'A chat', messages: [], tasks: [], taskSeq: 0, created: Date.now() };
     if (chatBusy.has(sess.id)) return { status: 409, body: { error: 'She\u2019s still answering in this chat. Wait for her, or stop that turn first.', chat: sess.id } };
+    // an edit (or a retry): the chat goes back to one of the person's messages, which is said again, changed or not, as
+    // her Atelier's resendFrom does; what came after it is gone from this chat (branch first to keep it)
+    if (b.at != null) {
+      const at = Math.floor(Number(b.at));
+      if (!b.chat || !(at >= 0 && at < sess.messages.length) || sess.messages[at].role !== 'user') return { status: 400, body: { error: 'That isn\u2019t one of the messages said to her in this chat.' } };
+      sess.messages = sess.messages.slice(0, at);
+      // her journal and her Storybook read that part again, as her Atelier's marks go back
+      for (const k of ['journaled', 'storied']) { const mk = state.lsAll().values[k]; if (mk && typeof mk === 'object' && (mk[sess.id] || 0) > at) state.lsSet(k, { ...mk, [sess.id]: at }, 'her chat', 'host'); }
+      if (at === 0 && !sess._named) sess.title = text.split('\n')[0].replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || sess.title;
+      event('chat.edited', { chat: sess.id, at, device: String(devName || '').slice(0, 60) });
+    }
     const history = historyOf(sess.messages);
     const who = String(devName || 'a device').slice(0, 60);
     sess.messages.push({ role: 'user', content: text, t: Date.now(), via: who });
@@ -835,6 +863,37 @@ function createResident(opts, shared) {
     })();
     event('chat.turn', { chat: t.chat, device: who });
     return { status: 202, body: turnView(t) };
+  }
+  /** A branch of a chat: a new chat with its first messages (upto of them), to go on from there another way. A tool's
+   *  call is never parted from its results. → the new chat */
+  function branchChat(sid, upto, devName) {
+    const sess = sessionOf(sid); if (!sess) return { status: 404, body: { error: 'No such chat.' } };
+    let n = Math.floor(Number(upto));
+    if (!(n >= 1 && n <= sess.messages.length)) return { status: 400, body: { error: 'Say where to branch from: a message in this chat.' } };
+    while (n < sess.messages.length && sess.messages[n].role === 'tool') n++; // a step's results stay with it
+    const title = `${String(sess.title || 'A chat').replace(/ · branch( \d+)?$/, '')} · branch`.slice(0, 80);
+    const copy = { id: newId(), title, messages: JSON.parse(JSON.stringify(sess.messages.slice(0, n))), tasks: [], taskSeq: 0, created: Date.now(), branchOf: { chat: sess.id, at: n } };
+    keepSession(copy, String(devName || 'a device').slice(0, 60));
+    event('chat.branched', { from: sess.id, chat: copy.id, at: n });
+    return { status: 200, body: { chat: copy.id, title: copy.title, messages: n } };
+  }
+  /** A chat's name, as the person gives it (her Atelier's renameSession). */
+  function renameChat(sid, title, devName) {
+    const sess = sessionOf(sid); if (!sess) return { status: 404, body: { error: 'No such chat.' } };
+    const t = String(title || '').replace(/[\x00-\x1f]/g, ' ').trim().slice(0, 80);
+    if (!t) return { status: 400, body: { error: 'Give the chat a name.' } };
+    sess.title = t; sess._named = true; keepSession(sess, String(devName || 'a device').slice(0, 60));
+    return { status: 200, body: { chat: sess.id, title: t } };
+  }
+  /** A chat, gone from every device (her Atelier's deleteSession). Not while she's answering in it. */
+  function deleteChat(sid, devName) {
+    const sess = sessionOf(sid); if (!sess) return { status: 404, body: { error: 'No such chat.' } };
+    if (chatBusy.has(sid)) return { status: 409, body: { error: 'She\u2019s answering in this chat: stop that turn before deleting it.' } };
+    state.dbDel('session:' + sid, 'host');
+    const l = state.dbGet('sessions');
+    state.dbSet('sessions', (Array.isArray(l.value) ? l.value : []).filter((x) => x && x.id !== sid), l.rev, String(devName || 'a device').slice(0, 60), 'host');
+    event('chat.deleted', { chat: sid });
+    return { status: 200, body: { ok: true, title: sess.title } };
   }
   /** A turn as it stands; with wait, once something changes (a step, or its end), up to 30 s. */
   function turnNow(tid, waitMs, seenSteps) {

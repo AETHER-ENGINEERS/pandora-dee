@@ -48,13 +48,19 @@ Her chats are kept on the host, one copy for every device, in her Atelier's own 
 | `POST /host/chat` `{ text, chat?, title? }` | Say something to her, in a chat or a new one (`title` names a new one; else its first words). → `202 { turn, chat, state: "running", steps: 0 }` |
 | `GET /host/chat/turn/<turn>?wait=<ms>&steps=<n>` | The turn as it stands: `{ turn, chat, state, steps, reply?, error? }`. With `wait` (up to 30000), it answers once something changes: a new step (more than `steps`), or the turn's end. A turn is kept for an hour after it ends. |
 | `POST /host/chat/turn/<turn>/stop` | Stop it. She stops between steps, and the chat says so. |
+| `POST /host/chat/<chat>/edit` `{ at, text }` | Change one of the person's messages (`at`: its place in the chat) and go on from there, as her Atelier's edit does: what came after it is gone from this chat (branch first to keep it), and her turn starts → `202` as `POST /host/chat`. Her journal reads that part again. |
+| `POST /host/chat/<chat>/retry` | Ask her again: the last of the person's messages, said anew → `202` |
+| `POST /host/chat/<chat>/branch` `{ upto }` | A new chat with this one's first `upto` messages (a step's call is never parted from its results), to go on another way: `{ chat, title, messages }`. The chat it came from is as it was. |
+| `PUT /host/chat/<chat>` `{ title }` | Rename it. |
+| `DELETE /host/chat/<chat>` | Delete it, from every device. |
 
 - **`state`** is one of these:
   - `running`;
   - `done` (`reply` holds her answer);
   - `stopped`;
   - `failed` (`error` says why in plain words: she's resting, or she can't answer right now).
-- **One turn at a time in a chat.** Another message to a chat she's still answering in is 409. Different chats can
+- **One turn at a time in a chat.** Another message to a chat she's still answering in is 409, and so is an edit,
+  a retry or a delete. Different chats can
   each have a turn, and they're answered in order.
 - **Her loop must be on the host.** While it runs in her Atelier (her `brain` is `client`), a chat turn is 409, saying
   so; the keeper moves it at her well in the Harbor.

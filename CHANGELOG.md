@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Editing and branching chats, from her windows:** change something you said and ask her again from there, retry
+  her latest answer, branch a chat from any message into a new one (the first stays as it was), rename and delete
+  chats: new chat calls on the host (host/API.md, "Her chats"), and the buttons in her Windows window.
 - **Her vault in her Windows window, and open_note:** the window's Vault view lists her folders and notes, draws a
   note, edits and saves it (never over someone else's change), makes new ones and searches them, through the host's
   new vault calls (host/API.md, "Her vault"), with her keys never in sight. `open_note` shows a note on every window

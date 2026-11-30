@@ -190,6 +190,24 @@ namespace PandoraDee.Client
         public async Task<Turn> Stop(string turn, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Post, $"/host/chat/turn/{Uri.EscapeDataString(turn)}/stop", J.O(), ct: ct).ConfigureAwait(false));
 
+        // ---- a chat itself ----
+        static string C(string chat) => "/host/chat/" + Uri.EscapeDataString(chat ?? "");
+        /// <summary>Change one of the person's messages (at: its place in the chat) and go on from there: what came after it
+        /// is gone from this chat, and she answers again.</summary>
+        public async Task<Turn> Edit(string chat, int at, string text, CancellationToken ct = default)
+            => Turn.From(await Send(HttpMethod.Post, C(chat) + "/edit", J.O("at", at, "text", text), ct: ct).ConfigureAwait(false));
+        /// <summary>Ask her again: her answer to the last message is said anew.</summary>
+        public async Task<Turn> Retry(string chat, CancellationToken ct = default)
+            => Turn.From(await Send(HttpMethod.Post, C(chat) + "/retry", J.O(), ct: ct).ConfigureAwait(false));
+        /// <summary>A new chat with this one's first messages (upto of them), to go on another way. Returns its id.</summary>
+        public async Task<string> Branch(string chat, int upto, CancellationToken ct = default)
+            => J.Str(await Send(HttpMethod.Post, C(chat) + "/branch", J.O("upto", upto), ct: ct).ConfigureAwait(false), "chat");
+        public async Task Rename(string chat, string title, CancellationToken ct = default)
+            => await Send(HttpMethod.Put, C(chat), J.O("title", title), ct: ct).ConfigureAwait(false);
+        /// <summary>The chat, gone from every device.</summary>
+        public async Task Delete(string chat, CancellationToken ct = default)
+            => await Send(HttpMethod.Delete, C(chat), ct: ct).ConfigureAwait(false);
+
         // ---- her vault ----
         static string Q(string path) => Uri.EscapeDataString(path ?? "/");
         /// <summary>A folder of her vault: its folders first, then its files (her keys are never listed).</summary>

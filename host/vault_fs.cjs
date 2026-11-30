@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const MAX_PATHS = 20000;
+// what one BusyBox command may be handed of her vault at once (her Atelier hands it all; a home can hold far more)
+const BB_BUDGET = 512 * 1024 * 1024;
 
 /** opts: { root, isHers(vp), mayWrite() → reason | null, log(kind, fields) } */
 function createVaultFs(opts) {
@@ -43,6 +45,7 @@ function createVaultFs(opts) {
     })(full(vp), norm(vp));
   }
   let cache = null;
+  const kept = new Map(); // vp → node, kept while the file is as it was, so her Atelier's code can tell what changed
   const vfs = {
     norm, listeners: new Set(),
     parent: (p) => (p === '/' ? '/' : p.slice(0, p.lastIndexOf('/')) || '/'),
@@ -119,28 +122,45 @@ function createVaultFs(opts) {
         for (const k of [...vfs.walk(a)]) { const t = b + k.slice(a.length); if (vfs.isDir(k)) vfs.mkdirp(t); else vfs.write(t, vfs.readBytes(k), { mkdirs: true }); }
       } else vfs.write(b, vfs.readBytes(a));
     },
+    /** the vault on real storage: files bigger than her Atelier's shell copies stay where they are */
+    diskOn: true,
+    rescan() { vfs.changed(); },
+    /** touch: the file's time, now */
+    touch(p) { const n = vfs.nodes.get(norm(p)); if (!n || n.dir) throw new Error(`${p}: No such file or directory`); n.mtime = Date.now(); vfs.changed(); },
+    /** every path and its node, for a BusyBox command (her Atelier's vfs.entries): past what one command may be handed,
+     *  a file is marked unreadable for this command, which keeps it out of the command and safe from it */
+    entries() {
+      const list = [...vfs.nodes.entries()]; let total = 0; const skipped = [];
+      for (const [, n] of list) { if (n.dir) continue; const sz = n.size || 0; if (sz > 16e6) continue; total += sz; if (total > BB_BUDGET) { n._skip = true; skipped.push(n); } }
+      if (skipped.length) { log('her.shell.budget', { files: skipped.length }); queueMicrotask(() => { for (const n of skipped) n._skip = false; }); }
+      return list[Symbol.iterator]();
+    },
+    replace() { throw new Error('the host changes her vault one file at a time'); },
     changed() { cache = null; for (const f of vfs.listeners) { try { f(); } catch { /* a listener never stops a write */ } } },
     /** every path in her vault, as her Atelier's vfs.nodes: { dir, mtime (setting it touches the file), data (read when asked) } */
     get nodes() {
       if (cache) return cache;
       const m = new Map(); let n = 0;
-      const node = (vp, dir, mtime) => {
-        const o = { dir };
+      const node = (vp, dir, mtime, size) => {
+        const sig = `${dir ? 'd' : 'f'}:${mtime}:${size}`; const was = kept.get(vp);
+        if (was && was._sig === sig) return was;
+        const o = { dir }; Object.defineProperty(o, '_sig', { value: sig }); if (!dir) o.size = size;
         Object.defineProperty(o, 'mtime', { enumerable: true, get: () => mtime, set: (t) => { mtime = t; try { writable(vp); const d = new Date(t); fs.utimesSync(full(vp), d, d); } catch { /* left as it was */ } } });
-        if (!dir) Object.defineProperty(o, 'data', { enumerable: true, get: () => { try { return vfs.readBytes(vp); } catch { return new Uint8Array(); } } });
-        return o;
+        if (!dir) Object.defineProperty(o, 'data', { enumerable: true, get: () => { if (o._skip) throw new Error('left out of this command (too much of the vault at once)'); try { return vfs.readBytes(vp); } catch { return new Uint8Array(); } } });
+        kept.set(vp, o); return o;
       };
-      m.set('/', node('/', true, 0));
+      m.set('/', node('/', true, 0, 0));
       (function walk(dir, vdir) {
         let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
         for (const e of list) {
           if (++n > MAX_PATHS || e.isSymbolicLink()) continue;
           const vp = (vdir === '/' ? '' : vdir) + '/' + e.name; if (hidden(vp)) continue;
           let st; try { st = fs.statSync(path.join(dir, e.name)); } catch { continue; }
-          m.set(vp, node(vp, e.isDirectory(), st.mtimeMs));
+          m.set(vp, node(vp, e.isDirectory(), st.mtimeMs, e.isDirectory() ? 0 : st.size));
           if (e.isDirectory()) walk(path.join(dir, e.name), vp);
         }
       })(root, '/');
+      for (const k of kept.keys()) if (!m.has(k)) kept.delete(k);
       cache = m; return m;
     },
   };

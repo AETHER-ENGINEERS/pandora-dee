@@ -140,7 +140,8 @@ try {
   const B = (command, timeout) => T('bash', { command, ...(timeout ? { timeout } : {}) });
   ok(defs.bash && defs.bash.parameters.required.join() === 'command', 'bash is one of her tools on the host');
   r = await B('ls /Garden');
-  ok(r.split('\n').filter(Boolean).join() === 'Ferns.md,Lilacs.md,huge.jpg,leaf.png,pot.gif,sketch.svg,walk.mp4', 'ls lists her vault');
+  // her Atelier's BusyBox build lists without sorting, as it does there
+  ok(r.split('\n').filter(Boolean).sort().join() === 'Ferns.md,Lilacs.md,huge.jpg,leaf.png,pot.gif,sketch.svg,walk.mp4', 'ls lists her vault');
   r = await B('cat /Garden/Ferns.md | grep -n shade');
   ok(r.trim() === '2:Ferns like shade. #garden', 'pipes and grep');
   r = await B('echo "new leaf" > /Notes/new.md');
@@ -150,7 +151,8 @@ try {
   r = await B('sed -i s/sun/moon/ /Garden/Lilacs.md && grep moon /Garden/Lilacs.md');
   ok(/Lilacs like moon/.test(r) && /moon/.test(get('/Garden/Lilacs.md')), 'sed -i changes the real file');
   r = await B('find / -name "*.md" | sort');
-  ok(r.trim().split('\n').join() === '/Garden/Ferns.md,/Garden/Lilacs.md,/Inbox.md,/Notes/new.md,/Pandora/SOUL.md', 'find walks her vault, never into her keys');
+  // (BusyBox sees /Jade as her /Pandora, so old paths still work, as in her Atelier)
+  ok(r.trim().split('\n').join() === '/Garden/Ferns.md,/Garden/Lilacs.md,/Inbox.md,/Jade/SOUL.md,/Notes/new.md,/Pandora/SOUL.md' && !has('/Jade'), 'find walks her vault, never into her keys');
   r = await B('search fern');
   ok(/^\/Garden\/Ferns\.md\n/.test(r), 'search: her notes, ranked');
   r = await B('tags');
@@ -160,9 +162,9 @@ try {
   r = await B('backlinks Ferns');
   ok(r.trim().split('\n').sort().join() === '/Garden/Lilacs.md,/Inbox.md', 'backlinks');
   r = await B('cat /Keys/nsec.md');
-  ok(/own keys/.test(r) && !/made-up secret/.test(r) && /exited with code 1/.test(r), 'her key files are never read');
+  ok(/No such file or directory/.test(r) && !/made-up secret/.test(r) && /exited with code 1/.test(r), 'her key files are never read (her shell doesn\'t see them)');
   r = await B('ls /Keys; rm -r /Keys; mv /Keys /Elsewhere; echo x > /Keys/nsec.md');
-  ok(/holds one of your own keys: the host never removes it/.test(r) && /holds one of your own keys: the host never moves it/.test(r) && get('/Keys/nsec.md') === 'made-up secret', 'or removed, moved or written over');
+  ok(/rm: \/Keys: holds one of your own keys: the host never removes it/.test(r) && /mv: \/Keys: holds one of your own keys/.test(r) && /one of your own keys: the host never writes it/.test(r) && get('/Keys/nsec.md') === 'made-up secret', 'or removed, moved or written over');
   r = await B('cat ../../etc/hosts; cat /../outside.txt');
   ok(!/localhost/.test(r) && /No such file/.test(r), 'and a path never leaves her home');
   r = await B('python -c "print(1)"');

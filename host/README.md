@@ -484,11 +484,13 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
 - **Her memory and history:** `memory` (her Memory.md: save a dated fact under its section, search it and her Journal,
   forget, list), `chat_history` (her chats and branches, kept on the host).
 - **Her notes' links and her shell:** `note_links` (backlinks with the line that links, outgoing links, links to notes
-  not made yet, tags); `bash`, her Atelier's own shell over her vault (`host/shell.cjs`): pipes, redirects, her JS
-  applets, `search`, `tags`, `links`, `backlinks`, and `node` on her vault files. `node` runs in a process of its own
-  with Node's permission system on and no code from strings outside its own realm: it gets a copy of her files, and
-  what it writes comes back through her vault's checks. Never her keys, never outside her home. `python` and the
-  BusyBox WASM applets are not on the host yet.
+  not made yet, tags); `bash`, her Atelier's current shell, from her built page, over her vault (`host/shell.cjs`):
+  pipes, redirects, the page's BusyBox applets and her JS applets, `search`, `tags`, `links`, `backlinks`, `sqlite3`
+  (the page's SQLite), `node` (with `node:sqlite`), and `pandora` (her tools and her model, from the shell and from her
+  scripts). Each of the page's workers (BusyBox, SQLite, node) runs in a process of its own with Node's permission
+  system on and no code from strings outside its own realm: it gets a copy of her files, and what it hands back goes
+  through her vault's checks. Never her keys, never outside her home, no network and none of her keys in a script.
+  `python` is not on the host yet.
 - **Her journal and her Storybook** (host/journal.cjs): a chat that goes quiet is written into today's quest log, and
   into the next scene of its book, by her Compaction and journal job's model, with her Atelier's own instructions
   (her `journalOn` and `storyOn` settings). What it taught her goes to her Memory.md. Her keys' values become
@@ -503,7 +505,7 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
   server of hers has resources.
 - **Her backup:** `backup` (status, now, list), her Atelier's own; restoring stays her person's.
 - **Her tool router:** her core tools are always sent; the seldom-used ones when a message points at them, or when
-  she asks with `more_tools` (her `toolRouter` setting: auto, on, off). A tool that wasn't sent still runs.
+  she asks with `more_tools` (her `toolRouter` setting: off as it starts, as in her Atelier; auto; on). A tool that wasn't sent still runs.
 - **Seeing and deciding:** `vision` describes a picture with her vision model (and the fleet's detect and classify,
   when she's joined to one); `look` shows her model a picture from her vault (PNG, JPEG, GIF, WebP, up to 5 MB) in the
   next message; `decide` asks Ollaya when she has it on, and her own chat model when not.

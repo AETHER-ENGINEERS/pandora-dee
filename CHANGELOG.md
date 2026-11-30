@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her current shell on the host:** `bash` is now her Atelier's shell from her built page, not the 2.5.0 one: the
+  page's BusyBox applets, `sqlite3` with the page's SQLite, `node` with `node:sqlite`, and `pandora` (her tools, her
+  model and her small things, from the shell and from her scripts), each worker sandboxed in a process of its own. Her
+  tool router now starts off, as in her Atelier (`toolRouter`).
 - **Her journal, her Storybook and her context guard on the host:** a chat that goes quiet is written into today's
   quest log and the next scene of its book, as her Atelier does (her `journalOn` and `storyOn` settings, the same
   marks, her keys hidden first). Every request is counted whole, her tools too, made to fit with room for the reply,

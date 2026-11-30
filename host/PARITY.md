@@ -17,8 +17,8 @@ never go to her. Pandora wants her back on Discord and Vector, and so does the p
 
 ### What Jade Vault has that pandora-dee doesn't yet (2.23.0 to 2.29.0; pandora-dee took in everything to 2.22.1)
 
-- [ ] **Model router** (2.23.0): before each message, the decision model picks which of her models answers.
-- [ ] **Ratings in trajectory exports** (2.23.1), and the fix for Vector and Discord showing "Not connected" right after connecting.
+- [x] **Model router** (2.23.0): before each message, the decision model picks which of her models answers. In her Atelier, off until switched on (Config → Decision models → Model router); it works with her fallback models. On the host her jobs each have their own model, so the router there is still to come.
+- [x] **Ratings in trajectory exports** (2.23.1), off until switched on. The fix for Vector and Discord showing "Not connected" was already hers (her own, the same in substance), and LiteRT now comes from the repository.
 - [ ] **Vault Loci** (2.24.0): the vault as a memory-palace map, a built-in webxdc app you and she walk together, with a chat box inside it; and the fix for a webxdc app losing an update.
 - [ ] **The knowledge graph** (2.25.0): facts, rules and constraints, a Datalog reasoner in Rust/WebAssembly that proves, contradicts or says unknown, and the `knowledge` tool for checking her own answers. Facts she adds wait for the person's confirmation.
 - [ ] **Autonomous mode** (2.26.0): a three-tier queue (interrupts, priorities with deadlines, round-robin goals in short slices) under limits the person sets (steps per hour, a daily cap, quiet hours, pausing while they use the app). **Plans**: Gantt charts for long projects. **Jade Lisp** and the `lisp` tool.

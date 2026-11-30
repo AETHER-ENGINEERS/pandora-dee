@@ -52,3 +52,12 @@ rep('<div id="sFallbackWrap" style="grid-column:1/-1">',
 rep("$('#sHost2').value = S.host2 || '';", "$('#sHost2').value = S.host2 || ''; $('#sModelFb').value = (S.modelFallbacks?.[S.provider || 'local'] || []).join(', ');")
 rep("S.host2 = $('#sHost2').value.trim().replace(/\\/+$/, '');", "S.host2 = $('#sHost2').value.trim().replace(/\\/+$/, ''); (S.modelFallbacks ||= {})[S.provider] = $('#sModelFb').value.split(',').map(x => x.trim()).filter(Boolean);")
 rep("$('#sProvider').onchange = () => { renderFbList(); showProvFields(); };", "$('#sProvider').onchange = () => { renderFbList(); showProvFields(); $('#sModelFb').value = (S.modelFallbacks?.[$('#sProvider').value] || []).join(', '); };")
+
+# ---------- Jade Vault 2.23's model router, with these fallbacks ----------
+# The router picks a model for a routed turn once, at its start. A turn it didn't route (it's off, or it wasn't sure)
+# follows her model as these fallbacks move it, so a model out of its limit is asked once, not again; and the router's
+# own "back to the main model" step is only for a model it picked.
+rep("let runModel = RT && !RT.error ? RT.model : S.model, runClient = RT && !RT.error ? RT.client : null;",
+    "let routed = !!(RT && !RT.error); let runModel = routed ? RT.model : S.model, runClient = routed ? RT.client : null;")
+rep("      const req = { model: runModel, messages: apiMsgs,", "      if (!routed) runModel = S.model;\n      const req = { model: runModel, messages: apiMsgs,")
+rep("        if (runModel !== S.model || runClient) { thinkD.remove();", "        if (routed && (runModel !== S.model || runClient)) { routed = false; thinkD.remove();")

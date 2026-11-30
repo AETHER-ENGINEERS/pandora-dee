@@ -27,6 +27,10 @@ corresponding source on request for three years from each release.
 | Component | Version | License | Notes |
 | --- | --- | --- | --- |
 | TensorFlow.js (`@tensorflow/tfjs`, the `tf.min.js` bundle: core, layers, converter, CPU and WebGL backends) | 4.22.0 | Apache-2.0 | `app/vendor/tf.min.js`, unmodified apart from the removed source-map comment; Google's license header is kept. Loaded only into scripts that use `tf`. License: https://www.apache.org/licenses/LICENSE-2.0 |
+| LiteRT.js (`@litertjs/core`, `@litertjs/wasm-utils`) | 2.5.3 | Apache-2.0 | `android/proj/assets/litert/`: the bundled JavaScript (esbuild bundle of the two packages; one change to `@litertjs/core`: an `int8` entry added to its data-type table) and the WebAssembly runtime files. Loaded only when she uses the `litert` tool. License: https://www.apache.org/licenses/LICENSE-2.0 |
+| TensorFlow.js WebGPU backend (`@tensorflow/tfjs-backend-webgpu`) | 4.22.0 | Apache-2.0 | `app/vendor/tf-backend-webgpu.min.js`, unmodified; embedded next to `tf.min.js` for her scripts. |
+| ONNX Runtime Web (`onnxruntime-web`: `ort.webgpu.min.js`, `ort-wasm-simd-threaded.asyncify.mjs/.wasm`) | 1.31.1 | MIT (Microsoft) | `app/vendor/ort/`, unmodified; shipped as `assets/ort/` in the APK, from jsDelivr in a browser. |
+| xterm.js (`@xterm/xterm`, `@xterm/addon-fit`) | 5.5.0, 0.10.0 | MIT | `app/vendor/xterm/`, unmodified; inlined into the phone page so the terminal works offline. |
 
 ## Built here
 

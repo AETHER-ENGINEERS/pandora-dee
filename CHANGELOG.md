@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **From Jade Vault 2.23.0 and 2.23.1 (merged from lucky-edgelord/jade-vault):** the model router, where the decision
+  model picks which of her models answers each message she's sent (Config → Decision models → Model router, off until
+  switched on), working with her fallback models, which still move a turn it didn't route; ratings (👍/👎) and run info
+  in trajectory exports (off until switched on); LiteRT kept in the repository, so every build runs it offline. The
+  fix for Vector and Discord showing "Not connected" was already hers.
 - **Her tools on a Windows computer:** the window can lend her `desktop` while it's open (off until the person turns it
   on in Settings): a notification and the clipboard, and, with the person's yes each time, the screen (she sees it),
   the open windows, a link in their browser, and files they choose (kept in her vault). A device's answer can now

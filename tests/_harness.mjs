@@ -30,7 +30,9 @@ export async function start({ settings = {} } = {}) {
     // one-shot answers (jade.ask, Ask AI steps): reply to the last user message
     answer: (msgs) => { const u = msgs.at(-1).content; if (/JSON only/.test(msgs[0]?.content || '')) return '```json\n{"topic":"' + u.slice(0, 12) + '","n":3}\n```'; if (/urgent, normal or someday/.test(u)) return /fire|asap/i.test(u) ? 'urgent' : 'normal'; return 'ANSWER: ' + u; } };
   const ollaya = { calls: [] };
+  const extraRoutes = [];     // tests can add async (route) => true handlers for their own fake servers (Jade Vault's harness)
   await page.route('**/*', async route => {
+    for (const f of extraRoutes) if (await f(route) === true) return;
     const req = route.request(); const url = req.url();
     if (url.startsWith('file://') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -71,5 +73,5 @@ export async function start({ settings = {} } = {}) {
   const write = (p, text) => page.evaluate(([p, t]) => vfs.write(p, t, { mkdirs: true }), [p, text]);
   const read = p => page.evaluate(p => vfs.isFile(p) ? vfs.read(p) : null, p);
   const done = async () => { console.log(log.join('\n')); console.log('\n' + (fail.length ? fail.join('\n') : 'ALL PASS')); await browser.close(); };
-  return { browser, ctx, page, ok, log, fail, sh, api, write, read, model, ollaya, done };
+  return { browser, ctx, page, ok, log, fail, sh, api, write, read, model, ollaya, done, extraRoutes };
 }

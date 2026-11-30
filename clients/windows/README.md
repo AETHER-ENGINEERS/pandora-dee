@@ -32,6 +32,11 @@ One codebase, two builds:
   since it was opened: then nothing is written, and the window says so and keeps the text. **New note** makes one in
   the folder shown, and the box at the top searches her notes (words, or a `#tag`). Her key files are never in the list.
   When she shows a note (`open_note`), it opens here by itself, and the taskbar button glows if the window is behind.
+- **Settings:** her switches on the host (each says why it's off, and what the host turned off can be turned back on),
+  her models job by job with **Try her model again** (they're changed in the Harbor, with their keys), the settings of
+  hers that the host uses (her journal and Storybook, how long chats are made to fit, her tool router, search by
+  meaning, her shell's commands), and this window's own options, used at once and kept on this computer. From
+  outside the house's network or the tailnet it shows her things and says they can't be changed from there.
 - **Live:** it watches the host's stream of changes, so what another device says shows up here as it happens. If the
   stream drops, it opens it again, and asks after her turn in the meantime.
 

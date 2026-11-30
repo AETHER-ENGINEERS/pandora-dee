@@ -98,6 +98,28 @@ namespace PandoraDee.Client
         public string Name => Link ?? Path;
     }
 
+    /// <summary>One of her switches on the host: whether it's wanted on, whether it's on now, and why not.</summary>
+    public sealed class Switch
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public bool Wanted { get; set; }
+        public bool On { get; set; }
+        /// <summary>Why it isn't on, in the host's words ("off since the nap", "napping", "no model"), or "".</summary>
+        public string Why { get; set; }
+    }
+    /// <summary>What a job of hers runs on: its name and its model, at which provider.</summary>
+    public sealed class Job { public string Name { get; set; } public string Model { get; set; } }
+    /// <summary>How she is on the host: her switches, her model, her jobs' models, and whether this device may change things.</summary>
+    public sealed class HostStatus
+    {
+        public List<Switch> Switches = new List<Switch>();
+        public List<Job> Jobs = new List<Job>();
+        public bool Napping, ModelAttached, MayChange;
+        public string ModelTrouble, Brain, Place;
+        public bool AnyOffByHost => Switches.Any(x => !x.Wanted && x.Why.StartsWith("off since"));
+    }
+
     public sealed class HostClient : IDisposable
     {
         readonly HttpClient http, longHttp;
@@ -232,6 +254,42 @@ namespace PandoraDee.Client
         /// <summary>The chat, gone from every device.</summary>
         public async Task Delete(string chat, CancellationToken ct = default)
             => await Send(HttpMethod.Delete, C(chat), ct: ct).ConfigureAwait(false);
+
+        // ---- her settings (host/API.md, "Her settings"): read from anywhere, changed from home or the tailnet ----
+        public async Task<HostStatus> Status(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/status", ct: ct).ConfigureAwait(false);
+            var st = new HostStatus { Napping = J.Bool(o, "napping"), ModelAttached = J.Bool(J.Get(o, "model"), "attached", true), ModelTrouble = J.Str(J.Get(o, "model"), "kind"), Brain = J.Str(o, "brain"), MayChange = J.Bool(J.Get(o, "you"), "mayChange"), Place = J.Str(J.Get(o, "you"), "place") };
+            if (J.Get(o, "switches") is IDictionary<string, object> sw)
+                foreach (var kv in sw)
+                    st.Switches.Add(new Switch { Id = kv.Key, Name = J.Str(kv.Value, "name", kv.Key), Wanted = J.Bool(kv.Value, "wanted"), On = J.Bool(kv.Value, "on"), Why = string.Join(", ", J.List(kv.Value, "why").OfType<string>()) });
+            var models = J.Get(o, "models"); var names = J.Get(models, "roleNames") as IDictionary<string, object>;
+            if (J.Get(models, "roles") is IDictionary<string, object> roles)
+                foreach (var kv in roles)
+                {
+                    var prov = J.Str(kv.Value, "provider"); var label = J.Str(J.Get(J.Get(models, "providers"), prov ?? ""), "label", prov);
+                    var model = J.Str(kv.Value, "model");
+                    st.Jobs.Add(new Job { Name = names != null && names.TryGetValue(kv.Key, out var n) && n is string ns ? ns : kv.Key, Model = string.IsNullOrEmpty(model) ? "(the chat model)" : $"{model} · {label}" });
+                }
+            return st;
+        }
+        /// <summary>Turn one of her switches on or off (from home or the tailnet).</summary>
+        public async Task SetSwitch(string id, bool on, CancellationToken ct = default)
+            => await Send(new HttpMethod("PATCH"), "/host/settings", J.O("switches", J.O(id, on)), ct: ct).ConfigureAwait(false);
+        /// <summary>Turn back on every switch the host turned off (after a nap, or a model outage).</summary>
+        public async Task Resume(CancellationToken ct = default) => await Send(HttpMethod.Post, "/host/switches/resume", J.O(), ct: ct).ConfigureAwait(false);
+        /// <summary>Try her model again: true when it answered.</summary>
+        public async Task<bool> CheckModel(CancellationToken ct = default) => J.Bool(await Send(HttpMethod.Post, "/host/model/check", J.O(), via: longHttp, ct: ct).ConfigureAwait(false), "ok");
+        /// <summary>Her Atelier's settings that the host uses (journalOn, storyOn, toolRouter, embedOn, embedModel, embedHost,
+        /// compactAuto, compactPct, engine), and whether this device may change them.</summary>
+        public async Task<(Dictionary<string, object> settings, bool mayChange)> HerSettings(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/her/settings", ct: ct).ConfigureAwait(false);
+            return (J.Obj(o, "settings") ?? new Dictionary<string, object>(), J.Bool(o, "mayChange"));
+        }
+        /// <summary>Change some of them; each is checked by the host, the rest are left as they are.</summary>
+        public async Task<Dictionary<string, object>> SetHerSettings(Dictionary<string, object> patch, CancellationToken ct = default)
+            => J.Obj(await Send(new HttpMethod("PATCH"), "/host/her/settings", patch, ct: ct).ConfigureAwait(false), "settings") ?? new Dictionary<string, object>();
 
         // ---- her vault ----
         static string Q(string path) => Uri.EscapeDataString(path ?? "/");

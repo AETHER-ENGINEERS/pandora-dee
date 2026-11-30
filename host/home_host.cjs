@@ -56,6 +56,20 @@ const WRITER_MS = 30 * 1000;         // a writer page silent this long gives up 
 const DISK_BODY_MAX = 16 * 1048576;  // a disk call's body: a 3 MB piece, base64, with room to spare
 const SHELL_OUT_MAX = 1048576;
 const IMPORT_MAX = 1024 * 1048576;   // a backup file, whole (a big vault with its chats)
+// her Atelier's settings that the host uses, as a window may change them: each with its default (as her Atelier's) and
+// its check (→ the value to keep, or undefined)
+const bool = (v) => (typeof v === 'boolean' ? v : undefined);
+const HER_SETTINGS = {
+  journalOn: { dflt: false, check: bool, says: 'true or false' },
+  storyOn: { dflt: false, check: bool, says: 'true or false' },
+  toolRouter: { dflt: 'off', check: (v) => (['off', 'auto', 'on'].includes(v) ? v : undefined), says: 'off, auto or on' },
+  embedOn: { dflt: true, check: bool, says: 'true or false' },
+  embedModel: { dflt: 'nomic-embed-text', check: (v) => (typeof v === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(v.trim()) ? v.trim() : undefined), says: 'a model\u2019s name, like nomic-embed-text' },
+  embedHost: { dflt: '', check: (v) => { if (v === '') return ''; try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/+$/, '') : undefined; } catch { return undefined; } }, says: 'an http or https address, or empty for her usual one' },
+  compactAuto: { dflt: true, check: bool, says: 'true or false' },
+  compactPct: { dflt: 85, check: (v) => (Number.isInteger(v) && v >= 50 && v <= 95 ? v : undefined), says: 'a whole number from 50 to 95' },
+  engine: { dflt: 'auto', check: (v) => (['auto', 'js', 'wasm'].includes(v) ? v : undefined), says: 'auto, js or wasm' },
+};
 const WRITES = new Set(['put', 'mkdir', 'del', 'move', 'touch', 'clear', 'useShared']);
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -474,6 +488,28 @@ function createResident(opts, shared) {
           tools: toolList().map((t) => ({ name: t.name, description: t.description })),
           writer: writer ? { device: (devices.find((d) => d.id === writer.device) || {}).name || writer.device, quietFor: Math.round((now() - writer.at) / 1000) } : null,
         });
+      }
+      // her Atelier's settings that the host itself uses, for her windows: read anywhere, changed from home, one key at a
+      // time and checked (the rest of her settings are left as they are)
+      if (p === '/host/her/settings') {
+        const cur = () => state.lsAll().values.settings || {};
+        const view = () => { const v = cur(); return Object.fromEntries(Object.keys(HER_SETTINGS).map((k) => [k, k in v ? v[k] : HER_SETTINGS[k].dflt])); };
+        if (req.method === 'GET') return send(res, 200, { settings: view(), mayChange: mayChange(where) });
+        if (req.method === 'PATCH' || req.method === 'PUT') {
+          if (homeOnly()) return;
+          let b; try { b = JSON.parse(await readBody(req, 16384) || '{}'); } catch { return send(res, 400, { error: 'Settings are a JSON object.' }); }
+          if (!b || typeof b !== 'object' || Array.isArray(b)) return send(res, 400, { error: 'Settings are a JSON object.' });
+          const patch = {};
+          for (const [k, v] of Object.entries(b)) {
+            const rule = HER_SETTINGS[k]; if (!rule) return send(res, 400, { error: `${k} isn\u2019t one of the settings a window can change here.` });
+            const ok = rule.check(v); if (ok === undefined) return send(res, 400, { error: `${k}: ${rule.says}` });
+            patch[k] = ok;
+          }
+          state.lsSet('settings', { ...cur(), ...patch }, dev.name, String(req.headers['x-page'] || ''));
+          event('her.settings.changed', { by: dev.id, keys: Object.keys(patch) });
+          return send(res, 200, { settings: view(), mayChange: true });
+        }
+        return send(res, 405, { error: 'Not that way.' });
       }
       if (p === '/host/settings') {
         if (req.method === 'GET') return send(res, 200, settings.get());

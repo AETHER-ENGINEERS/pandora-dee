@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Settings in her Windows window:** her switches (and why each is off), her models job by job, the settings of hers
+  the host uses (journal, Storybook, making chats fit, tool router, search by meaning, shell), and the window's own
+  options, applied at once. New on the host: `/host/her/settings`, each key checked, from home only.
 - **Attachments, from her windows:** pictures and files go with a message (the window's 📎, a picture pasted, files
   dropped), are saved in her vault under /attachments/<day>/, and are put in the message as her Atelier puts them:
   text read in, pictures shown to her model. Editing or retrying a message keeps its files.

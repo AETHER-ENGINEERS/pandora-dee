@@ -118,6 +118,21 @@ anything hidden (a name starting with a dot), nor anything through a link or out
 
 A save waits (409, saying why) while her things are being brought in, or while an Atelier window is writing her vault.
 
+## Her settings
+
+Read from anywhere; changed only from the house's own network or the tailnet (403 from elsewhere, saying so).
+
+| | |
+|---|---|
+| `GET /host/status` | How she is: `switches` (each `{ name, wanted, on, offBy, why: [...] }`, `why` in the host's words: "off since the nap", "napping", "no model"), `napping`, `model: { attached, kind }`, `models` (`roles`, `providers`, `roleNames`; keys are never in it), `brain`, and `you: { place, mayChange }` |
+| `PATCH /host/settings` `{ switches: { <switch>: true \| false } }` | Turn one of her switches on or off: `loop`, `heartbeat`, `schedules`, `sparks`, `receive`, `send` |
+| `POST /host/switches/resume` | Turn back on every switch the host turned off (after a nap, or her model going away) |
+| `POST /host/model/check` | Try her model again: `{ ok }` |
+| `GET /host/her/settings` | The settings of hers that the host uses, with her Atelier's defaults where she hasn't set one: `{ settings: { journalOn, storyOn, toolRouter, embedOn, embedModel, embedHost, compactAuto, compactPct, engine }, mayChange }` |
+| `PATCH /host/her/settings` `{ <key>: <value>, … }` | Change some of those. Each is checked (`toolRouter`: off, auto or on; `compactPct`: 50 to 95; `engine`: auto, js or wasm; `embedHost`: an http or https address, or empty); one bad value and nothing in that change is kept. The rest of her settings are left as they are. |
+
+Her models, their providers and their keys are changed in the Harbor, at the host.
+
 ## The rest of her things
 
 | | |

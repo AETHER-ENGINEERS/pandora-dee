@@ -110,9 +110,10 @@
           <StackPanel DockPanel.Dock="Top" Margin="12,14,12,6">
             <TextBlock x:Name="HerName" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
             <TextBlock x:Name="Live" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,10"/>
-            <UniformGrid Columns="2">
+            <UniformGrid Columns="3">
               <Button x:Name="ChatsTab" Content="Chats" Click="ChatsTab_Click" Style="{StaticResource Solid}" Margin="0,0,3,0"/>
-              <Button x:Name="VaultTab" Content="Vault" Click="VaultTab_Click" Margin="3,0,0,0" ToolTip="Her notes"/>
+              <Button x:Name="VaultTab" Content="Vault" Click="VaultTab_Click" Margin="3,0,3,0" ToolTip="Her notes"/>
+              <Button x:Name="SettingsTab" Content="Settings" Click="SettingsTab_Click" Margin="3,0,0,0" ToolTip="Her switches and settings on the host, and this window's own"/>
             </UniformGrid>
           </StackPanel>
           <Grid>
@@ -128,6 +129,11 @@
                 </ListBox.ItemTemplate>
               </ListBox>
             </DockPanel>
+            <!-- her settings: a word at the left -->
+            <StackPanel x:Name="SettingsSide" Visibility="Collapsed" Margin="12,8,12,8">
+              <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Text="Her switches and the settings of hers that the host uses, as every device of hers sees them, and this window's own options."/>
+              <TextBlock x:Name="SettingsPlace" TextWrapping="Wrap" Foreground="{StaticResource Warn}" FontSize="12" Margin="0,10,0,0"/>
+            </StackPanel>
             <!-- her vault -->
             <DockPanel x:Name="VaultSide" Visibility="Collapsed">
               <TextBox DockPanel.Dock="Top" x:Name="VaultSearch" Margin="12,4,12,6" KeyDown="VaultSearch_KeyDown" ToolTip="Search her notes (words, or a #tag), then Enter. Empty and Enter: the folder again."/>
@@ -156,6 +162,120 @@
           </Grid>
         </DockPanel>
       </Border>
+      <!-- her settings, and this window's -->
+      <DockPanel Grid.Column="1" x:Name="SettingsMain" Visibility="Collapsed">
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Read again" Click="SettingsReload_Click" ToolTip="Ask the host again how she is"/>
+            <TextBlock FontSize="16" FontWeight="SemiBold" Text="Settings" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{StaticResource Warn}" Margin="16,6,16,8"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,8,24,16">
+          <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+            <!-- her switches -->
+            <TextBlock Text="HER SWITCHES" Style="{StaticResource Head}" Margin="0,8,0,6"/>
+            <ItemsControl x:Name="SwitchList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,3">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Why}" Foreground="{StaticResource Warn}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding Wanted, Mode=OneWay}" Click="Switch_Click" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="ResumeButton" Content="Turn back on what the host turned off" Click="Resume_Click" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
+
+            <!-- her model -->
+            <TextBlock Text="HER MODELS" Style="{StaticResource Head}" Margin="0,22,0,6"/>
+            <TextBlock x:Name="ModelState" TextWrapping="Wrap"/>
+            <ItemsControl x:Name="JobList" Margin="0,6,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,2">
+                    <TextBlock Text="{Binding Name}" Width="230" Foreground="{StaticResource Dim}"/>
+                    <TextBlock Text="{Binding Model}" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <Button x:Name="CheckModelButton" Content="Try her model again" Click="CheckModel_Click"/>
+              <TextBlock x:Name="CheckModelSays" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+            </StackPanel>
+            <TextBlock Text="Her models, their providers and their keys are changed in the Harbor, at the host." TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0"/>
+
+            <!-- her settings the host uses -->
+            <TextBlock Text="HER SETTINGS ON THE HOST" Style="{StaticResource Head}" Margin="0,22,0,6"/>
+            <StackPanel x:Name="HerSettingsPanel">
+              <CheckBox x:Name="JournalOn" Content="Her journal: a chat that goes quiet is written into today's quest log" Foreground="{StaticResource Ink}" Margin="0,3"/>
+              <CheckBox x:Name="StoryOn" Content="Her Storybook: and the next scene of its book" Foreground="{StaticResource Ink}" Margin="0,3"/>
+              <CheckBox x:Name="CompactAuto" Content="Make long chats fit: older turns become a summary" Foreground="{StaticResource Ink}" Margin="0,3"/>
+              <DockPanel Margin="0,6,0,3">
+                <TextBlock Text="…when the context is this full (%)" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <TextBox x:Name="CompactPct" Width="70" HorizontalAlignment="Left"/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,3">
+                <TextBlock Text="Her tool router (seldom-used tools)" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ToolRouter" Width="200" HorizontalAlignment="Left">
+                  <ComboBoxItem Tag="off" Content="off: every tool, every time"/>
+                  <ComboBoxItem Tag="auto" Content="auto: when it saves room"/>
+                  <ComboBoxItem Tag="on" Content="on: always"/>
+                </ComboBox>
+              </DockPanel>
+              <CheckBox x:Name="EmbedOn" Content="Search by meaning (vault_search), with her embedding model" Foreground="{StaticResource Ink}" Margin="0,8,0,3"/>
+              <DockPanel Margin="0,3">
+                <TextBlock Text="Her embedding model" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <TextBox x:Name="EmbedModel" Width="260" HorizontalAlignment="Left"/>
+              </DockPanel>
+              <DockPanel Margin="0,3">
+                <TextBlock Text="Where it runs (empty: her usual Ollama)" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <TextBox x:Name="EmbedHost" Width="260" HorizontalAlignment="Left"/>
+              </DockPanel>
+              <DockPanel Margin="0,6,0,3">
+                <TextBlock Text="Her shell's commands" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="Engine" Width="200" HorizontalAlignment="Left">
+                  <ComboBoxItem Tag="auto" Content="auto: BusyBox, else her JS"/>
+                  <ComboBoxItem Tag="wasm" Content="BusyBox only"/>
+                  <ComboBoxItem Tag="js" Content="her JS applets only"/>
+                </ComboBox>
+              </DockPanel>
+              <Button x:Name="SaveHerSettings" Content="Save her settings" Style="{StaticResource Solid}" Click="SaveHerSettings_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            </StackPanel>
+
+            <!-- this window -->
+            <TextBlock Text="THIS WINDOW" Style="{StaticResource Head}" Margin="0,22,0,6"/>
+            <DockPanel Margin="0,3">
+              <TextBlock Text="Colour" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+              <Border x:Name="AccentSwatch" Width="22" Height="22" CornerRadius="4" Margin="0,0,8,0" Background="{StaticResource Accent}"/>
+              <TextBox x:Name="AccentBox" Width="110" HorizontalAlignment="Left" ToolTip="Like #BD72F3" LostFocus="WindowOption_Changed"/>
+            </DockPanel>
+            <DockPanel Margin="0,3">
+              <TextBlock Text="Text size" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+              <ComboBox x:Name="FontSizeBox" Width="110" HorizontalAlignment="Left" SelectionChanged="WindowOption_Changed"/>
+            </DockPanel>
+            <DockPanel Margin="0,3">
+              <TextBlock Text="Typeface" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+              <ComboBox x:Name="FontBox" Width="200" HorizontalAlignment="Left" SelectionChanged="WindowOption_Changed"/>
+            </DockPanel>
+            <DockPanel Margin="0,3">
+              <TextBlock Text="Her tool steps" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ToolStepsBox" Width="200" HorizontalAlignment="Left" SelectionChanged="WindowOption_Changed">
+                <ComboBoxItem Tag="folded" Content="folded (open one to see it)"/>
+                <ComboBoxItem Tag="open" Content="open"/>
+                <ComboBoxItem Tag="hidden" Content="hidden"/>
+              </ComboBox>
+            </DockPanel>
+            <CheckBox x:Name="EnterSendsBox" Content="Enter sends (Shift+Enter starts a new line); off: Ctrl+Enter sends" Foreground="{StaticResource Ink}" Margin="0,6,0,3" Click="WindowOption_Changed"/>
+            <CheckBox x:Name="ThinkingBox" Content="Show her thinking" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
+            <CheckBox x:Name="FlashBox" Content="The taskbar button glows when she answers while the window is behind others" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
+            <CheckBox x:Name="LastChatBox" Content="Open the last chat again next time" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
+            <CheckBox x:Name="MinimizedBox" Content="Start minimized" Foreground="{StaticResource Ink}" Margin="0,3" Click="WindowOption_Changed"/>
+            <TextBlock Text="This window's options are kept on this computer, for this window only." TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
       <!-- a note of hers: read, or changed -->
       <DockPanel Grid.Column="1" x:Name="VaultMain" Visibility="Collapsed">
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,10">

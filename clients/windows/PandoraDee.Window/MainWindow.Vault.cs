@@ -18,12 +18,16 @@ namespace PandoraDee.Window
         bool editing, dirty, loadingNote, vaultShown;
         string newIn;         // a new note being written, in this folder (null: an existing one)
 
-        void ShowSide(bool vault)
+        void ShowSide(bool vault) => ShowView(vault ? "vault" : "chats");
+        /// <summary>Her chats, her vault, or the settings: one at a time, its tab lit.</summary>
+        void ShowView(string v)
         {
-            ChatSide.Visibility = ChatMain.Visibility = vault ? Visibility.Collapsed : Visibility.Visible;
-            VaultSide.Visibility = VaultMain.Visibility = vault ? Visibility.Visible : Visibility.Collapsed;
-            ChatsTab.Style = vault ? (Style)FindResource(typeof(Button)) : (Style)FindResource("Solid");
-            VaultTab.Style = vault ? (Style)FindResource("Solid") : (Style)FindResource(typeof(Button));
+            Visibility Is(string x) => v == x ? Visibility.Visible : Visibility.Collapsed;
+            ChatSide.Visibility = ChatMain.Visibility = Is("chats");
+            VaultSide.Visibility = VaultMain.Visibility = Is("vault");
+            SettingsSide.Visibility = SettingsMain.Visibility = Is("settings");
+            Style S(string x) => v == x ? (Style)FindResource("Solid") : (Style)FindResource(typeof(Button));
+            ChatsTab.Style = S("chats"); VaultTab.Style = S("vault"); SettingsTab.Style = S("settings");
         }
         void ChatsTab_Click(object sender, RoutedEventArgs e) => ShowSide(false);
         async void VaultTab_Click(object sender, RoutedEventArgs e) => await ShowVault();

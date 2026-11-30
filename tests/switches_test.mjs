@@ -230,11 +230,16 @@ ok(got.notices.discord.people['u-eve'] === "Eve, I'll write back tonight.", 'and
 c.close(); await shutdown();
 
 // a turn the host runs itself starts with the notice of what waited
+// (waiting for what the host says, not for a fixed time: a busy test machine can be slower than any one guess)
+const until = async (f, ms = 10000) => { const end = Date.now() + ms; for (;;) { if (await f()) return true; if (Date.now() > end) return false; await sleep(50); } };
 await boot({ brain: 'host' });
 c = await connect(); await sleep(150);
-c.close(); await sleep(450);
+c.close();
+await until(async () => (await api('/host/status')).json.napping === true); // the window gone: she naps
 await inject([{ id: 'n1', chat_id: 'dm-di', author: { id: 'u-di', name: 'Di' }, text: 'later please' }]);
-c = await connect(); await sleep(150);
+await until(() => rt.waiting().count >= 1); // the message waits for her
+c = await connect();
+await until(async () => (await api('/host/status')).json.napping === false);
 await api('/host/switches/resume', 'POST', {});
 calls.length = 0;
 await rt.turn({ text: 'hello from the person' });

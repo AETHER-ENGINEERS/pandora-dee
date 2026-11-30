@@ -109,14 +109,14 @@ Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs).
 ## Her windows (clients)
 
 The browser Atelier is a full client of the host. The Windows window (`clients/windows`) can pair, show her chats
-live, talk with her, show her tool steps and thinking, stop a turn, edit, retry, branch, rename and delete chats, and
-browse, search and edit her vault. It still lacks:
+live, talk with her, show her tool steps and thinking, stop a turn, edit, retry, branch, rename and delete chats, send
+pictures and files, and browse, search and edit her vault. It still lacks:
 
 - [x] editing and branching chats: edit and ask again, retry, branch from any message, rename, delete (host/home_host.cjs; the window's chat).
 - [x] her vault: browsing, reading, searching, editing and making notes (host/vault_api.cjs; the window's Vault view), and `open_note` from her;
 - [ ] device tools on Windows (screen, files, notifications) that her loop can use while the window is open;
 - [ ] settings in the window itself (today they're in the Harbor);
-- [ ] attachments (images and files into a message).
+- [x] attachments: pictures and files into a message, saved in her vault, text read and pictures shown to her (host/attach.cjs; the window's 📎, paste and drop). Still to come: shrinking big pictures and reading PDFs on the host (her Atelier does both in a browser).
 
 ## Later
 

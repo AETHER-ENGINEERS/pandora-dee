@@ -16,7 +16,7 @@ namespace PandoraDee.Window
     public partial class MainWindow : System.Windows.Window
     {
         readonly Settings settings;
-        readonly string snapshot, sayFirst, showFirst;
+        readonly string snapshot, sayFirst, showFirst, attachFirst;
         HostClient client;
         CancellationTokenSource watching;
         readonly ObservableCollection<ChatInfo> chats = new ObservableCollection<ChatInfo>();
@@ -24,10 +24,10 @@ namespace PandoraDee.Window
         Turn turn;           // her turn in it, while she answers
         bool live;
 
-        public MainWindow(Settings s, string snapshot = null, string sayFirst = null, string showFirst = null)
+        public MainWindow(Settings s, string snapshot = null, string sayFirst = null, string showFirst = null, string attachFirst = null)
         {
             InitializeComponent();
-            settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst; this.showFirst = showFirst;
+            settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst; this.showFirst = showFirst; this.attachFirst = attachFirst;
             Chats.ItemsSource = chats;
             // what setup chose: her text, how Enter behaves, starting minimized
             FontSize = s.Opt("fontSize", 14.0);
@@ -47,6 +47,7 @@ namespace PandoraDee.Window
             if (showFirst != null) await OnShow(new Change { Kind = "show", Path = showFirst });
             if (snapshot != null)
             {
+                if (attachFirst != null) AddFiles(new[] { attachFirst });
                 if (sayFirst != null) { Input.Text = sayFirst; await SendNow(); for (var i = 0; i < 120 && turn != null; i++) await Task.Delay(500); }
                 await Snap();
             }
@@ -178,6 +179,7 @@ namespace PandoraDee.Window
         // ---------- talking with her ----------
         void Input_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && PasteFiles()) { e.Handled = true; return; } // a picture or files pasted: attached
             if (e.Key != Key.Enter) return;
             var send = settings.Opt("enterSends", true) ? (Keyboard.Modifiers & ModifierKeys.Shift) == 0 : (Keyboard.Modifiers & ModifierKeys.Control) != 0;
             if (send) { e.Handled = true; _ = SendNow(); }
@@ -187,9 +189,10 @@ namespace PandoraDee.Window
         async Task SendNow()
         {
             var text = Input.Text.Trim();
-            if (text.Length == 0 || turn != null || client == null) return;
-            var at = editAt; // changing one of the person's messages: back to it, and on from there
-            await Go(() => at.HasValue && openChat != null ? client.Edit(openChat, at.Value, text) : client.Say(text, openChat), true);
+            if ((text.Length == 0 && (editAt.HasValue || pending.Count == 0)) || turn != null || client == null) return;
+            var at = editAt; // changing one of the person's messages: back to it, and on from there (its files stay with it)
+            var files = at.HasValue ? new List<Outgoing>() : pending.Select(f => new Outgoing { Name = f.Name, Type = f.Type, Data = f.Data }).ToList();
+            await Go(() => at.HasValue && openChat != null ? client.Edit(openChat, at.Value, text) : client.Say(text, openChat, files), true);
         }
 
         /// <summary>Start one of her turns (a message, an edit, a retry) and follow it to its end.</summary>
@@ -200,7 +203,7 @@ namespace PandoraDee.Window
             try
             {
                 turn = await start();
-                if (clearInput) Input.Text = "";
+                if (clearInput) { Input.Text = ""; if (!editAt.HasValue) ClearPending(); }
                 EndEdit();
                 if (openChat != turn.Chat) { openChat = turn.Chat; settings.LastChat = openChat; try { settings.Save(); } catch { } await RefreshChats(); }
                 StopButton.Visibility = Visibility.Visible;

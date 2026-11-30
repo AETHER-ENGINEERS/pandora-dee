@@ -20,6 +20,9 @@ One codebase, two builds:
   tools she reaches for show as folded steps you can open, since their results may quote untrusted pages.
 - **Talking with her:** Enter sends (Shift+Enter starts a new line). Her loop on the host answers with her own SOUL,
   memory and tools. Each step arrives live as she works, and **Stop** stops her between steps.
+- **Attachments:** 📎 beside Send, a picture pasted with Ctrl+V, or files dropped on the chat: they wait above the box
+  (✕ takes one away) and go with your message. They're saved in her vault, a text file's words go in the message, and
+  pictures are shown to her. A message shows its files: a text one opens in her vault view.
 - **A chat itself:** **Edit** under one of your messages puts it back in the box: Send goes back to that message and
   asks her again from there (what came after goes from this chat). **Retry** under her latest answer asks her again.
   **Branch from here**, under any message, makes a new chat with everything up to it, to go on another way while the

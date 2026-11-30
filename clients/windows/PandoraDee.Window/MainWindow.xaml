@@ -26,7 +26,20 @@
       <StackPanel Margin="120,6,16,6" HorizontalAlignment="Right">
         <Border Background="{StaticResource UserBubble}" CornerRadius="10" Padding="14,10">
           <StackPanel>
-            <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Visibility="{Binding HasText, Converter={StaticResource Vis}}"/>
+            <ItemsControl ItemsSource="{Binding Files}" Visibility="{Binding HasFiles, Converter={StaticResource Vis}}" Margin="0,4,0,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Click="FileChip_Click" ToolTip="{Binding Path}" Margin="0,2,6,2" Padding="8,3">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" Margin="0,0,6,0"/>
+                      <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Text="{Binding By}" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
           </StackPanel>
         </Border>
@@ -166,7 +179,7 @@
                    FontFamily="Cascadia Mono, Consolas" FontSize="13" Margin="16,8" TextChanged="NoteEditor_TextChanged"/>
         </Grid>
       </DockPanel>
-      <DockPanel Grid.Column="1" x:Name="ChatMain">
+      <DockPanel Grid.Column="1" x:Name="ChatMain" AllowDrop="True" DragOver="Chat_DragOver" Drop="Chat_Drop">
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,10">
           <DockPanel>
             <StackPanel x:Name="ChatActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
@@ -179,15 +192,31 @@
         </Border>
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,12" Background="{StaticResource Panel}">
           <DockPanel>
+            <!-- what will go with the message: a picture, a file -->
+            <ItemsControl x:Name="Pending" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="8,3,4,3" Margin="0,0,6,4">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Label}" FontSize="12" MaxWidth="240" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <Button Content="✕" Click="RemovePending_Click" Style="{StaticResource Act}" Margin="8,0,2,0" ToolTip="Don't send this one" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <DockPanel x:Name="EditBanner" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
               <Button Content="Cancel" DockPanel.Dock="Right" Click="CancelEdit_Click"/>
               <TextBlock Text="Changing what you said: Send goes back to that message and asks her again from there." Foreground="{StaticResource Accent}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,0,0">
+              <Button x:Name="AttachButton" Content="📎" FontFamily="Segoe UI Emoji" Click="Attach_Click" Margin="0,0,8,0" ToolTip="Attach pictures or files (you can also paste a picture, or drop files here)"/>
               <Button x:Name="StopButton" Content="Stop" Visibility="Collapsed" Click="Stop_Click" Margin="0,0,8,0"/>
               <Button x:Name="SendButton" Content="Send" Style="{StaticResource Solid}" Click="Send_Click"/>
             </StackPanel>
-            <TextBox x:Name="Input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="200" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Input_PreviewKeyDown"
+            <TextBox x:Name="Input" AllowDrop="True" PreviewDragOver="Chat_DragOver" PreviewDrop="Chat_Drop" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="200" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Input_PreviewKeyDown"
                      ToolTip="Enter sends; Shift+Enter starts a new line"/>
           </DockPanel>
         </Border>

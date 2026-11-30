@@ -40,6 +40,7 @@ const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
 const { createJournal } = require('./journal.cjs');
 const { createVaultApi, TEXT_MAX } = require('./vault_api.cjs');
+const { createAttach } = require('./attach.cjs');
 const { createHerTools } = require('./her_tools.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
 const { createPeople } = require('./people.cjs');
@@ -580,7 +581,8 @@ function createResident(opts, shared) {
       }
       // ---- her chats, from any client (host/API.md) ----
       if (p === '/host/chat' && req.method === 'POST') {
-        let b = {}; try { b = JSON.parse(await readBody(req, 512 * 1024) || '{}'); } catch { return send(res, 400, { error: 'Not JSON.' }); }
+        // a message, with what's attached to it (base64): 64 MB at most in all
+        let b = {}; try { b = JSON.parse(await readBody(req, 64 * 1024 * 1024) || '{}'); } catch (e) { return send(res, e.status === 413 ? 413 : 400, { error: e.status === 413 ? 'That\u2019s more than one message can carry (64 MB in all).' : 'Not JSON.' }); }
         const r = await chatTurn(b, dev.name); return send(res, r.status, r.body);
       }
       const tk = /^\/host\/chat\/turn\/([a-f0-9]{6,40})(\/stop)?$/.exec(p);
@@ -603,7 +605,9 @@ function createResident(opts, shared) {
           const sess = sessionOf(sid); if (!sess) return send(res, 404, { error: 'No such chat.' });
           let at = -1; for (let i = sess.messages.length - 1; i >= 0; i--) if (sess.messages[i].role === 'user') { at = i; break; }
           if (at < 0) return send(res, 400, { error: 'Nothing was said to her in this chat yet.' });
-          const m = sess.messages[at]; const r = await chatTurn({ chat: sid, at, text: String(m.display || m.content || '') }, dev.name); return send(res, r.status, r.body);
+          // the person's own words (a message of only attachments has none)
+          const m = sess.messages[at]; const own = Array.isArray(m.attachments) && m.attachments.length ? (String(m.display || '').startsWith('📎 ') ? '' : String(m.display || '')) : String(m.display || m.content || '');
+          const r = await chatTurn({ chat: sid, at, text: own }, dev.name); return send(res, r.status, r.body);
         }
         if (ck[2] === 'branch' && req.method === 'POST') { const r = branchChat(sid, b.upto, dev.name); return send(res, r.status, r.body); }
         if (!ck[2] && req.method === 'PUT') { const r = renameChat(sid, b.title, dev.name); return send(res, r.status, r.body); }
@@ -780,6 +784,12 @@ function createResident(opts, shared) {
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
   });
+  // a message's attachments (host/attach.cjs): saved in her vault, as her Atelier saves them
+  const attach = createAttach({
+    root, log: event,
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+  });
   // her journal and her Storybook (host/journal.cjs): a chat that goes quiet is written up, when her settings say so
   const journal = createJournal({
     root, notes: loop.notes, state, chat: (role, req) => models.chat(role, people.fillRequest(req)),
@@ -815,26 +825,39 @@ function createResident(opts, shared) {
     if (!runtime) return { status: 503, body: { error: 'Her loop isn\u2019t running on the host right now.' } };
     if (runtime.brain !== 'host') return { status: 409, body: { error: 'Her loop runs in her Atelier right now. The keeper can move it to the host at her well, so every client can talk with her.' } };
     const text = String((b && b.text) || '').trim();
-    if (!text) return { status: 400, body: { error: 'Say something to her.' } };
+    const files = Array.isArray(b && b.files) ? b.files : [];
+    if (!text && !files.length && b.at == null) return { status: 400, body: { error: 'Say something to her.' } };
     if (text.length > 100000) return { status: 413, body: { error: 'That\u2019s too long for one message.' } };
     let sess = null;
     if (b.chat) { sess = sessionOf(String(b.chat)); if (!sess) return { status: 404, body: { error: 'No such chat.' } }; }
-    if (!sess) sess = { id: newId(), title: String(b.title || text.split('\n')[0]).replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || 'A chat', messages: [], tasks: [], taskSeq: 0, created: Date.now() };
+    if (!sess) sess = { id: newId(), title: String(b.title || text.split('\n')[0] || ('📎 ' + files.map((f) => f && f.name).filter(Boolean).join(', '))).replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || 'A chat', messages: [], tasks: [], taskSeq: 0, created: Date.now() };
     if (chatBusy.has(sess.id)) return { status: 409, body: { error: 'She\u2019s still answering in this chat. Wait for her, or stop that turn first.', chat: sess.id } };
+    let carried = null;
     // an edit (or a retry): the chat goes back to one of the person's messages, which is said again, changed or not, as
     // her Atelier's resendFrom does; what came after it is gone from this chat (branch first to keep it)
     if (b.at != null) {
       const at = Math.floor(Number(b.at));
       if (!b.chat || !(at >= 0 && at < sess.messages.length) || sess.messages[at].role !== 'user') return { status: 400, body: { error: 'That isn\u2019t one of the messages said to her in this chat.' } };
+      // what was attached to it stays with it, as in her Atelier
+      const old = sess.messages[at]; if (Array.isArray(old.attachments) && old.attachments.length) carried = { attachments: old.attachments, block: String(old._attBlock || '') };
+      if (!text && !carried) return { status: 400, body: { error: 'Say something to her.' } };
       sess.messages = sess.messages.slice(0, at);
       // her journal and her Storybook read that part again, as her Atelier's marks go back
       for (const k of ['journaled', 'storied']) { const mk = state.lsAll().values[k]; if (mk && typeof mk === 'object' && (mk[sess.id] || 0) > at) state.lsSet(k, { ...mk, [sess.id]: at }, 'her chat', 'host'); }
       if (at === 0 && !sess._named) sess.title = text.split('\n')[0].replace(/[\x00-\x1f]/g, ' ').slice(0, 80).trim() || sess.title;
       event('chat.edited', { chat: sess.id, at, device: String(devName || '').slice(0, 60) });
     }
+    // what's attached: saved in her vault now (a new message), or kept from the message being edited
+    let atts = carried ? carried.attachments : [];
+    if (!carried && files.length) { try { atts = attach.save(files); } catch (e) { return { status: e.status || 400, body: { error: e.message } }; } }
+    const pics = attach.images(atts);
+    const block = carried ? carried.block : attach.block(atts, pics.notes);
+    const content = (text || (atts.length ? 'Please look at the attached file' + (atts.length > 1 ? 's' : '') + '.' : '')) + block;
     const history = historyOf(sess.messages);
     const who = String(devName || 'a device').slice(0, 60);
-    sess.messages.push({ role: 'user', content: text, t: Date.now(), via: who });
+    const um = { role: 'user', content, t: Date.now(), via: who };
+    if (atts.length) { um.display = text || '📎 ' + atts.map((a) => a.name).join(', '); um.attachments = atts.map(({ text: _t, ...a }) => a); um._attBlock = block; }
+    sess.messages.push(um);
     keepSession(sess, who);
     const t = { id: newId(), chat: sess.id, state: 'running', steps: 0, at: Date.now(), ctl: new AbortController(), wake: [] };
     turns.set(t.id, t); chatBusy.add(sess.id);
@@ -842,7 +865,7 @@ function createResident(opts, shared) {
     (async () => {
       try {
         const reply = String(await runtime.turn({
-          text, from: `chat:${t.chat}`, history, signal: t.ctl.signal,
+          text: content, from: `chat:${t.chat}`, history, signal: t.ctl.signal, images: pics.images, imageTypes: pics.imageTypes,
           onStep: (m) => add(m.role === 'tool'
             ? { role: 'tool', tool_name: m.name, content: String(m.content), _for: m.tool_call_id, t: Date.now() }
             : { role: 'assistant', content: m.content || '', model: 'on the host', t: Date.now(), tool_calls: (m.tool_calls || []).map((c) => { let a = c.function && c.function.arguments; if (typeof a === 'string') { try { a = JSON.parse(a || '{}'); } catch { a = {}; } } return { function: { name: c.function && c.function.name, arguments: a || {} }, _id: c.id }; }) }),

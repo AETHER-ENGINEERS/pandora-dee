@@ -56,6 +56,10 @@ Under Config → Model provider → **If it fails, try these in order**, tick an
 
 Model dropdowns with more than eight entries (the header, Model provider, heartbeat, compaction and decision models) open a searchable list: type words in any order to narrow it, tap one to choose it, or **Use** a name that is not listed. Enter picks the only match; Escape closes it.
 
+## Her avatar: Live2D or PNGtuber
+
+Config → App → companion → Avatar chooses between **Automatic** (her Live2D model, as before), **Live2D** and **PNGtuber**. The PNGtuber (from Jade Vault 2.29, recolored to Pandora's purple) is light, needs no WebGL and animates her moods and speech: five expressions of four frames, blinking, breathing and a mouth that follows her voice. Recoloring her parts needs the Live2D model.
+
 ## Gemstone themes
 
 Open Config → Appearance → Pandora's colors, or click the gemstone label above the avatar. Choose from ten gemstone palettes—Jade, Ruby, Amethyst, Gold, Sapphire, Diamond, Rose Gold, Emerald, Obsidian, and Quartz—or use **Spectrum** to pick any accent color. **Gradient** lets you choose two colors and a vertical, horizontal, or diagonal blend. Themes recolor the app's green accents and coordinate the app highlights.

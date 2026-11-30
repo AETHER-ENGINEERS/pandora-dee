@@ -65,6 +65,16 @@ rep('<label class="kg-chk" title="Jade works through the queue on her own', '<la
 _i = s.index('const LISP_SEED = {'); _j = s.index(';\n', _i)
 s = s[:_i] + s[_i:_j].replace('{"/Jade/', '{"/Pandora/').replace(', "/Jade/', ', "/Pandora/') + s[_j:]
 
+# ---------- 2.29: the PNGtuber, as an option; her Live2D stays the default ----------
+# the pictures are Jade's, recolored to Pandora's purple (app/assets/pngtuber, made by app/tools/loci_recolor.cjs)
+for _id, _f in (('png-body', 'body.webp'), ('png-faces', 'faces.webp')):
+    _o = f'<script type="text/plain" id="{_id}">'; assert s.count(_o) == 1, _o
+    _a = s.index(_o) + len(_o); _z = s.index('</script>', _a)
+    s = s[:_a] + 'data:image/webp;base64,' + _b64.b64encode(open(os.path.join(D, 'assets', 'pngtuber', _f), 'rb').read()).decode() + s[_z:]
+rep("    return custom ? 'live2d' : 'png';", "    return 'live2d';   // Pandora Dee: Automatic keeps her Live2D model, as she has been; the PNGtuber is chosen in Settings")
+rep('<option value="auto">Automatic (PNGtuber)</option>', '<option value="auto">Automatic (Live2D)</option>')
+rep("toast(k === 'png' ? 'Jade is a PNGtuber now.' : 'Jade is Live2D now.', 'ok')", "toast(k === 'png' ? 'Pandora is a PNGtuber now.' : 'Pandora is Live2D now.', 'ok')")
+
 # ---------- the switches Jade Vault has no box for ----------
 rep("""        <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told""", """        <label class="flex items-center gap-2 text-sm" for="sLookOn"><input type="checkbox" id="sLookOn" class="accent-emerald-400 w-4 h-4"> Let Pandora look at images and videos in the Atelier (look) and run models on this device: .tflite (litert) and .onnx (onnx)</label>
         <label class="flex items-center gap-2 text-sm" for="sUsbOn"><input type="checkbox" id="sUsbOn" class="accent-emerald-400 w-4 h-4"> Let Pandora use USB devices you plug in and allow, one at a time (usb)</label>

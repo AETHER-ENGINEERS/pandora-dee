@@ -18,9 +18,10 @@ rep("  if (running) { queue.push(text); updateQueueNote(); return; }\n  let cont
     "  try {\n"
     "  let content = text;")
 
-rep("  await agentLoop();\n  if (queue.length) { const next = queue.splice(0).join('\\n\\n'); updateQueueNote(); await send(next); }\n}",
+# (Jade Vault 2.23's model router, merged above, has the person's turn routed: agentLoop({ route: true }))
+rep("  await agentLoop({ route: true });\n  if (queue.length) { const next = queue.splice(0).join('\\n\\n'); updateQueueNote(); await send(next); }\n}",
     "  humanTurn = cur.id;\n"
-    "  await agentLoop();\n"
+    "  await agentLoop({ route: true });\n"
     "  } finally { humanTurn = null; }\n"
     "  if (queue.length) { const next = queue.splice(0).join('\\n\\n'); updateQueueNote(); await send(next); }\n}")
 

@@ -43,6 +43,8 @@ if (HOST_STATE) {
         if (XDC.session && XDC.session.app.id === e.key && !e.deleted) xdcDeliver(XDC.session, await XdcDB.updates(e.key, XDC.session.lastSent || 0));
       }
       else if (e.kind === 'ls' && e.key === 'settings') toast('Her settings were changed on another device: they apply here after a reload.', 'info');
+      // a note she shows (open_note, from her loop on the host): here too, as in her Atelier
+      else if (e.kind === 'show' && e.path && vfs.isFile(e.path)) openFile(e.path, { mode: ['read', 'edit', 'split'].includes(e.mode) ? e.mode : 'read' });
     } catch {}
   });
   HOST_STATE.onError((msg) => { try { toast(esc(msg), 'err'); } catch {} });

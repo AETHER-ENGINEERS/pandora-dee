@@ -1,5 +1,5 @@
-// The home host, as a client sees it (host/API.md): pairing, her chats, a turn and its steps, and the live stream of
-// what changes (with asking instead, when a stream can't be held open). One HostClient talks to one resident.
+// The home host, as a client sees it (host/API.md): pairing, her chats, a turn and its steps, her vault, and the live
+// stream of what changes (with asking instead, when a stream can't be held open). One HostClient talks to one resident.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -55,8 +55,31 @@ namespace PandoraDee.Client
         public static Turn From(object o) => new Turn { Id = J.Str(o, "turn"), Chat = J.Str(o, "chat"), State = J.Str(o, "state", "failed"), Steps = (int)J.Num(o, "steps"), Reply = J.Str(o, "reply"), Error = J.Str(o, "error") };
     }
 
-    /// <summary>Something of hers changed: kind (db, ls, xdc) and key (sessions, session:&lt;id&gt;, …).</summary>
-    public sealed class Change { public string Kind, Key; public double Rev; public bool Deleted; }
+    /// <summary>Something of hers changed: kind (db, ls, xdc) and key (sessions, session:&lt;id&gt;, …); or a note she
+    /// shows (kind show: Path, and Mode read, edit or split).</summary>
+    public sealed class Change { public string Kind, Key, Path, Mode; public double Rev; public bool Deleted; }
+
+    /// <summary>A folder or a file in her vault.</summary>
+    public sealed class VaultItem
+    {
+        public string Name { get; set; }
+        public string Path { get; set; }
+        public bool Dir { get; set; }
+        public double Size { get; set; }
+        public double Mtime { get; set; }
+        public string Icon => Dir ? "\U0001F4C1" : Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? "\U0001F4DD" : "\U0001F4C4";
+        public override string ToString() => Name;
+    }
+    /// <summary>A note's text, and its time when read (to say whether someone changed it since).</summary>
+    public sealed class VaultFile { public string Path, Text; public double Mtime, Size; }
+    /// <summary>A note her search found, with the words around what matched.</summary>
+    public sealed class VaultHit
+    {
+        public string Path { get; set; }
+        public string Link { get; set; }
+        public string Snippet { get; set; }
+        public string Name => Link ?? Path;
+    }
 
     public sealed class HostClient : IDisposable
     {
@@ -167,6 +190,34 @@ namespace PandoraDee.Client
         public async Task<Turn> Stop(string turn, CancellationToken ct = default)
             => Turn.From(await Send(HttpMethod.Post, $"/host/chat/turn/{Uri.EscapeDataString(turn)}/stop", J.O(), ct: ct).ConfigureAwait(false));
 
+        // ---- her vault ----
+        static string Q(string path) => Uri.EscapeDataString(path ?? "/");
+        /// <summary>A folder of her vault: its folders first, then its files (her keys are never listed).</summary>
+        public async Task<List<VaultItem>> VaultList(string path = "/", CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/vault/list?path=" + Q(path), ct: ct).ConfigureAwait(false);
+            return J.List(o, "items").Select(x => new VaultItem { Name = J.Str(x, "name", ""), Path = J.Str(x, "path", ""), Dir = J.Bool(x, "dir"), Size = J.Num(x, "size"), Mtime = J.Num(x, "mtime") }).ToList();
+        }
+        /// <summary>A note (a text file up to 2 MB).</summary>
+        public async Task<VaultFile> VaultRead(string path, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/vault/file?path=" + Q(path), ct: ct).ConfigureAwait(false);
+            return new VaultFile { Path = J.Str(o, "path", path), Text = J.Str(o, "text", ""), Mtime = J.Num(o, "mtime"), Size = J.Num(o, "size") };
+        }
+        /// <summary>Save a note. mtime: its time when it was read (null for a new one). If someone changed it since, the host
+        /// says so (HostException 409) and nothing is written. Returns its new time.</summary>
+        public async Task<double> VaultWrite(string path, string text, double? mtime, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Put, "/host/vault/file", mtime.HasValue ? J.O("path", path, "text", text ?? "", "mtime", mtime.Value) : J.O("path", path, "text", text ?? ""), ct: ct).ConfigureAwait(false);
+            return J.Num(o, "mtime");
+        }
+        /// <summary>Her notes, searched the way her notes_search ranks them (words, or a #tag).</summary>
+        public async Task<List<VaultHit>> VaultSearch(string words, int limit = 20, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, $"/host/vault/search?q={Uri.EscapeDataString(words ?? "")}&limit={limit}", ct: ct).ConfigureAwait(false);
+            return J.List(o, "results").Select(x => new VaultHit { Path = J.Str(x, "path", ""), Link = J.Str(x, "link"), Snippet = J.Str(x, "snippet", "") }).ToList();
+        }
+
         // ---- bringing her things in (a backup): a look first, then the person's yes ----
         /// <summary>What a backup would bring in, without changing anything: { id, kind, files, chats, … }. A backup with a
         /// passphrase needs it (HostException 422 says so).</summary>
@@ -220,7 +271,7 @@ namespace PandoraDee.Client
                                 if (line.Length < 3) continue; // {} heartbeats
                                 object o; try { o = Json.Parse(line); } catch { continue; }
                                 var kind = J.Str(o, "kind"); if (kind == null) continue;
-                                onChange(new Change { Kind = kind, Key = J.Str(o, "key"), Rev = J.Num(o, "rev"), Deleted = J.Bool(o, "deleted") });
+                                onChange(new Change { Kind = kind, Key = J.Str(o, "key"), Path = J.Str(o, "path"), Mode = J.Str(o, "mode"), Rev = J.Num(o, "rev"), Deleted = J.Bool(o, "deleted") });
                             }
                         }
                     }

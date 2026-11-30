@@ -20,6 +20,11 @@ One codebase, two builds:
   tools she reaches for show as folded steps you can open, since their results may quote untrusted pages.
 - **Talking with her:** Enter sends (Shift+Enter starts a new line). Her loop on the host answers with her own SOUL,
   memory and tools. Each step arrives live as she works, and **Stop** stops her between steps.
+- **Her vault:** **Vault**, beside **Chats**, shows her folders and notes, the real ones in her home on the host. A
+  note is drawn from Markdown, and **Edit** changes it as plain text. **Save** writes it back, unless someone changed it
+  since it was opened: then nothing is written, and the window says so and keeps the text. **New note** makes one in
+  the folder shown, and the box at the top searches her notes (words, or a `#tag`). Her key files are never in the list.
+  When she shows a note (`open_note`), it opens here by itself, and the taskbar button glows if the window is behind.
 - **Live:** it watches the host's stream of changes, so what another device says shows up here as it happens. If the
   stream drops, it opens it again, and asks after her turn in the meantime.
 

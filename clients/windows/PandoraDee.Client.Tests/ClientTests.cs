@@ -165,6 +165,55 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task Her_vault_is_listed_read_saved_and_searched()
+    {
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.RequestUri.AbsolutePath switch
+            {
+                "/host/vault/list" => StandIn.Json(200, "{\"path\":\"/Garden\",\"items\":[{\"name\":\"Seeds\",\"path\":\"/Garden/Seeds\",\"dir\":true,\"size\":0,\"mtime\":1},{\"name\":\"Ferns.md\",\"path\":\"/Garden/Ferns.md\",\"dir\":false,\"size\":30,\"mtime\":1700000000000}]}"),
+                "/host/vault/file" when r.Method == HttpMethod.Get => StandIn.Json(200, "{\"path\":\"/Garden/Ferns.md\",\"text\":\"# Ferns\\nshade\\n\",\"mtime\":1700000000000,\"size\":14}"),
+                "/host/vault/file" when b.Contains("\"mtime\":1700000000000") => StandIn.Json(200, "{\"path\":\"/Garden/Ferns.md\",\"mtime\":1700000000999,\"size\":9}"),
+                "/host/vault/file" => StandIn.Json(409, "{\"error\":\"Someone changed this note since you opened it.\",\"mtime\":1700000000999}"),
+                "/host/vault/search" => StandIn.Json(200, "{\"results\":[{\"path\":\"/Garden/Ferns.md\",\"link\":\"Ferns\",\"snippet\":\"Ferns like shade.\"}]}"),
+                _ => StandIn.Json(404, "{}"),
+            },
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var items = await c.VaultList("/Garden");
+            Assert.Equal("/host/vault/list?path=%2FGarden", h.Seen[0].path);
+            Assert.True(items[0].Dir); Assert.Equal("Ferns.md", items[1].Name); Assert.Equal(30, items[1].Size);
+            var f = await c.VaultRead("/Garden/Ferns.md");
+            Assert.Equal("# Ferns\nshade\n", f.Text); Assert.Equal(1700000000000, f.Mtime);
+            Assert.Equal(1700000000999, await c.VaultWrite(f.Path, "# Ferns\n", f.Mtime));
+            Assert.Equal("PUT", h.Seen[2].method); Assert.Contains("\"text\":\"# Ferns\\n\"", h.Seen[2].body);
+            var e = await Assert.ThrowsAsync<HostException>(() => c.VaultWrite(f.Path, "x", 5));
+            Assert.Equal(409, e.Status); Assert.Equal("Someone changed this note since you opened it.", e.Message);
+            await Assert.ThrowsAsync<HostException>(() => c.VaultWrite("/Garden/New.md", "new", null));
+            Assert.DoesNotContain("mtime", h.Seen[4].body); // a new note: no time
+            var hits = await c.VaultSearch("ferns shade", 5);
+            Assert.Equal("/host/vault/search?q=ferns%20shade&limit=5", h.Seen[5].path);
+            Assert.Equal("Ferns", hits.Single().Name); Assert.Equal("Ferns like shade.", hits[0].Snippet);
+        }
+    }
+
+    [Fact]
+    public async Task A_note_she_shows_comes_on_the_stream()
+    {
+        var h = new StandIn { Answer = (r, b) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"hello\":true}\n{\"kind\":\"show\",\"path\":\"/Garden/Lilacs.md\",\"mode\":\"edit\"}\n"))) } };
+        Change got = null;
+        using (var cts = new CancellationTokenSource())
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var w = c.Watch(ch => { if (ch.Kind == "show") { got = ch; cts.Cancel(); } }, null, cts.Token);
+            await Task.WhenAny(w, Task.Delay(10000));
+        }
+        Assert.NotNull(got);
+        Assert.Equal(("/Garden/Lilacs.md", "edit"), (got.Path, got.Mode));
+    }
+
+    [Fact]
     public void The_device_key_is_sealed_for_this_Windows_account()
     {
         var s = Dpapi.Protect("made-up-key");

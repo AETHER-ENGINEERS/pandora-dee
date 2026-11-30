@@ -74,6 +74,9 @@ jobs:
       - name: Tests
         if: env.CODE == 'true'
         run: npm test
+      - name: Knowledge engine (Rust)
+        if: env.CODE == 'true'
+        run: cargo test --manifest-path rust/Cargo.toml -p jade-kg --release
       - name: Build APK (debug key)
         if: env.CODE == 'true'
         run: bash android/build-apk.sh

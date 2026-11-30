@@ -43,13 +43,17 @@ export async function start({ settings = {} } = {}) {
     if (url === 'http://localhost:11434/api/chat') {
       const b = JSON.parse(req.postData());
       if (!b.stream) { model.oneShot.push(b.messages); return route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ message: { role: 'assistant', content: model.answer(b.messages) }, done: true }) }); }
-      model.chats.push(b.messages);
+      model.chats.push(b.messages); (model.tools ||= []).push(b.tools || []);
       if (model.hold) await model.hold;
       const userText = [...b.messages].reverse().find(m => m.role === 'user')?.content.replace(/^\[[^\]]*\]\s*/, '') || '';
       const custom = model.chatReply ? model.chatReply(b.messages, userText) : null;   // a test can script the reply
       if (custom?.status) return route.fulfill({ status: custom.status, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: custom.error || 'boom' }) });
       if (custom) return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: custom.content || '', ...(custom.tool_calls ? { tool_calls: custom.tool_calls } : {}) }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, prompt_eval_count: 10, eval_count: 5 }) + '\n' });
       return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: 'Agent says: ' + userText }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, prompt_eval_count: 10, eval_count: 5 }) + '\n' });
+    }
+    if (url === 'http://localhost:11434/api/embed' && model.embed) {   // a test can supply a fake embedding model: model.embed = text => number[]
+      const b = JSON.parse(req.postData()); model.embedCalls = (model.embedCalls || 0) + 1;
+      return route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ model: b.model, embeddings: b.input.map(t => model.embed(t)) }) });
     }
     if (url.startsWith('http://localhost:9911/')) {
       if (url.endsWith('/api/tags')) return route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ models: [{ name: 'judge-1' }] }) });

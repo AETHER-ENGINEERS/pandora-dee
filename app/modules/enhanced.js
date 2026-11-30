@@ -1,5 +1,5 @@
 /* =====================================================================
-   ENHANCED — the switches for what this build adds from Jade Vault (2.18.2 onward, now 2.24.0). Every one starts off; nothing new
+   ENHANCED — the switches for what this build adds from Jade Vault (2.18.2 onward, now 2.25.0). Every one starts off; nothing new
    runs, shows a tab or reaches the model until it is turned on in Config. Each tool has its own switch here
    (in Jade Vault the senses switch also took the phone, SSH, think … tools with it).
    ===================================================================== */
@@ -20,6 +20,7 @@ function enhToolOn(n) {
     case 'backup': return !!S.abOn;
     case 'playbook': return !!S.playbookOn;
     case 'vault_map': return !!S.vaultLociOn;
+    case 'knowledge': return !!S.knowledgeOn;
     default: return false;
   }
 }
@@ -30,15 +31,19 @@ function enhApply() {
   const talk = document.getElementById('btnTalk'); if (talk) talk.hidden = !S.sensesOn;
   if (!S.playbookOn && document.body.dataset.screen === 'playbooks' && typeof setTab === 'function') setTab('chat');
   // Vault Loci (2.24): turned on, its app and its skill are put in place (once; an app she or you removed stays removed)
+  // the knowledge graph (2.25): its button in Notes, and (turned on) its files and skill
+  const kgb = document.getElementById('btnKnowledge'); if (kgb) kgb.hidden = !S.knowledgeOn;
+  if (!S.knowledgeOn && document.body.dataset.screen === 'kg' && typeof setTab === 'function') setTab('files');
+  if (S.knowledgeOn && typeof kgEnsure === 'function') { try { kgEnsure(); kgSeedSkill(); } catch {} }
   if (S.vaultLociOn && typeof seedVaultLoci === 'function') { seedVaultLoci().catch(e => console.warn('Vault Loci not installed', e)); try { vmSeedSkill(); } catch {} }
 }
 function enhFillSettings() {
-  for (const [id, k] of [['sLookOn', 'lookOn'], ['sUsbOn', 'usbOn'], ['sPlaybookOn', 'playbookOn'], ['sChatHistoryOn', 'chatHistoryOn'], ['sSkillRouterOn', 'skillRouterOn'], ['sVaultLociOn', 'vaultLociOn']]) { const e = document.getElementById(id); if (e) e.checked = !!S[k]; }
+  for (const [id, k] of [['sLookOn', 'lookOn'], ['sUsbOn', 'usbOn'], ['sPlaybookOn', 'playbookOn'], ['sChatHistoryOn', 'chatHistoryOn'], ['sSkillRouterOn', 'skillRouterOn'], ['sVaultLociOn', 'vaultLociOn'], ['sKnowledgeOn', 'knowledgeOn']]) { const e = document.getElementById(id); if (e) e.checked = !!S[k]; }
   const tr = document.getElementById('sToolRouter'); if (tr) tr.value = ['auto', 'on'].includes(S.toolRouter) ? S.toolRouter : 'off';
 }
 function enhReadSettings() {
   const ck = id => !!document.getElementById(id)?.checked, tr = document.getElementById('sToolRouter')?.value;
-  return { lookOn: ck('sLookOn'), usbOn: ck('sUsbOn'), playbookOn: ck('sPlaybookOn'), chatHistoryOn: ck('sChatHistoryOn'), skillRouterOn: ck('sSkillRouterOn'), vaultLociOn: ck('sVaultLociOn'), toolRouter: ['auto', 'on'].includes(tr) ? tr : 'off' };
+  return { lookOn: ck('sLookOn'), usbOn: ck('sUsbOn'), playbookOn: ck('sPlaybookOn'), chatHistoryOn: ck('sChatHistoryOn'), skillRouterOn: ck('sSkillRouterOn'), vaultLociOn: ck('sVaultLociOn'), knowledgeOn: ck('sKnowledgeOn'), toolRouter: ['auto', 'on'].includes(tr) ? tr : 'off' };
 }
 enhApply();
 Object.assign(window, { enhToolOn, enhApply, enhFillSettings, enhReadSettings });

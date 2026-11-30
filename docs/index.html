@@ -1783,7 +1783,7 @@ body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme
   <div id="sessList" class="overflow-y-auto min-h-0"></div>
   <div class="status-grid">
     <label class="lbl" for="provSel">Provider</label>
-    <select id="provSel" class="field cut-sm cut"><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select>
+    <select id="provSel" class="field cut-sm cut"><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select>
     <label class="lbl" for="modelSel">Model</label>
     <select id="modelSel" class="field cut-sm cut" style="border-color:var(--line-hot);color:var(--yl)"></select>
     <span class="chip" id="chipOllama" title="Ollama connection"><span class="dot" id="dotOllama"></span><span id="txtOllama">OLLAMA</span></span>
@@ -1804,7 +1804,7 @@ body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme
       <section data-tab="model" class="flex flex-col gap-3">
         <div class="pane-h">Model provider</div>
         <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-          <div><label class="lbl" for="sProvider">Provider</label><select id="sProvider" class="field mt-1"><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud (ollama.com)</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible endpoint</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div><label class="lbl" for="sProvider">Provider</label><select id="sProvider" class="field mt-1"><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud (ollama.com)</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI-compatible endpoint</option><option value="aicord">AICord (character chat)</option></select></div>
           <div data-prov="local"><label class="lbl" for="sHost">Ollama address</label><input id="sHost" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
           <div id="sFallbackWrap" style="grid-column:1/-1"><div class="lbl">If it fails, try these in order</div><div id="fbList" class="flex flex-col mt-1"></div><div class="hint mt-1">Used when the provider can't be reached, times out, or hits a rate limit. Pandora switches back automatically when it returns.</div></div>
           <div data-prov="llamacpp"><label class="lbl" for="sLcppHost">llama.cpp server address</label><input id="sLcppHost" class="field mt-1" placeholder="http://localhost:8080" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -1813,6 +1813,7 @@ body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme
           <div data-prov="groq"><label class="lbl" for="sGroqKey">Groq API key</label><input id="sGroqKey" type="password" class="field mt-1" autocomplete="off" placeholder="gsk_… from console.groq.com/keys"></div>
           <div data-prov="openai"><label class="lbl" for="sOaiHost">Base URL</label><input id="sOaiHost" class="field mt-1" placeholder="https://api.example.com/v1" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
           <div data-prov="openai"><label class="lbl" for="sOaiKey">API key</label><input id="sOaiKey" type="password" class="field mt-1" autocomplete="off"></div>
+          <div data-prov="openrouter"><label class="lbl" for="sOrKey">OpenRouter API key</label><input id="sOrKey" type="password" class="field mt-1" autocomplete="off" placeholder="sk-or-… from openrouter.ai/keys" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
           <div data-prov="aicord"><label class="lbl" for="sAicKey">AICord API key</label><input id="sAicKey" type="password" class="field mt-1" autocomplete="off" placeholder="your AICord authorization token" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
           <div><label class="lbl" for="sModel">Model</label><div class="flex gap-2 mt-1"><select id="sModel" class="field"></select><button class="btn" id="btnRefresh">Scan</button></div></div>
           <div><label class="lbl" for="sTemp">Temperature</label><input id="sTemp" type="number" step="0.1" min="0" max="2" class="field mt-1"></div>
@@ -1851,7 +1852,7 @@ body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme
           <div><label class="lbl" for="sHbEnd">Until</label><input id="sHbEnd" type="time" class="field mt-1"></div>
         </div>
         <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-          <div><label class="lbl" for="sHbProv">Heartbeat model</label><select id="sHbProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div><label class="lbl" for="sHbProv">Heartbeat model</label><select id="sHbProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
           <div id="sHbModelWrap" hidden><label class="lbl" for="sHbModel">Model</label><div class="flex gap-2 mt-1"><select id="sHbModel" class="field"></select><button type="button" class="btn" id="btnHbScan">Scan</button></div></div>
           <div><label class="lbl" for="sHbChat">Where it runs</label><select id="sHbChat" class="field mt-1"><option value="own">Its own “♥ Heartbeat” chat</option><option value="current">The chat that is open</option></select></div>
         </div>
@@ -1994,7 +1995,7 @@ body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme
         <p class="text-sm leading-relaxed text-[#c2d6ce]">Ollaya, or Ollama 0.35 and newer, runs decision models locally. It doesn't write text: it answers questions you define with calibrated probabilities. When it's on, the agent gets a <span class="mono text-yl">decide</span> tool for triage, classification, scoring and yes/no checks. Ollama still does the chatting.</p>
         <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
           <label class="flex items-center gap-2 text-sm" for="sOllayaOn"><input type="checkbox" id="sOllayaOn" class="accent-emerald-400 w-4 h-4"> Give the agent the decide tool</label>
-          <div><label class="lbl" for="sDecideProv">Server</label><select id="sDecideProv" class="field mt-1"><option value="ollaya">Ollaya</option><option value="ollama">Ollama (0.35+)</option></select></div>
+          <div><label class="lbl" for="sDecideProv">Server</label><select id="sDecideProv" class="field mt-1"><option value="ollaya">Ollaya</option><option value="ollama">Ollama (0.35+)</option><option value="cloud">Ollama Cloud (clef)</option></select></div>
           <div><label class="lbl" for="sOllayaHost">Address</label><input id="sOllayaHost" class="field mt-1" placeholder="http://localhost:11435"></div>
           <div><label class="lbl" for="sOllayaModel">Decision model</label><div class="flex gap-2 mt-1"><select id="sOllayaModel" class="field"></select><button class="btn" id="btnOllayaScan">Scan</button></div></div>
           <div><label class="lbl" for="sOllayaKey">API key (only if the server needs one)</label><input id="sOllayaKey" type="password" class="field mt-1" placeholder="optional"></div>
@@ -4588,6 +4589,7 @@ const PROVIDERS = {
   cloud: { label: 'Ollama Cloud', chip: 'OLLAMA CLOUD' },
   groq: { label: 'Groq', chip: 'GROQ' },
   llamacpp: { label: 'llama.cpp', chip: 'LLAMA.CPP' },
+  openrouter: { label: 'OpenRouter', chip: 'OPENROUTER' },
   openai: { label: 'OpenAI-compatible', chip: 'API' },
   aicord: { label: 'AICord', chip: 'AICORD' },
 };
@@ -4625,13 +4627,13 @@ function toOpenAIMessages(msgs) {
   return out;
 }
 class OpenAICompat {
-  constructor({ base, key, name }) { this.base = String(base || '').replace(/\/+$/, ''); this.key = key; this.name = name; this.ctrls = new Set(); }
-  get headers() { const h = { 'Content-Type': 'application/json' }; if (this.key) h.Authorization = 'Bearer ' + this.key; return h; }
+  constructor({ base, key, name, headers = {} }) { this.base = String(base || '').replace(/\/+$/, ''); this.key = key; this.name = name; this.extra = headers; this.ctrls = new Set(); }
+  get headers() { const h = { 'Content-Type': 'application/json', ...this.extra }; if (this.key) h.Authorization = 'Bearer ' + this.key; return h; }
   abort() { for (const c of this.ctrls) c.abort(); this.ctrls.clear(); }
   async err(r) { let m = `HTTP ${r.status}`; try { const j = await r.json(); m = j.error?.message || j.error || j.message || m; if (j.error?.failed_generation) m += ` (model output: ${String(j.error.failed_generation).slice(0, 200)})`; } catch {} if (r.status === 401) m = `${this.name} rejected the API key (401)`; if (r.status === 429) m = `${this.name} rate limit: ${m}`; return Object.assign(new Error(m), { status: r.status }); }
   async list() {
     const r = await fetch(this.base + '/models', { headers: this.headers }); if (!r.ok) throw await this.err(r);
-    const j = await r.json(); const ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean)
+    const j = await r.json(); const ids = (j.data || j.models || []).filter(m => !Array.isArray(m.supported_parameters) || m.supported_parameters.includes('tools')).map(m => m.id || m.name).filter(Boolean)   // OpenRouter says which models take tools
       .filter(id => !/whisper|tts|-guard|guard-|playai|orpheus|embed|distil|moderation|dall-e|image|audio|transcri/i.test(id));
     return { models: ids.map(name => ({ name })) };
   }
@@ -4745,6 +4747,7 @@ function makeClientFor(p, c = S) {
   if (p === 'groq') return new OpenAICompat({ base: 'https://api.groq.com/openai/v1', key: c.groqKey, name: 'Groq' });
   if (p === 'llamacpp') return new OpenAICompat({ base: (c.lcppHost || 'http://localhost:8080').replace(/\/+$/, '').replace(/(\/v1)?$/, '/v1'), key: c.lcppKey, name: 'llama.cpp' });
   if (p === 'aicord') { const old = aicordClient; const c = new AICordClient({ key: c0.aicKey }); if (old && old.key === c.key) c.chars = old.chars; return aicordClient = c; }
+  if (p === 'openrouter') return new OpenAICompat({ base: OR_BASE, key: c.orKey, name: 'OpenRouter', headers: OR_HEADERS });
   if (p === 'openai') return new OpenAICompat({ base: c.oaiHost, key: c.oaiKey, name: (() => { try { return new URL(c.oaiHost).host; } catch { return 'the API'; } })() });
   const host = c.host || DEFAULTS.host; const cl = OllamaLib ? new OllamaLib({ host }) : new FetchOllama({ host }); cl._lib = !!OllamaLib; cl._base = host.replace(/\/+$/, ''); cl.headers = {}; return cl;
 }
@@ -4753,6 +4756,7 @@ function providerMissing(p, c = S) {
   if (p === 'groq' && !c.groqKey) return 'no Groq API key set (Config → Model provider)';
   if (p === 'llamacpp' && c.lcppHost && !/^https?:\/\//.test(c.lcppHost)) return 'the llama.cpp address must start with http:// or https://';
   if (p === 'aicord' && !c.aicKey) return 'no AICord API key set (Config → Model provider)';
+  if (p === 'openrouter' && !c.orKey) return 'no OpenRouter API key set (Config → Model provider)';
   if (p === 'openai' && !/^https?:\/\//.test(c.oaiHost || '')) return 'no base URL set for the OpenAI-compatible endpoint';
   return '';
 }
@@ -4919,9 +4923,9 @@ const OLLAMA_TOOLS = TOOL_DEFS.map(t => ({ type: 'function', function: t }));
 const activeTools = () => dcFilterTools(vecFilterTools([...OLLAMA_TOOLS.filter(t => (t.function.name !== 'decide' || (S.ollayaOn && S.ollayaModel)) && (t.function.name !== 'memory' || S.memoryOn) && (t.function.name !== 'embeddings' || (S.memoryOn && S.embedOn !== false))), ...VEC_TOOL_DEFS.map(f => ({ type: 'function', function: f })), ...FLOW_TOOL_DEFS.map(f => ({ type: 'function', function: f })), ...DC_TOOL_DEFS.map(f => ({ type: 'function', function: f })), ...USB_TOOL_DEFS.filter(() => !!S.usbOn).map(f => ({ type: 'function', function: f })), ...WORLD_TOOL_DEFS.filter(t => enhToolOn(t.name)).map(f => ({ type: 'function', function: f })), ...mcpToolDefs()]));
 
 /* ---------------- decision models: Ollaya, or Ollama 0.35+ (same /v1/systemone API) ---------------- */
-const decName = () => S.decideProv === 'ollama' ? 'Ollama' : 'Ollaya';
-const ollayaBase = () => (S.decideProv === 'ollama' ? (S.decideOllamaHost || S.host || DEFAULTS.host) : (S.ollayaHost || DEFAULTS.ollayaHost)).replace(/\/+$/, '');
-const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; if (S.ollayaKey) h.Authorization = 'Bearer ' + S.ollayaKey; return h; };
+const decName = () => S.decideProv === 'ollama' ? 'Ollama' : S.decideProv === 'cloud' ? 'Ollama Cloud' : 'Ollaya';
+const ollayaBase = () => S.decideProv === 'cloud' ? OLC_BASE : (S.decideProv === 'ollama' ? (S.decideOllamaHost || S.host || DEFAULTS.host) : (S.ollayaHost || DEFAULTS.ollayaHost)).replace(/\/+$/, '');
+const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; const k = S.decideProv === 'cloud' ? olcKey() : S.ollayaKey; if (k) h.Authorization = 'Bearer ' + k; return h; };
 let ollayaModels = [], ollayaState = 'off';
 async function ollayaErr(r) {
   let msg = 'HTTP ' + r.status;
@@ -4933,6 +4937,7 @@ async function ollayaErr(r) {
   return msg;
 }
 async function ollayaFetch(path, init = {}) {
+  if (S.decideProv === 'ollama' || S.decideProv === 'cloud') return olDecideFetch(path, init);
   try { return await fetch(ollayaBase() + path, { ...init, headers: ollayaHeaders() }); }
   catch (e) { const N = decName(); throw new Error(`could not reach ${N} at ${ollayaBase()}. Is "${N.toLowerCase()} serve" running? If it is, the browser blocked the request: restart it with ${N.toUpperCase()}_ORIGINS="*".`); }
 }
@@ -6888,19 +6893,20 @@ function fillOllayaModels() {
   sel.innerHTML = list.length ? list.map(m => `<option ${m === S.ollayaModel ? 'selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">press Scan</option>';
 }
 // the Address field shows the chosen decision server's address; switching servers keeps each one's draft
-const decDraft = { ollaya: '', ollama: '' };
-const decAddr = (p, v) => ({ [p === 'ollama' ? 'decideOllamaHost' : 'ollayaHost']: v || (p === 'ollama' ? '' : DEFAULTS.ollayaHost) });
+const decDraft = { ollaya: '', ollama: '', cloud: '' };
+const decAddr = (p, v) => p === 'cloud' ? {} : ({ [p === 'ollama' ? 'decideOllamaHost' : 'ollayaHost']: v || (p === 'ollama' ? '' : DEFAULTS.ollayaHost) });
 function decFill() {
   const p = $('#sDecideProv').value; $('#sOllayaHost').value = decDraft[p];
-  $('#sOllayaHost').placeholder = p === 'ollama' ? (S.host || DEFAULTS.host) + '  (blank: the Ollama address above)' : DEFAULTS.ollayaHost;
+  $('#sOllayaHost').closest('div').hidden = p === 'cloud'; $('#sOllayaKey').placeholder = p === 'cloud' ? 'blank: the Ollama Cloud key from Model provider' : 'optional'; $('#sOllayaHost').placeholder = p === 'ollama' ? (S.host || DEFAULTS.host) + '  (blank: the Ollama address above)' : DEFAULTS.ollayaHost;
 }
-$('#sDecideProv').onchange = () => { const other = $('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama'; decDraft[other] = $('#sOllayaHost').value.trim(); decFill(); };
+let decPrev = null; $('#sDecideProv').onfocus = () => { decPrev = $('#sDecideProv').value; };
+$('#sDecideProv').onchange = () => { if (decPrev) decDraft[decPrev] = $('#sOllayaHost').value.trim(); decPrev = $('#sDecideProv').value; if (decPrev === 'cloud' && !$('#sOllayaModel').value) { $('#sOllayaModel').innerHTML = '<option>clef</option>'; } decFill(); };
 const decTry = () => ({ decideProv: $('#sDecideProv').value, ...decAddr($('#sDecideProv').value, $('#sOllayaHost').value.trim()) });
 $('#btnOllayaScan').onclick = async () => {
   const keepD = { decideProv: S.decideProv, ollayaHost: S.ollayaHost, decideOllamaHost: S.decideOllamaHost };
   const prev = S.ollayaHost, prevKey = S.ollayaKey; Object.assign(S, decTry()); S.ollayaKey = $('#sOllayaKey').value.trim();
   $('#ollayaNote').textContent = 'Scanning…';
-  try { const m = await ollayaScan(); fillOllayaModels(); $('#ollayaNote').textContent = m.length ? `Found ${m.length} model${m.length > 1 ? 's' : ''}.` : 'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b'; }
+  try { const m = await ollayaScan(); fillOllayaModels(); $('#ollayaNote').textContent = m.length ? `Found ${m.length} model${m.length > 1 ? 's' : ''}.` : (S.decideProv === 'cloud' ? 'Ollama Cloud listed no decision models for this key.' : S.decideProv === 'ollama' ? 'Connected, but no decision models are pulled yet. Run: ollama pull clef-flash' : 'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b'); }
   catch (e) { $('#ollayaNote').textContent = e.message; }
   finally { Object.assign(S, keepD); S.ollayaHost = prev; S.ollayaKey = prevKey; }
 };
@@ -6929,7 +6935,7 @@ function openSettings() {
   $('#sJadeShow').checked = S.jadeShow; $('#sJadeFollow').checked = !!S.jadeFollow; $('#sScanlines').checked = !!S.scanlines; $('#sCyberGrid').checked = !!S.cyberGrid; $('#sJadeVoice').checked = S.jadeVoice; fillVoices(); $('#sPitch').value = S.voicePitch; $('#sRate').value = S.voiceRate; showRange();
   $('#sOllayaOn').checked = S.ollayaOn; $('#sDecideProv').value = S.decideProv || 'ollaya'; decDraft.ollaya = S.ollayaHost || ''; decDraft.ollama = S.decideOllamaHost || ''; decFill(); $('#sOllayaKey').value = S.ollayaKey; fillOllayaModels(); $('#ollayaNote').textContent = ''; $('#ollayaResult').hidden = true;
   delAllArmed = false; $('#btnDelAllChats').textContent = 'Delete all chats';
-  $('#sProvider').value = S.provider || 'local'; loadFbDraft(); $('#sCloudKey').value = $('#sCloudKey').dataset.orig = S.ollamaKey || ''; $('#sGroqKey').value = S.groqKey || ''; $('#sOaiHost').value = S.oaiHost || ''; $('#sOaiKey').value = S.oaiKey || ''; $('#sLcppHost').value = S.lcppHost || 'http://localhost:8080'; $('#sLcppKey').value = S.lcppKey || ''; $('#sAicKey').value = S.aicKey || ''; renderFbList(); showProvFields();
+  $('#sProvider').value = S.provider || 'local'; loadFbDraft(); $('#sCloudKey').value = $('#sCloudKey').dataset.orig = S.ollamaKey || ''; $('#sGroqKey').value = S.groqKey || ''; $('#sOaiHost').value = S.oaiHost || ''; $('#sOaiKey').value = S.oaiKey || ''; $('#sLcppHost').value = S.lcppHost || 'http://localhost:8080'; $('#sLcppKey').value = S.lcppKey || ''; $('#sAicKey').value = S.aicKey || ''; $('#sOrKey').value = S.orKey || ''; renderFbList(); showProvFields();
   $('#sHost').value = S.host; $('#sTemp').value = S.temperature; $('#sCtx').value = S.numCtx; $('#sTurns').value = S.maxTurns; $('#sThink').checked = S.think;
   $('#sEngine').value = S.engine; $('#sSearch').value = S.search; $('#sKey').value = S.ollamaKey; $('#sSearx').value = S.searx;
   fillModelSelects(); updateShellChip(); $('#resetNote').textContent = ''; resetArmed = false; $('#btnResetFs').textContent = 'Reset filesystem';
@@ -6941,6 +6947,7 @@ const PROV_HINT = {
   cloud: 'Runs on ollama.com with your account, no computer needed. The key also powers Ollama web search. Keys stay on this device.',
   groq: 'Very fast hosted models. Pick one that supports tool calling (for example a gpt-oss, Kimi K2 or Llama 3.3 70B model). The free tier has rate limits. Keys stay on this device.',
   llamacpp: 'Your own llama-server. Start it with --jinja so tool calling works (for example: llama-server -m model.gguf --jinja --host 0.0.0.0 --port 8080). It lists the model it was started with.',
+  openrouter: 'Hundreds of models (Claude, GPT, Gemini, Llama, Qwen, DeepSeek…) behind one key, paid per token. The model list shows the models that can call tools. Model ids look like anthropic/claude-sonnet-4.5. The key stays on this device.',
   aicord: 'Chat with your AICord characters (pick one under Model). AICord answers as the character: there is no tool calling, so Jade cannot read or edit the vault through it. Best as a chat model or a fallback. Replies arrive whole, not streamed. Uses your AICord credits. The key stays on this device.',
   openai: 'Any server that speaks the OpenAI chat completions API with tools (OpenRouter, Together, LM Studio, vLLM, OpenAI…). Keys stay on this device.',
 };
@@ -6952,14 +6959,14 @@ function showProvFields() {
 }
 function readProvFields() {
   S.provider = $('#sProvider').value; S.fallbackOrder = [...fbDraft.order]; S.fallbacks = fbDraft.order.filter(q => fbDraft.on.has(q) && q !== S.provider);
-  S.groqKey = $('#sGroqKey').value.trim(); S.oaiHost = $('#sOaiHost').value.trim().replace(/\/+$/, ''); S.oaiKey = $('#sOaiKey').value.trim(); S.lcppHost = $('#sLcppHost').value.trim().replace(/\/+$/, '') || 'http://localhost:8080'; S.lcppKey = $('#sLcppKey').value.trim(); S.aicKey = $('#sAicKey').value.trim();
+  S.groqKey = $('#sGroqKey').value.trim(); S.oaiHost = $('#sOaiHost').value.trim().replace(/\/+$/, ''); S.oaiKey = $('#sOaiKey').value.trim(); S.lcppHost = $('#sLcppHost').value.trim().replace(/\/+$/, '') || 'http://localhost:8080'; S.lcppKey = $('#sLcppKey').value.trim(); S.aicKey = $('#sAicKey').value.trim(); S.orKey = $('#sOrKey').value.trim();
   const ck = $('#sCloudKey').value.trim(); if (ck !== ($('#sCloudKey').dataset.orig || '')) { S.ollamaKey = ck; $('#sKey').value = ck; $('#sCloudKey').dataset.orig = ck; }
 }
 // provider settings as currently typed in the form, without touching the live settings
 function formCfg() {
   const c = { ...S }; if ($('#settings').hidden) return c;
   return Object.assign(c, { host: $('#sHost').value.trim() || c.host, groqKey: $('#sGroqKey').value.trim(), oaiHost: $('#sOaiHost').value.trim().replace(/\/+$/, ''), oaiKey: $('#sOaiKey').value.trim(),
-    lcppHost: ($('#sLcppHost')?.value.trim() || 'http://localhost:8080').replace(/\/+$/, ''), lcppKey: $('#sLcppKey')?.value.trim() || '', aicKey: $('#sAicKey')?.value.trim() || '', ollamaKey: $('#sCloudKey').value.trim() || $('#sKey').value.trim() || c.ollamaKey });
+    lcppHost: ($('#sLcppHost')?.value.trim() || 'http://localhost:8080').replace(/\/+$/, ''), lcppKey: $('#sLcppKey')?.value.trim() || '', aicKey: $('#sAicKey')?.value.trim() || '', orKey: $('#sOrKey')?.value.trim() || '', ollamaKey: $('#sCloudKey').value.trim() || $('#sKey').value.trim() || c.ollamaKey });
 }
 $('#sProvider').onchange = () => { renderFbList(); showProvFields(); };
 $('#btnOpenMemory').onclick = () => { closeSettings(); ensureMemory(); openFile(MEM_PATH, { mode: 'read' }); };
@@ -7536,7 +7543,7 @@ $('#slashSuggest').addEventListener('click', e => { const b = e.target.closest('
 // migrate the single fallback from v1.3 to the ordered list
 if (!Array.isArray(S.fallbacks)) S.fallbacks = [];
 if (S.fallback && !S.fallbacks.length) { S.fallbacks = [S.fallback]; delete S.fallback; }
-S.fallbackOrder = [...new Set([...(Array.isArray(S.fallbackOrder) ? S.fallbackOrder : []), ...S.fallbacks, 'local', 'llamacpp', 'cloud', 'groq', 'openai', 'aicord'])].filter(p => PROVIDERS[p]);
+S.fallbackOrder = [...new Set([...(Array.isArray(S.fallbackOrder) ? S.fallbackOrder : []), ...S.fallbacks, 'local', 'llamacpp', 'cloud', 'groq', 'openrouter', 'openai', 'aicord'])].filter(p => PROVIDERS[p]);
 
 /* ---------- fallback list editor (Config → Model provider) ---------- */
 const fbDraft = { order: [], on: new Set() };
@@ -7554,7 +7561,7 @@ $('#fbList').addEventListener('click', e => {
   const vis = fbDraft.order.filter(q => q !== prim); const i = vis.indexOf(p), j = i + +b.dataset.mv; if (j < 0 || j >= vis.length) return;
   [vis[i], vis[j]] = [vis[j], vis[i]]; fbDraft.order = [prim, ...vis].filter((q, k, a) => a.indexOf(q) === k); renderFbList();
 });
-for (const id of ['#sCloudKey', '#sGroqKey', '#sOaiHost', '#sLcppHost', '#sAicKey']) $(id).addEventListener('input', () => renderFbList());
+for (const id of ['#sCloudKey', '#sGroqKey', '#sOaiHost', '#sLcppHost', '#sAicKey', '#sOrKey']) $(id)?.addEventListener('input', () => renderFbList());
 
 /* ---------- compaction / journal model ---------- */
 async function fillAuxModels(scan) {
@@ -17466,5 +17473,3 @@ function relDossierTemplate(name, label = relLabels().personLabel, handles = [])
 Object.defineProperty(window, 'cur', { get: () => cur }); Object.defineProperty(window, 'sessions', { get: () => sessions }); window.__vmem = { sync: vmemSync, rebuild: vmemRebuild, status: vmemStatus, search: vmemSearch, prefetch: memoryPrefetch, reset: () => { vmemCtx = { q: '', hits: null }; } };
 Object.assign(window, { importNotes, importAny, htmlToMd, docxToMd, zipStore, openFind, closeFind, findGo, findReplace, findReplaceAll, Find, renderTree, openDirs, noteBack, treeMenu, renameLeaf, renameWorkshop, deleteWorkshop, tidyWorkshops, layoutApply, layoutInit, uiZoom, withModel, pandoraPath, movingDay, migrateBackup, MIGRATION_LOG, DC, dcInviteUrl, dcConnect, dcStop, dcIncoming, dcPoll, dcCall, dcWake, dcScope, dcFilterTools, discordTool, dcInboxAdd, DC_INBOX, tfjsSource, replyBar, replyText, replyRetry, replyRetrySync, setNoteMode, renderNotePreview, openSettings, scheduleTool, addSchedule, saveSchedules, renderSchedules, TOOL_DEFS, flowRecordsLoad, flowDelete, flowHelp, cronLog, SchedBusy, crontabShell, jadeShell, flowShell, tplBlock, tplExec, renderTplSettings, schedKindFill, flowRun, flowRunByName, flowList, flowFind, flowSave, flowValidate, flowTool, flowClean, FlowRuns, FlowTrig, flowsRender, FUI, flowNoteCheck, flowTick, flowsArm, runNodeScript, jadeBridge, decideData, askOnce, runShellLine, kvOp, jvDialog, tplHydrate, tplRender, tplCompile, tplPages, TplState, tplInsertFlow, jvDate, addScheduleKind, runScheduleKind, Sched, schedTick, saveSettings, VEC, vecConnect, vecStop, vecPoll, vecIncoming, vectorTool, notifyOwnerTool, vecWake, vecScope, vecFilterTools, vecInboxAdd, VEC_INBOX, XWAKE, xdcPump, seedJadeLink, xdcSendUpdate, XDC_JADE, setNoteMode, XDC, XdcDB, unzip, zipStore, xdcInstall, xdcInstallBytes, xdcInstallFromVault, xdcRefresh, openApp, closeApp, appsTool, xdcPage, setTab, httpRequest, fillSecrets, redactSecrets, secretsMap, resolveFile, vaultBlobUrl, addImagesToNote, saveImageFile, md, openSettings, TrajDB, exportTrajectories, trajRecorder, trajToOpenAI, trajToShareGPT, trajStats, fmtStamp, renderChat, buildApiMessages, newSession, chatEl, CTX, fitContext, contextReport, ctxLimit, estRequest, shrinkMessages, ctxLearn, isCtxError, sqliteModule, runSqliteCli, isSqliteBytes, idb, mpyAssets, runPython, MCP, mcpReload, mcpToolDefs, mcpAllTools, runCodemode, toolSearch, activeTools, systemPrompt, ls, inActiveHours, hbTick, openSession, runHeartbeat, hbIsAck, heartbeatBody, addAttachments, ATT, HB, buildBackup, importBackup, bgSync, providerChain, connect, toOpenAIMessages, getProv: () => ({ activeProv, models, client: client?.constructor?.name }), listSkills, steering, resendFrom, openFile2: openFile, vfs, openFile, Graph, noteHist, term, vaultIndex, $, memoryContext, journalSession, S, systemPrompt, runTool, userShell, Jade, PROV_REST }); Object.defineProperty(window, 'editing', { get: () => editing }); Object.defineProperty(window, 'running', { get: () => running });
 </script>
-
-</html>

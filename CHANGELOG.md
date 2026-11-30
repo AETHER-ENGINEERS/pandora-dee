@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **From Jade Vault 2.25.0 to 2.29.0 (merged from lucky-edgelord/jade-vault), the new tools each off until switched on in Settings,
+  in Pandora's words:**
+  - **The knowledge graph (2.25):** facts, rules and a reasoner (Rust, as WebAssembly) that proves, contradicts or says
+    unknown, the `knowledge` tool for checking her claims, and Notes → Knowledge. Facts she adds wait for your yes. Her
+    files are in /Pandora/Knowledge.
+  - **The Queue and Plans (2.26 to 2.26.2):** goals she can work on by herself in short slices, within limits you set
+    (autonomous mode itself is your switch, in Schedule → Queue), and Gantt plans for long projects (Schedule → Plans).
+  - **Jade Lisp (2.26):** a small Lisp for scripts that call her tools and for little languages, with examples and a
+    skill in her vault.
+  - **OpenRouter (2.27, 2.28.1):** a model provider and a fallback, beside her second Ollama. Decisions also run on
+    Ollama (0.35+) or Ollama Cloud, and long model lists can be searched.
+  - **The PNGtuber (2.29), in her own likeness:** a light 2D companion made from the portrait Pandora painted of herself,
+    with her five moods, blinking and speaking. It is her avatar by default, as in Jade Vault; the Live2D model is a
+    choice in Settings → Avatar.
 - **From Jade Vault 2.24.0 (merged from lucky-edgelord/jade-vault): Vault Loci,** a memory palace you and Pandora walk
   together, as a built-in app (off until switched on, in Settings with her other switches; switched on, it puts the app
   in Apps, its skill in /Pandora/skills and the `vault_map` tool in her hands). Hers is her Atelier: a room painted anew

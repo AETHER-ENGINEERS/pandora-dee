@@ -2005,6 +2005,199 @@ _vl = _b64.b64encode(open(os.path.join(DIST, 'vault-loci.xdc'), 'rb').read()).de
 _i = s.index('<script type="application/octet-stream" id="xdc-jadelink">'); _j = s.index('</script>', _i) + len('</script>')
 s = s[:_j] + '\n<script type="application/octet-stream" id="xdc-vaultloci">' + _vl + '</script>' + s[_j:]
 rep("    case 'more_tools': return moreToolsTool(args);", "    case 'more_tools': return moreToolsTool(args);\n    case 'vault_map': return await vaultMapTool(args);")
+# ================= v2.25: the knowledge graph (Rust reasoner as WebAssembly), the knowledge tool and the Knowledge screen =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('knowledge.js') + '\n/* =====================================================================\n   BOOT', 1)
+_kg = _b64.b64encode(_gz.compress(open(os.path.join(D, 'vendor', 'jade_kg.wasm'), 'rb').read(), 9, mtime=0)).decode()
+s = s.replace('<script type="application/octet-stream" id="jade-core-wasm">', '<script type="application/octet-stream" id="jade-kg-wasm">' + _kg + '</script>\n<script type="application/octet-stream" id="jade-core-wasm">', 1)
+rep("    case 'more_tools': return moreToolsTool(args);", "    case 'more_tools': return moreToolsTool(args);\n    case 'knowledge': return await knowledgeTool(args);")
+rep("think: tree of thoughts with verification (call help first). Build tools", "think: tree of thoughts with verification (call help first); knowledge: the knowledge graph (facts, rules, constraints) and a reasoner that proves answers: verify claims, query, check for contradictions' + kgPromptExtra() + '. Build tools")
+rep("const navFor = { file: 'files', graph: 'files' }[name] || name;", "const navFor = { file: 'files', graph: 'files', kg: 'files' }[name] || name;")
+rep('<button class="btn btn-ghost" id="btnGraph" title="Graph view">Graph</button>', '<button class="btn btn-ghost" id="btnGraph" title="Graph view">Graph</button>\n        <button class="btn btn-ghost kg-btn" id="btnKnowledge" title="Knowledge graph: facts, rules, verification">Knowledge<span class="badge" id="kgBadge" hidden>0</span></button>')
+rep("    <!-- GRAPH -->", """    <!-- KNOWLEDGE -->
+    <section class="m-screen" data-panel="kg" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnKgBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="disp text-yl font-bold text-[14px] truncate flex-1 min-w-0">Knowledge</span>
+        <label class="kg-chk" title="Jade checks her factual claims against the graph and marks them"><input type="checkbox" id="kgVerify"> Verify answers</label>
+      </div>
+      <div class="kg-views" id="kgViews" role="tablist"><button role="tab" data-v="ask">Ask</button><button role="tab" data-v="facts">Facts</button><button role="tab" data-v="rules">Rules</button><button role="tab" data-v="check">Check</button><button role="tab" data-v="graph">Graph</button></div>
+      <div class="kg-body" id="kgPanel"></div>
+    </section>
+
+    <!-- GRAPH -->""")
+rep('[hidden]{display:none!important}', '[hidden]{display:none!important}\n' + """.kg-btn{position:relative}.kg-btn .badge{position:absolute;top:-6px;right:-6px}
+.kg-views{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.kg-views button{flex:1;min-height:36px;padding:0 10px;background:none;border:1px solid var(--line);color:var(--dim);font-family:var(--f-disp);letter-spacing:.06em;font-size:12px;cursor:pointer;white-space:nowrap}
+.kg-views button[aria-selected=true]{border-color:var(--line-hot);color:var(--fg);background:rgba(31,229,165,.12)}
+.kg-body{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.kg-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kg-row .field{min-width:0}
+.kg-help{font-size:12px;color:var(--dim);margin:0;line-height:1.5}.kg-help code,.kg-ft code{font-family:var(--f-mono,monospace)}
+.kg-help.ok{color:#1fe5a5}.kg-help.bad{color:#ff6b7a}
+.kg-out{margin:0;padding:10px;border:1px solid var(--line);background:rgba(5,10,8,.7);white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.5;min-height:48px;user-select:text}
+.kg-out.ok{border-color:rgba(31,229,165,.6)}.kg-out.bad{border-color:rgba(255,61,79,.7)}.kg-out.unk{border-color:rgba(255,200,80,.6)}
+.kg-prop{padding:8px 10px;border:1px dashed rgba(255,200,80,.6);font-size:13px}
+.kg-list{display:flex;flex-direction:column}
+.kg-fact{padding:8px 4px;border-bottom:1px solid var(--line)}
+.kg-ft{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;word-break:break-word}
+.kg-st{font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border:1px solid var(--line);white-space:nowrap}
+.kg-st.confirmed{color:#1fe5a5;border-color:rgba(31,229,165,.5)}.kg-st.proposed{color:#ffc850;border-color:rgba(255,200,80,.5)}.kg-st.rejected{color:var(--dim)}
+.kg-src{font-size:11px;color:var(--dim);margin-top:2px}
+.kg-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.kg-acts .btn{min-height:32px;padding:0 10px;font-size:12px}
+.kg-rules{min-height:300px;font-size:12.5px;line-height:1.5;width:100%}
+.kg-chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer}
+.kg-cv{flex:1;min-height:360px;width:100%;touch-action:none;border:1px solid var(--line)}""")
+# ================= v2.26: autonomy (3-tier scheduler + autonomous mode), Plans (Gantt) and Jade Lisp =================
+_lisp_root = os.path.join(D, 'vault', 'lisp'); _lisp = {}
+for _dp, _dn, _fn in os.walk(_lisp_root):
+    for _f in sorted(_fn): _full = os.path.join(_dp, _f); _lisp['/Jade/' + os.path.relpath(_full, _lisp_root).replace(os.sep, '/')] = open(_full).read()
+_lisp_js = 'const LISP_SEED = ' + _json.dumps(_lisp, ensure_ascii=False).replace('</', '<\\/') + ';\n'
+s = s.replace('/* =====================================================================\n   BOOT', _lisp_js + rd('lisp_tool.js') + '\n' + rd('gantt.js') + '\n' + rd('sched.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep("    case 'knowledge': return await knowledgeTool(args);", "    case 'knowledge': return await knowledgeTool(args);\n    case 'lisp': return await lispTool(args);\n    case 'gantt': return await ganttTool(args, 'jade');\n    case 'sched': return await schedTool(args);")
+rep("' + kgPromptExtra() + '. Build tools", "' + kgPromptExtra() + '; lisp: Jade Lisp, your own Lisp for DSLs and scripts that call any tool; sched: your 3-tier scheduler for autonomous work (goals worked on in slices); gantt: long-term project plans (Gantt charts). Build tools")
+rep("const navFor = { file: 'files', graph: 'files', kg: 'files' }[name] || name;", "const navFor = { file: 'files', graph: 'files', kg: 'files', gantt: 'sched', auto: 'sched' }[name] || name;")
+rep('<div class="pane-h">Schedules</div><button class="btn btn-solid cut cut-sm" id="btnSchedNew">+ New</button></div>', '<div class="pane-h">Schedules</div><div class="flex items-center gap-2"><button class="btn" id="btnPlans" title="Plans: Gantt charts for long-term projects">Plans</button><button class="btn" id="btnQueue" title="Queue: the scheduler and autonomous mode">Queue</button><button class="btn btn-solid cut cut-sm" id="btnSchedNew">+ New</button></div></div>')
+rep("    <!-- KNOWLEDGE -->", """    <!-- PLANS (Gantt) -->
+    <section class="m-screen" data-panel="gantt" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnGanttBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <select class="field g-proj" id="ganttProj" aria-label="Project"></select>
+        <button class="btn" id="btnGanttNew" title="New project">+ Project</button>
+        <button class="btn" id="btnGanttPlan" title="Push tasks after their dependencies">Plan</button>
+      </div>
+      <div class="kg-views" id="ganttZoom" role="tablist"><button role="tab" data-z="day">Days</button><button role="tab" data-z="week">Weeks</button><button role="tab" data-z="month">Months</button></div>
+      <div class="kg-body" id="ganttBody"></div>
+    </section>
+
+    <!-- QUEUE (scheduler + autonomous mode) -->
+    <section class="m-screen" data-panel="auto" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnAutoBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="disp text-yl font-bold text-[14px] truncate flex-1 min-w-0">Queue</span>
+        <label class="kg-chk" title="Jade works through the queue on her own, within your limits"><input type="checkbox" id="autoOn"> Autonomous</label>
+        <button class="btn" id="btnAutoStop" title="Stop now and turn autonomous mode off">Stop</button>
+      </div>
+      <div class="kg-body" id="autoBody"></div>
+    </section>
+
+    <!-- KNOWLEDGE -->""")
+rep('[hidden]{display:none!important}', '[hidden]{display:none!important}\n' + """[data-panel="files"]>.m-sub{overflow-x:auto;scrollbar-width:none}[data-panel="files"]>.m-sub::-webkit-scrollbar{display:none}[data-panel="files"]>.m-sub>*{flex-shrink:0}[data-panel="files"]>.m-sub>.pane-h{flex:0 0 auto;overflow:visible}@media (max-width:440px){[data-panel="files"]>.m-sub>.pane-h{display:none}}\n.m-sub .pane-h{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#schedPanel>div:first-child{flex-wrap:wrap}\n.g-proj{flex:1;min-width:0}
+.g-sum{font-size:12px;color:var(--dim)}
+.g-wrap{flex:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);background:rgba(5,10,8,.6);-webkit-overflow-scrolling:touch}
+#ganttSvg{display:block;touch-action:pan-y;user-select:none}
+.g-grid{stroke:var(--line);stroke-width:1}.g-wkend{fill:rgba(255,255,255,.025)}
+.g-head{fill:var(--dim);font-size:10px;font-family:var(--f-mono,monospace)}.g-mon{fill:var(--fg)}
+.g-today{stroke:#ffc850;stroke-width:1.5;stroke-dasharray:4 3}.g-todayt{fill:#ffc850}
+.g-bar{fill:rgba(31,229,165,.25);stroke:rgba(31,229,165,.7);stroke-width:1;cursor:grab}
+.g-bar.done{fill:rgba(31,229,165,.12);stroke:rgba(31,229,165,.35)}.g-bar.blocked,.g-bar.waiting{fill:rgba(255,200,80,.18);stroke:rgba(255,200,80,.7)}
+.g-bar.late{fill:rgba(255,61,79,.2);stroke:rgba(255,61,79,.85)}.g-bar.planned{fill:rgba(120,160,150,.15);stroke:rgba(120,160,150,.6)}
+.g-bar.user{stroke-dasharray:3 2}.g-bar.crit{stroke-width:2.2}.g-bar.sel{stroke:#fff;stroke-width:2}
+.g-prog{fill:rgba(31,229,165,.55)}.g-ms{cursor:grab}
+.g-lab{fill:var(--fg);font-size:11px;pointer-events:none}
+.g-link{fill:none;stroke:rgba(180,200,195,.5);stroke-width:1.2}.g-link.crit{stroke:rgba(255,200,80,.85)}.g-arrowhead{fill:rgba(180,200,195,.7)}
+.g-form{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line)}
+.g-l{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dim);flex:1;min-width:110px}
+.aq-status{padding:10px;border:1px solid var(--line);font-size:13px}.aq-status.on{border-color:rgba(31,229,165,.6)}
+.aq-bud{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.aq-bud b{color:var(--fg)}
+.aq-strip{display:flex;gap:1px;height:12px;border:1px solid var(--line)}
+.aq-s{min-width:2px}.aq-s.t1{background:#ff6b7a}.aq-s.t2{background:#ffc850}.aq-s.t3{background:#1fe5a5}.aq-s.error,.aq-s.blocked{opacity:.4}
+.aq-tier{display:flex;flex-direction:column;gap:6px}.aq-n{color:var(--dim);font-size:11px}
+.aq-row{padding:8px;border:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.aq-row.running{border-color:rgba(31,229,165,.8)}.aq-row.waiting,.aq-row.blocked{border-color:rgba(255,200,80,.7)}.aq-row.paused{opacity:.65}
+.aq-t{font-size:13px;word-break:break-word}.aq-id{font-family:var(--f-mono,monospace);color:var(--dim);font-size:11px}
+.aq-m{font-size:11px;color:var(--dim)}.aq-m.bad{color:#ff6b7a}
+.aq-need{font-size:12px;color:#ffc850;word-break:break-word}.aq-need code{font-size:11px}
+.aq-add,.aq-set{border:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:8px}.aq-add summary,.aq-set summary{cursor:pointer}
+.aq-add[open],.aq-set[open]{gap:8px}.aq-add>*+*,.aq-set>*+*{margin-top:8px}
+.aq-log{font-size:12px;padding:4px 0;border-bottom:1px solid var(--line);word-break:break-word}.aq-log span{color:var(--dim);font-family:var(--f-mono,monospace)}""")
+# ================= v2.27: OpenRouter, as a model provider and as a decision server =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('openrouter.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep("lcppKey: '', aicKey: '',", "lcppKey: '', aicKey: '', orKey: '',")
+rep("'groq', 'openai', 'aicord'],", "'groq', 'openrouter', 'openai', 'aicord'],")
+for _o in ('<option value="openai">OpenAI-compatible endpoint</option>', '<option value="openai">OpenAI-compatible</option>'):
+    assert s.count(_o) >= 1, _o
+    s = s.replace(_o, '<option value="openrouter">OpenRouter</option>' + _o)
+rep("""          <div data-prov="aicord"><label class="lbl" for="sAicKey">""", """          <div data-prov="openrouter"><label class="lbl" for="sOrKey">OpenRouter API key</label><input id="sOrKey" type="password" class="field mt-1" autocomplete="off" placeholder="sk-or-… from openrouter.ai/keys" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="aicord"><label class="lbl" for="sAicKey">""")
+rep("  aicord: 'Chat with your AICord", "  openrouter: 'Hundreds of models (Claude, GPT, Gemini, Llama, Qwen, DeepSeek…) behind one key, paid per token. The model list shows the models that can call tools. Model ids look like anthropic/claude-sonnet-4.5. The key stays on this device.',\n  aicord: 'Chat with your AICord")
+rep("S.aicKey = $('#sAicKey').value.trim();", "S.aicKey = $('#sAicKey').value.trim(); S.orKey = $('#sOrKey').value.trim();")
+rep("$('#sAicKey').value = S.aicKey || '';", "$('#sAicKey').value = S.aicKey || ''; $('#sOrKey').value = S.orKey || '';")
+rep("aicKey: $('#sAicKey')?.value.trim() || '',", "aicKey: $('#sAicKey')?.value.trim() || '', orKey: $('#sOrKey')?.value.trim() || '',")
+rep("'vecToken', 'aicKey', 'dcToken',", "'vecToken', 'aicKey', 'orKey', 'dcToken',")
+rep("openai (the OpenAI-compatible endpoint), aicord", "openrouter (model ids like openai/gpt-4o-mini), openai (the OpenAI-compatible endpoint), aicord")
+# ================= v2.28.1: decisions on Ollama and Ollama Cloud (docs.ollama.com/api/systemone); none on OpenRouter =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('ollama_decide.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep("const decName = () => S.decideProv === 'ollama' ? 'Ollama' : 'Ollaya';", "const decName = () => S.decideProv === 'ollama' ? 'Ollama' : S.decideProv === 'cloud' ? 'Ollama Cloud' : 'Ollaya';")
+rep("const ollayaBase = () => (S.decideProv === 'ollama' ?", "const ollayaBase = () => S.decideProv === 'cloud' ? OLC_BASE : (S.decideProv === 'ollama' ?")
+rep("const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; if (S.ollayaKey) h.Authorization = 'Bearer ' + S.ollayaKey; return h; };",
+    "const ollayaHeaders = () => { const h = { 'Content-Type': 'application/json' }; const k = S.decideProv === 'cloud' ? olcKey() : S.ollayaKey; if (k) h.Authorization = 'Bearer ' + k; return h; };")
+rep("async function ollayaFetch(path, init = {}) {", "async function ollayaFetch(path, init = {}) {\n  if (S.decideProv === 'ollama' || S.decideProv === 'cloud') return olDecideFetch(path, init);")
+rep('<option value="ollama">Ollama (0.35+)</option></select>', '<option value="ollama">Ollama (0.35+)</option><option value="cloud">Ollama Cloud (clef)</option></select>')
+rep("const decDraft = { ollaya: '', ollama: '' };", "const decDraft = { ollaya: '', ollama: '', cloud: '' };")
+rep("const decAddr = (p, v) => ({", "const decAddr = (p, v) => p === 'cloud' ? {} : ({")
+rep("$('#sDecideProv').onchange = () => { const other = $('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama'; decDraft[other] = $('#sOllayaHost').value.trim(); decFill(); };",
+    "let decPrev = null; $('#sDecideProv').onfocus = () => { decPrev = $('#sDecideProv').value; };\n$('#sDecideProv').onchange = () => { if (decPrev) decDraft[decPrev] = $('#sOllayaHost').value.trim(); decPrev = $('#sDecideProv').value; if (decPrev === 'cloud' && !$('#sOllayaModel').value) { $('#sOllayaModel').innerHTML = '<option>clef</option>'; } decFill(); };")
+rep("$('#sOllayaHost').placeholder = p === 'ollama' ?", "$('#sOllayaHost').closest('div').hidden = p === 'cloud'; $('#sOllayaKey').placeholder = p === 'cloud' ? 'blank: the Ollama Cloud key from Model provider' : 'optional'; $('#sOllayaHost').placeholder = p === 'ollama' ?")
+rep("'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b'", "(S.decideProv === 'cloud' ? 'Ollama Cloud listed no decision models for this key.' : S.decideProv === 'ollama' ? 'Connected, but no decision models are pulled yet. Run: ollama pull clef-flash' : 'Connected, but no models are pulled yet. Run: ollaya pull winnow:e4b')")
+
+# ================= v2.28.1: search in the model dropdowns =================
+s = s.replace('/* =====================================================================\n   BOOT', rd('model_search.js') + '\n/* =====================================================================\n   BOOT', 1)
+rep('[hidden]{display:none!important}', '[hidden]{display:none!important}\n' + """.ms-bg{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 12px}
+.ms-box{width:100%;max-width:560px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel,#0b0f14)}
+.ms-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line)}
+.ms-it{text-align:left;padding:10px 12px;font-size:14px;border-bottom:1px dashed var(--line);overflow-wrap:anywhere;background:none;color:inherit}
+.ms-it:hover,.ms-it:focus{background:rgba(255,255,255,.06);outline:none}
+.ms-on{color:var(--yl);font-weight:600}
+.ms-use{color:var(--ok,#34d399)}""")
+
+# ================= v2.29.0: Jade as a PNGtuber (the default avatar; Live2D stays an option) =================
+import json as _json, base64 as _b64
+_PT = os.path.join(D, 'avatar', 'pngtuber')
+def _data_url(f, mime): return f'data:{mime};base64,' + _b64.b64encode(open(os.path.join(_PT, f), 'rb').read()).decode()
+rep('<script type="text/plain" id="l2d-tex">', '<script type="application/json" id="png-meta">' + _json.dumps(_json.load(open(os.path.join(_PT, 'faces.json')))) + '</script>\n'
+    + '<script type="text/plain" id="png-body">' + _data_url('body.webp', 'image/webp') + '</script>\n'
+    + '<script type="text/plain" id="png-faces">' + _data_url('faces.webp', 'image/webp') + '</script>\n'
+    + '<script type="text/plain" id="l2d-tex">')
+rep("jadeFrame: 'portrait', jadeTheme: 'jade',", "jadeFrame: 'portrait', jadeAvatar: 'auto', jadeTheme: 'jade',")
+rep("  async function init({ host, onStatus, onSpeak } = {}) {\n", rd('pngtuber.js') + r"""
+  // pick the renderer: the PNGtuber by default, Live2D on request; if Live2D cannot start here, fall back to the PNGtuber
+  async function init(o = {}) {
+    if (avatarKind() === 'png') return initPng(o);
+    try { return await initLive2D(o); }
+    catch (e) {
+      if (!document.getElementById('png-body')) throw e;
+      console.warn('Live2D could not start; using the PNGtuber', e);
+      try { state.app?.destroy?.(true); } catch {}
+      state.app = null; state.model = null;
+      return initPng(o);
+    }
+  }
+  // Settings > Avatar changed (or her colours were customised): swap the renderer in place
+  async function switchAvatar() {
+    const want = avatarKind(); if (!state.host || want === state.kind) return state.kind;
+    const o = { host: state.host, onStatus: state.onStatus, onSpeak: state.onSpeak };
+    try { state.app?.destroy?.(true); } catch {}
+    state.app = null; state.model = null; state.ready = false;
+    await init(o); setFrame(state.frame); try { setTheme(state.theme || 'jade'); } catch {}
+    return state.kind;
+  }
+  async function initLive2D({ host, onStatus, onSpeak } = {}) {
+    state.kind = 'live2d';
+""")
+rep("    new ResizeObserver(() => { app.resize(); layout(); }).observe(host);", "    new ResizeObserver(() => { if (state.app !== app) return; app.resize(); layout(); }).observe(host);")
+rep("const api = { init, setMood, nod, setFrame, setTheme, setAppearance, speak, stop,",
+    "const api = { init, switchAvatar, get kind() { return state.kind; }, setMood, nod, setFrame, setTheme, setAppearance: () => { if (state.kind && avatarKind() !== state.kind) switchAvatar(); else setAppearance(); }, speak, stop,")
+rep('<label class="flex items-center gap-2 text-sm" for="sJadeShow"><input type="checkbox" id="sJadeShow" class="accent-emerald-400 w-4 h-4"> Show the avatar</label>',
+    '<label class="flex items-center gap-2 text-sm" for="sJadeShow"><input type="checkbox" id="sJadeShow" class="accent-emerald-400 w-4 h-4"> Show the avatar</label>\n'
+    '          <div><label class="lbl" for="sJadeAvatar">Avatar</label><select id="sJadeAvatar" class="field mt-1" title="The PNGtuber is light and works everywhere; Live2D moves more and can be recoloured">'
+    '<option value="auto">Automatic (PNGtuber)</option><option value="png">PNGtuber</option><option value="live2d">Live2D</option></select></div>')
+rep("  $('#sJadeShow').checked = S.jadeShow;", "  $('#sJadeShow').checked = S.jadeShow; $('#sJadeAvatar').value = S.jadeAvatar || 'auto';")
+rep("$('#btnHideJade').onclick = () =>", """$('#sJadeAvatar').onchange = async () => {
+  S.jadeAvatar = $('#sJadeAvatar').value; saveSettings();
+  const k = await Jade.switchAvatar().catch(e => { toast(`The avatar could not switch: ${esc(e.message)}`, 'err'); });
+  if (k) { toast(k === 'png' ? 'Jade is a PNGtuber now.' : 'Jade is Live2D now.', 'ok'); $('#jadeDot').className = 'dot ok'; }
+};
+$('#btnHideJade').onclick = () =>""")
+
 # ---------- v22: Pandora Dee's moving day: /Jade → /Pandora, flows → rituals; old paths still resolve ----------
 rep("    return '/' + out.join('/');\n  }\n  parent(p)", "    return pandoraPath('/' + out.join('/'));\n  }\n  parent(p)")
 s = s.replace('/* =====================================================================\n   BOOT', rd('migrate.js') + '\n/* =====================================================================\n   BOOT', 1)
@@ -2157,7 +2350,8 @@ rep('<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.mi
 # All three came from the cyberpunk original. They are off by default (for existing installs too) and switch back
 # on in Config. In the grid's place she stands in a soft pool of her gem's light, with a little drifting dust.
 rep("jadeShow: true,", "jadeShow: true, jadeFollow: false, scanlines: false, cyberGrid: false,")
-rep("    else if (now - state.pointer.t < 4000) {", "    else if (S.jadeFollow && now - state.pointer.t < 4000) {")
+rep("    else if (now - state.pointer.t < 4000) {\n", "    else if (S.jadeFollow && now - state.pointer.t < 4000) {\n")
+if "      else if (now - state.pointer.t < 4000) { const r = cv" in s: rep("      else if (now - state.pointer.t < 4000) { const r = cv", "      else if (S.jadeFollow && now - state.pointer.t < 4000) { const r = cv")   # the PNGtuber (2.29) leans the same way
 rep('body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;', 'body.scanlines::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;')
 rep("$('#sJadeShow').checked = S.jadeShow;", "$('#sJadeShow').checked = S.jadeShow; $('#sJadeFollow').checked = !!S.jadeFollow; $('#sScanlines').checked = !!S.scanlines; $('#sCyberGrid').checked = !!S.cyberGrid;")
 rep("Object.assign(S, { memoryOn: $('#sMemoryOn').checked,", "Object.assign(S, { jadeFollow: $('#sJadeFollow').checked, scanlines: $('#sScanlines').checked, cyberGrid: $('#sCyberGrid').checked, memoryOn: $('#sMemoryOn').checked,")

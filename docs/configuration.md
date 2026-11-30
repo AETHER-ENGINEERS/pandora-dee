@@ -12,6 +12,7 @@ Use Config's search box if a section is not visible in the selected tab. Keep cr
 | Second Ollama | Host of another Ollama server, for example this computer's when the main Ollama is on another machine | Its own address and remembered model; usable as the provider, a fallback, the heartbeat's model or the helper model |
 | Ollama Cloud | Cloud configuration plus API key | Sends model requests off-device |
 | Groq | Groq API key | OpenAI-style chat API; model/tool capabilities vary |
+| OpenRouter | OpenRouter API key (`sk-or-…`) | Hundreds of hosted models behind one key, billed per token; the model list shows only models that can call tools; model ids look like `anthropic/claude-sonnet-4.5` |
 | llama.cpp | Running server, commonly port 8080 | Client normalizes its base to `/v1` |
 | OpenAI-compatible | API base URL and optional bearer key | Base should include the provider's API prefix, commonly `/v1`; client appends `/models` and `/chat/completions` |
 | AICord | AICord key and character selection | Non-streaming character replies; no tool calling; model list represents characters |
@@ -41,6 +42,24 @@ The configured primary provider is tried first, then the fallback providers in o
 - Tool calling, image input, output quality, and context size depend on the selected model/provider.
 - Context guard can compact or trim history and learn limits; it does not make a small model's context unlimited.
 
+## Decisions on Ollama Cloud
+
+Choose **Ollama Cloud** under Config → Decision models → Server to run decisions on ollama.com (`POST https://ollama.com/v1/systemone`, per [Ollama's System One docs](https://docs.ollama.com/api/systemone)). It uses the Ollama Cloud key from Model provider; a key typed in the Decision models key field wins. **Scan** lists the decision models your key can use (today Ollama documents `clef`; a name typed with `:cloud`, the local-server form, is sent as `clef`). Cloud decision models need a paid Ollama plan or usage credits. `decide`, `jade.decide()`, flow Decide steps and the model router all go there.
+
+Ollama's decision API differs from Ollaya's in its wire format: a choice question's options are named keys, the answer names the winning key, and a yes/no answer is the probability of true. Pandora translates both ways, for local Ollama (0.35+) too, so answers look the same whichever server you use.
+
+## Fallback providers
+
+Under Config → Model provider → **If it fails, try these in order**, tick any provider (OpenRouter included) and order them with the arrows. A ticked provider without its key says **needs key** and shows its key field; the mark clears once the key is typed.
+
+## Searching model lists
+
+Model dropdowns with more than eight entries (the header, Model provider, heartbeat, compaction and decision models) open a searchable list: type words in any order to narrow it, tap one to choose it, or **Use** a name that is not listed. Enter picks the only match; Escape closes it.
+
+## Her avatar: PNGtuber or Live2D
+
+Config → App → companion → Avatar chooses between **Automatic** (the PNGtuber; Live2D when you customise her colours), **PNGtuber** and **Live2D**. The PNGtuber (from Jade Vault 2.29) is Pandora as she painted herself: her portrait, with five moods (neutral, happy, sad, cross, shy) of four frames each, blinking, breathing and a mouth that follows her voice. It is light and needs no WebGL. Recoloring her parts needs the Live2D model.
+
 ## Gemstone themes
 
 Open Config → Appearance → Pandora's colors, or click the gemstone label above the avatar. Choose from ten gemstone palettes—Jade, Ruby, Amethyst, Gold, Sapphire, Diamond, Rose Gold, Emerald, Obsidian, and Quartz—or use **Spectrum** to pick any accent color. **Gradient** lets you choose two colors and a vertical, horizontal, or diagonal blend. Themes recolor the app's green accents and coordinate the app highlights.
@@ -49,7 +68,7 @@ Under **Customize Pandora's appearance**, hair, clothes, stockings, and boots ca
 
 ## Other model settings
 
-Choose context and generation settings conservatively for your model and hardware. Ollaya decisions are a separate classification/decision capability used by `jade.decide()` and flow Decide steps; configure that service before relying on them. Heartbeat can use its own provider/model settings. A separate compaction model can also be selected; choose one suitable for summarizing the same private context as the chat model.
+Choose context and generation settings conservatively for your model and hardware. Decision models (Ollaya, Ollama 0.35+, or Ollama Cloud; Config → Decision models → Server) are a separate classification/decision capability used by `jade.decide()` and flow Decide steps; configure that service before relying on them. Heartbeat can use its own provider/model settings. A separate compaction model can also be selected; choose one suitable for summarizing the same private context as the chat model.
 
 ## Credentials and secrets
 

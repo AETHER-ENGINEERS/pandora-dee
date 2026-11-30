@@ -9,7 +9,8 @@ ROOT="$(cd .. && pwd)"; T=.tools; mkdir -p "$T"
 VERSION="$(cat ../VERSION)"; CODE="$(cat VERSION_CODE)"
 fetch() { # url file sha256
   if [ ! -f "$T/$2" ] || ! echo "$3  $T/$2" | sha256sum -c --status 2>/dev/null; then
-    echo "Downloading $2…"; curl -fsSL -o "$T/$2" "$1"
+    # a release download can fail once (CI saw HTTP 618 from GitHub); retry, and the checksum below still decides
+    echo "Downloading $2…"; curl -fsSL --retry 4 --retry-delay 5 --retry-all-errors -o "$T/$2" "$1"
     echo "$3  $T/$2" | sha256sum -c --status || { echo "Checksum mismatch for $2"; rm -f "$T/$2"; exit 1; }
   fi
 }

@@ -65,14 +65,17 @@ rep('<label class="kg-chk" title="Jade works through the queue on her own', '<la
 _i = s.index('const LISP_SEED = {'); _j = s.index(';\n', _i)
 s = s[:_i] + s[_i:_j].replace('{"/Jade/', '{"/Pandora/').replace(', "/Jade/', ', "/Pandora/') + s[_j:]
 
-# ---------- 2.29: the PNGtuber, as an option; her Live2D stays the default ----------
-# the pictures are Jade's, recolored to Pandora's purple (app/assets/pngtuber, made by app/tools/loci_recolor.cjs)
+# ---------- 2.29: the PNGtuber, in her own likeness ----------
+# Jade's PNGtuber is Jade; Pandora's is made from the portrait she made of herself (app/assets/pngtuber: her bust and
+# her five moods, see app/assets/pngtuber/README.md). As in Jade Vault, Automatic is the PNGtuber, and Settings > Avatar
+# still offers the Live2D model.
 for _id, _f in (('png-body', 'body.webp'), ('png-faces', 'faces.webp')):
     _o = f'<script type="text/plain" id="{_id}">'; assert s.count(_o) == 1, _o
     _a = s.index(_o) + len(_o); _z = s.index('</script>', _a)
     s = s[:_a] + 'data:image/webp;base64,' + _b64.b64encode(open(os.path.join(D, 'assets', 'pngtuber', _f), 'rb').read()).decode() + s[_z:]
-rep("    return custom ? 'live2d' : 'png';", "    return 'live2d';   // Pandora Dee: Automatic keeps her Live2D model, as she has been; the PNGtuber is chosen in Settings")
-rep('<option value="auto">Automatic (PNGtuber)</option>', '<option value="auto">Automatic (Live2D)</option>')
+_o = '<script type="application/json" id="png-meta">'; assert s.count(_o) == 1, _o
+_a = s.index(_o) + len(_o); _z = s.index('</script>', _a)
+s = s[:_a] + open(os.path.join(D, 'assets', 'pngtuber', 'faces.json'), encoding='utf-8').read().strip() + s[_z:]
 rep("toast(k === 'png' ? 'Jade is a PNGtuber now.' : 'Jade is Live2D now.', 'ok')", "toast(k === 'png' ? 'Pandora is a PNGtuber now.' : 'Pandora is Live2D now.', 'ok')")
 
 # ---------- the switches Jade Vault has no box for ----------

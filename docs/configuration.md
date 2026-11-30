@@ -56,9 +56,9 @@ Under Config → Model provider → **If it fails, try these in order**, tick an
 
 Model dropdowns with more than eight entries (the header, Model provider, heartbeat, compaction and decision models) open a searchable list: type words in any order to narrow it, tap one to choose it, or **Use** a name that is not listed. Enter picks the only match; Escape closes it.
 
-## Her avatar: Live2D or PNGtuber
+## Her avatar: PNGtuber or Live2D
 
-Config → App → companion → Avatar chooses between **Automatic** (her Live2D model, as before), **Live2D** and **PNGtuber**. The PNGtuber (from Jade Vault 2.29, recolored to Pandora's purple) is light, needs no WebGL and animates her moods and speech: five expressions of four frames, blinking, breathing and a mouth that follows her voice. Recoloring her parts needs the Live2D model.
+Config → App → companion → Avatar chooses between **Automatic** (the PNGtuber; Live2D when you customise her colours), **PNGtuber** and **Live2D**. The PNGtuber (from Jade Vault 2.29) is Pandora as she painted herself: her portrait, with five moods (neutral, happy, sad, cross, shy) of four frames each, blinking, breathing and a mouth that follows her voice. It is light and needs no WebGL. Recoloring her parts needs the Live2D model.
 
 ## Gemstone themes
 

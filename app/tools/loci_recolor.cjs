@@ -1,10 +1,9 @@
-// Jade's art recolored to Pandora's purple (#BD72F3, hue ~277°): green pixels only, light and shade kept. Made her Vault Loci
-// sprite (the default source) and her PNGtuber (app/avatar/pngtuber/body.webp and faces.webp, given as the source).
-// node app/tools/loci_recolor.cjs <out.webp> [source.webp]   e.g. app/assets/vault-loci/pandora.webp   (with Playwright's Chromium; writes a -look.png beside it)
+// Jade's Vault Loci sprite, recolored to Pandora's purple (#BD72F3, hue ~277°): green pixels only, light and shade kept.
+// node app/tools/loci_recolor.cjs app/assets/vault-loci/pandora.webp   (with Playwright's Chromium; writes a -look.png beside it)
 const fs = require('fs');
 const pw = require('playwright');
 const path = require('path');
-const SRC = process.argv[3] || path.join(__dirname, '..', '..', 'apps', 'vault-loci', 'assets', 'jade.webp');
+const SRC = path.join(__dirname, '..', '..', 'apps', 'vault-loci', 'assets', 'jade.webp');
 const OUT = process.argv[2];
 (async () => {
   const b = await pw.chromium.launch(); const p = await b.newPage();

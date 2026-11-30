@@ -4,7 +4,8 @@
 // chat, when a skill she loaded names them, or when she asks for them with more_tools. Once offered in a chat a tool
 // stays offered (the tool list is the start of the prompt: a list that changes every turn makes the model read the
 // whole chat again). Calls never depend on this: a tool she names that wasn't sent still runs.
-// Her setting toolRouter: 'auto' (route only when it saves 6000 characters or more), 'on', or 'off'.
+// Her setting toolRouter: 'off' (her Atelier's default: every tool every time), 'auto' (route only when it saves
+// 6000 characters or more), or 'on'.
 'use strict';
 
 const TR_CORE = new Set(['read', 'write', 'edit', 'bash', 'tasks', 'web_search', 'web_fetch', 'notes_search', 'note_links', 'open_note', 'memory', 'skill', 'find_skill', 'decide', 'codemode', 'tool_search', 'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource', 'more_tools',

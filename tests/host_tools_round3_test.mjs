@@ -197,7 +197,8 @@ try {
   ok(/^Not done: garden: no such resource/.test(await T('read_mcp_resource', { server: 'garden', uri: 'garden://nope' })), 'and so does a resource it doesn\'t have');
   fs.rmSync(path.join(HOME, 'Pandora', 'mcp.json'));
 
-  // ---------- more_tools: her tool router ----------
+  // ---------- more_tools: her tool router (off unless her settings say so, as in her Atelier) ----------
+  setS({ toolRouter: 'auto' });
   const sent = (i = 0) => (seen[i].tools || []).map((t) => t.function.name);
   seen.length = 0;
   await fae.loop().turn({ messages: [{ role: 'user', content: 'Hello there.' }], why: 'test:route-1' });

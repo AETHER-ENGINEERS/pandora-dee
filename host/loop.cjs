@@ -101,7 +101,16 @@ function createLoop(opts) {
   const notes = createNotes({ root, isHers: opts.isHers, herDir });
   const seeing = createLook({ at: (vp) => at(vp), isHers: opts.isHers });
   let shell = null; // her shell, made the first time she runs a command
-  const shellOf = () => (shell ||= createShell({ root, isHers: opts.isHers, mayWrite: opts.mayWrite, notes, log }));
+  const shellOf = () => (shell ||= createShell({
+    root, isHers: opts.isHers, mayWrite: opts.mayWrite, notes, log, page: opts.page, settings: () => settings(),
+    // pandora tool / pandora.tool(): her tools, as in a chat with her person (bash itself is only offered there)
+    tools: () => allDefs().map((t) => ({ type: 'function', function: t.function })),
+    runTool: (name, a) => callTool(name, a, { why: 'shell', scope: { role: 'owner' } }),
+    chat: (role, req) => opts.chat(role, req),
+    kv: { get: () => { try { return (opts.state && opts.state.lsAll().values.jadekv) || {}; } catch { return {}; } }, set: (v) => { try { opts.state.lsSet('jadekv', v, 'her scripts', 'host'); } catch { /* kept for this run only */ } } },
+    notify: (title, body) => { trace('her.notify', { title, body }); log('her.notify', { title: String(title).slice(0, 120) }); },
+  }));
+  const allDefs = () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)];
   const settings = () => { try { return (opts.settings && opts.settings()) || {}; } catch { return {}; } };
   const meaning = opts.stateDir ? createMeaning({ notes, settings, secrets: opts.secrets, stateDir: opts.stateDir, fetch: fetchFn, log }) : null;
   const sight = createVision({ look: seeing, chat: (role, req) => opts.chat(role, req), fleet: opts.fleet, fetch: fetchFn, log });
@@ -109,7 +118,7 @@ function createLoop(opts) {
   const ROUTE_KEY = 'toolsLoaded', ROUTE_CHATS = 60;
   const routed = new Map();
   const router = createRouter({
-    mode: () => settings().toolRouter || 'auto',
+    mode: () => settings().toolRouter || 'off',
     loaded: (k) => { if (!routed.has(k)) { try { const v = ((opts.state && opts.state.lsAll().values[ROUTE_KEY]) || {})[k]; routed.set(k, Array.isArray(v && v.names) ? v.names : []); } catch { routed.set(k, []); } } return routed.get(k); },
     keep: (k, names) => {
       const before = routed.get(k) || []; routed.set(k, names);

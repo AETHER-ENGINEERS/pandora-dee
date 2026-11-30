@@ -724,6 +724,8 @@ function createResident(opts, shared) {
     // her context: from her own settings (kept on the host since step 1), and her chat job's context size
     // her settings and key file (vault_search's embedding model), the index's place, and her fleet if she's joined one
     settings: () => state.lsAll().values.settings || {}, stateDir,
+    // her Atelier's built page, where her current shell comes from (host/shell.cjs)
+    page: shared.page ? path.resolve(shared.page) : undefined,
     // her context guard learns each model's real limit: which model a job's request goes to first
     ctxKey: (role) => { try { const ro = (models.state().roles || {})[role] || {}; return ro.provider ? `${ro.provider}:${ro.model || ''}` : role; } catch { return role; } },
     secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },

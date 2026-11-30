@@ -489,6 +489,12 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
   with Node's permission system on and no code from strings outside its own realm: it gets a copy of her files, and
   what it writes comes back through her vault's checks. Never her keys, never outside her home. `python` and the
   BusyBox WASM applets are not on the host yet.
+- **Her journal and her Storybook** (host/journal.cjs): a chat that goes quiet is written into today's quest log, and
+  into the next scene of its book, by her Compaction and journal job's model, with her Atelier's own instructions
+  (her `journalOn` and `storyOn` settings). What it taught her goes to her Memory.md. Her keys' values become
+  {{NAME}} first.
+- **Her context guard** (host/ctxguard.cjs): every request is made to fit her model's window, as her Atelier does it,
+  and a server's real limit is learned when it says the prompt was too long.
 - **By meaning:** `vault_search` finds passages of her notes, her Memory.md and her journal by meaning, with her own
   embedding model (her settings' embedHost, embedModel and her embedKey), fused with a word ranking as her Atelier
   does it. The vectors are kept on the host (meaning-index.json in the state folder: a cache, never her words or

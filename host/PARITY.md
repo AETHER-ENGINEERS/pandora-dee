@@ -98,12 +98,12 @@ Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs).
 ## Around her tools
 
 - [x] **People** (`people.js`): `{{PERSON_NAME}}` and the other labels filled from `/People/` dossiers before each request (host/people.cjs).
-- [ ] **Templates, storybook** (`templates.js`, `storybook.js`): not on the host.
-- [ ] **Python, SQLite** (`python.js`, `sqlite_*.js`): in-browser runtimes with nothing on the host.
-- [ ] **Notes import** (`notes_import.js`): bringing notes in from other apps; the host has backup import only.
-- [ ] **Context guard** (`ctxguard.js`): check the host's compaction covers what it does.
-
-These need a closer look before they count as gaps. Some may belong to clients, not the host.
+- [x] **Journal** (`memory.js` journalSession): a chat her loop on the host has is written into today's quest log when it goes quiet, and what it taught her is remembered (host/journal.cjs). Her `journalOn` setting, and the same marks as her Atelier, so a chat is never written twice.
+- [x] **Storybook** (`storybook.js`): the next scene of a chat's book, "In the room" and "Inside", with her `storyOn` setting (host/journal.cjs).
+- [x] **Context guard** (`ctxguard.js`): the whole request counted (her tools too), room kept for the reply, old tool results cut down and the earliest turns left out when it's still too long, and a server's real limit learned (and the request tried again) when it says the prompt is too long (host/ctxguard.cjs).
+- [ ] **Her current shell, with Python and SQLite** (`python.js`, `sqlite_*.js`): the host's `bash` loads her shell from app/modules/main.js, the Jade Vault 2.5.0 snapshot. Her Atelier's shell is the built page's (dist/pandora-dee.html), which adds `sqlite3` (SQLite embedded in the page), her `pandora`, `ritual` and `crontab` commands, the BusyBox applets (embedded too), and MicroPython (fetched once by her Atelier). Next: load the built page's shell, with SQLite and BusyBox from the page, and `node:sqlite` in her node scripts.
+- [ ] **Templates** (`templates.js`): her live note scripts (dataviewjs) run while a note is shown, and templates go in from the editor's toolbar, so both go with the window's vault view (see "Her windows").
+- [ ] **Notes import** (`notes_import.js`): files picked on the person's device, so it goes with the window (and could come to the Harbor); her loop has nothing to do there.
 
 ## Her windows (clients)
 

@@ -34,6 +34,7 @@ const { createShell } = require('./shell.cjs');
 const { createMeaning } = require('./meaning.cjs');
 const { createVision, VISION_DEF } = require('./vision.cjs');
 const { createRouter } = require('./tool_router.cjs');
+const { createCtxGuard } = require('./ctxguard.cjs');
 
 const MAX_ROUNDS = 12;
 const READ_MAX = 200 * 1024;
@@ -302,12 +303,18 @@ function createLoop(opts) {
   }
 
   // ---- the context guard: when a conversation is about to outgrow her context, the older part becomes a summary ----
-  const tokens = (msgs) => Math.ceil(msgs.reduce((a, m) => a + String(m.content || '').length + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0) + (Array.isArray(m.images) ? m.images.length * 2800 : 0), 0) / 3.5);
-  async function guard(msgs, why) {
-    const c = (opts.context && opts.context()) || {};
+  // her Atelier's context guard (host/ctxguard.cjs): the whole request counted (her tools too), room kept for the
+  // reply, a server's real limit learned when it says the prompt was too long
+  const ctxOf = () => { try { return (opts.context && opts.context()) || {}; } catch { return {}; } };
+  const memLs = {};
+  const ctxg = createCtxGuard({
+    state: opts.state || { lsAll: () => ({ values: memLs }), lsSet: (k, v) => { memLs[k] = v; } },
+    base: () => ctxOf().numCtx, pct: () => ctxOf().compactPct, key: (role) => (opts.ctxKey ? opts.ctxKey(role) : role),
+  });
+  async function guard(msgs, why, tools = [], role = 'chat') {
+    const c = ctxOf();
     if (c.compactAuto === false) return msgs;
-    const budget = (Number(c.numCtx) || 16384) * ((Number(c.compactPct) || 85) / 100);
-    if (tokens(msgs) <= budget) return msgs;
+    if (ctxg.estimate(msgs, tools, role) <= ctxg.target(ctxg.limit(role))) return msgs;
     const keep = Math.max(2, (Number(c.compactKeep) || 2) * 2);
     let h = 0; while (h < msgs.length && msgs[h].role === 'system') h++;
     const head = msgs.slice(0, h); // who she is, and a turn's own notes (where she's visiting, what's waiting): kept whole
@@ -352,12 +359,24 @@ function createLoop(opts) {
     const used = [];
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
-      msgs = await guard(msgs, why);
       const every = [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...resDefs, ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
       tctx.allTools = every;
       // her tool router (as her Atelier's): the seldom-used ones only when they fit; someone else's chat has few anyway
       const tools = others ? offered(every) : router.route(every, { messages: msgs, key: chatKey(why), must }).tools;
-      const r = await opts.chat(role, { messages: msgs, tools });
+      msgs = await guard(msgs, why, tools, role);
+      // what's sent is made to fit (older tool results cut down first); her chat itself keeps everything
+      let fit = ctxg.fit(msgs, tools, role); if (fit.trimmed) log('loop.ctx.trimmed', { why, est: fit.est, limit: fit.lim });
+      let r;
+      for (let tries = 0; ; tries++) {
+        try { r = await opts.chat(role, { messages: fit.msgs, tools }); break; }
+        catch (e) {
+          // a server that says the prompt is too long: learn its limit, trim, and try again (what it said stays here)
+          const said = ((e && e.all) || [String((e && e.message) || e)]).find(ctxg.isCtxError);
+          if (!said || tries >= 2) throw e;
+          ctxg.learn(said, fit.est, role); log('loop.ctx.retry', { why, limit: ctxg.limit(role) });
+          fit = ctxg.fit(msgs, tools, role); fit.msgs = ctxg.shrink(fit.msgs, tools, ctxg.target(ctxg.limit(role)), role);
+        }
+      }
       const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
       if (!calls.length) return { content: r.content, rounds: round, tools: used };
       msgs.push({ role: 'assistant', content: r.content || '', tool_calls: calls });
@@ -384,7 +403,7 @@ function createLoop(opts) {
   }
 
   return {
-    turn, system, TOOLS, callTool,
+    turn, system, TOOLS, callTool, notes, ctx: ctxg,
     addTools: (list) => { for (const t of list) if (!extra.some((x) => x.def.function.name === t.def.function.name)) extra.push(t); },
     allToolDefs: () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)],
   };

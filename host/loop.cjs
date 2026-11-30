@@ -10,6 +10,7 @@
 //   web_fetch                         a web page as text (http and https only)
 //   think                             a moment to think, kept in the trace
 //   note_links                        the link graph around a note (host/notes.cjs)
+//   open_note                         a note, shown on every window of her person's that's open (host/API.md, the stream)
 //   bash                              her Atelier's own shell over her vault: applets, search, tags, links, node (host/shell.cjs)
 //   look                              a picture from her vault, shown to her model in the next message (host/look.cjs)
 //   vision                            a picture described by her vision model, or the fleet's detect/classify (host/vision.cjs)
@@ -49,6 +50,7 @@ const TOOLS = [
   def('list', 'List a folder in your vault.', { path: { type: 'string' } }),
   def('notes_search', 'Search the notes in your vault, ranked by note name and text. A query like "#project" lists the notes with that tag. An empty query gives an overview of your vault (how many notes, folders, tags, the most-linked notes). Search before making a note, so you do not make it twice.', { query: { type: 'string', description: 'Words to find, or a #tag; empty for the overview' }, limit: { type: 'number', description: 'How many at most (10 unless you say, 30 at most)' } }),
   def('note_links', 'Show the link graph around one note: backlinks (with the line that links), outgoing links, [[links]] to notes that do not exist yet, and its tags.', { note: { type: 'string', description: 'A note name (like "Inbox") or path (like /projects/Plan.md)' } }, ['note']),
+  def('open_note', 'Show a note on the user\'s screen. Use when the user asks to see or open a note, or after writing a note they asked for.', { note: { type: 'string', description: 'Note name or path' }, mode: { type: 'string', enum: ['read', 'edit', 'split'], description: 'View mode (default read)' } }, ['note']),
   def('memory', 'Your long-term memory across chats, kept in your Memory.md (you see its end in your instructions every chat). save: remember one lasting fact (who someone is, how they like things, projects, people, decisions, anything you are asked to remember). search: look through your memory and your journal of past chats. forget: remove remembered lines with this text. list: all of your memory.', { action: { type: 'string', enum: ['save', 'search', 'forget', 'list'] }, text: { type: 'string', description: 'save: the fact, as one short sentence. search: words to look for. forget: the text of the memory to remove.' }, section: { type: 'string', enum: ['about', 'preferences', 'projects', 'notes'], description: 'save: where it belongs (notes unless you say)' } }, ['action']),
   def('bash', 'Run a command in your shell at / (your vault). Returns stdout and stderr (the last 2000 lines / 50KB). Supports pipes, redirects, &&, ||, ;, $VAR, $(...), globs. No loops or if blocks; no network; no package managers. For scripts longer than a line, write a .js file and run `node file.js` (it works on your vault files). Vault commands: search <words|#tag>, tags, links <note>, backlinks <note>.', { command: { type: 'string', description: 'The command to run' }, timeout: { type: 'number', description: 'Timeout in seconds (default 60)' } }, ['command']),
   def('look', 'Open an image from your vault and see it (png, jpg, webp, gif). No need for anyone to share it again. path or paths: a vault file; a folder lists the images and videos in it. The picture arrives in the next message.', { path: { type: 'string' }, paths: { type: 'array', items: { type: 'string' } }, label: { type: 'string' } }),
@@ -68,7 +70,8 @@ const TOOLS = [
  *         trace(kind, fields), log(kind, fields), fetch?, steer (host/steer.cjs), mcp (host/mcp_client.cjs),
  *         context() → { numCtx, compactPct, compactKeep, compactAuto },
  *         devices() → [{ def, run(args) }]: her device tools, as the devices that visit now offer them (host/devices.cjs),
- *         settings() → her settings, secrets() → her key file, stateDir (vault_search's index), fleet() → her fleet, if joined }
+ *         settings() → her settings, secrets() → her key file, stateDir (vault_search's index), fleet() → her fleet, if joined,
+ *         show({ path, mode }) → how many windows were shown it (open_note) }
  */
 function createLoop(opts) {
   const root = path.resolve(opts.root);
@@ -158,6 +161,14 @@ function createLoop(opts) {
     list({ path: p = '/' } = {}) { const f = at(p); return fs.readdirSync(f.full, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') && !(opts.isHers && opts.isHers(path.posix.join(f.vp, e.name)))).map((e) => (e.isDirectory() ? e.name + '/' : e.name)).sort().join('\n') || '(empty)'; },
     notes_search(a) { return notes.notesSearch(a || {}); },
     note_links(a) { return notes.noteLinks(a || {}); },
+    open_note({ note, path: p, mode } = {}) {
+      const a = String(note || p || '').trim(); if (!a) throw new Error('Say which note.');
+      let vp = null; try { const f = at(a.startsWith('/') ? a : '/' + a); if (fs.statSync(f.full).isFile()) vp = f.vp; } catch { vp = null; }
+      if (!vp) vp = notes.resolve(a, null);
+      if (!vp || (opts.isHers && opts.isHers(vp))) throw new Error(`No note named "${a}". Write it first, then open it.`);
+      const n = opts.show ? opts.show({ path: vp, mode: ['read', 'edit', 'split'].includes(mode) ? mode : 'read' }) : 0;
+      return n ? `Opened ${vp} on the user's screen.` : `No window of theirs is open right now, so nothing was shown. The note is at ${vp}.`;
+    },
     bash(a) { return shellOf().bash(a || {}); },
     vault_search(a) { if (!meaning) throw new Error('Search by meaning isn\'t set up on this host.'); return meaning.vaultSearch(a || {}); },
     vision(a) { return sight.vision(a || {}); },

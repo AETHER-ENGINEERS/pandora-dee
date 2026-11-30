@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her vault in her Windows window, and open_note:** the window's Vault view lists her folders and notes, draws a
+  note, edits and saves it (never over someone else's change), makes new ones and searches them, through the host's
+  new vault calls (host/API.md, "Her vault"), with her keys never in sight. `open_note` shows a note on every window
+  of hers that's watching, her Atelier included. Headings in the window are readable on its dark background now.
 - **Her current shell on the host:** `bash` is now her Atelier's shell from her built page, not the 2.5.0 one: the
   page's BusyBox applets, `sqlite3` with the page's SQLite, `node` with `node:sqlite`, and `pandora` (her tools, her
   model and her small things, from the shell and from her scripts), each worker sandboxed in a process of its own. Her

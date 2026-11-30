@@ -39,6 +39,7 @@ const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
 const { createJournal } = require('./journal.cjs');
+const { createVaultApi, TEXT_MAX } = require('./vault_api.cjs');
 const { createHerTools } = require('./her_tools.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
 const { createPeople } = require('./people.cjs');
@@ -402,6 +403,9 @@ function createResident(opts, shared) {
         send(res, 403, { error: "Settings can only be changed from the house's own network or the tailnet. This device is connected from elsewhere, so it can look but not change.", where: where.place });
         return true;
       };
+      // her vault, for her windows (host/vault_api.cjs)
+      const va = await vaultApi.handle(p, req.method, url.searchParams, async () => JSON.parse((await readBody(req, TEXT_MAX * 2 + 65536)) || '{}'), dev.name);
+      if (va) return send(res, va.status, va.body);
       // her requests for the person's go-ahead (host/bridge_tools.cjs): seen from any of her devices, answered from home
       if (p === '/host/approvals' && req.method === 'GET') return send(res, 200, { approvals: bridgeTools.approvals() });
       const ap = /^\/host\/approvals\/([0-9a-f]{6})$/.exec(p);
@@ -623,8 +627,9 @@ function createResident(opts, shared) {
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         res.write(JSON.stringify({ hello: true }) + '\n');
         const off = state.onChange((e) => res.write(JSON.stringify(e) + '\n'));
+        const shown = (e) => res.write(JSON.stringify(e) + '\n'); showers.add(shown); // a note she shows (open_note)
         const beat = setInterval(() => res.write('{}\n'), 25000);
-        const end = () => { clearInterval(beat); off(); };
+        const end = () => { clearInterval(beat); off(); showers.delete(shown); };
         req.on('close', end); res.on('close', end);
         return;
       }
@@ -706,6 +711,8 @@ function createResident(opts, shared) {
   }
   // ---------- her loop on the host (parity step 2) and her own schedules (step 3) ----------
   let mcpClient = null;
+  // her windows watching now (the state stream): open_note shows a note on each of them
+  const showers = new Set();
   const people = createPeople({ root, settings: () => state.lsAll().values.settings || {} });
   const loop = createLoop({
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
@@ -724,6 +731,8 @@ function createResident(opts, shared) {
     // her context: from her own settings (kept on the host since step 1), and her chat job's context size
     // her settings and key file (vault_search's embedding model), the index's place, and her fleet if she's joined one
     settings: () => state.lsAll().values.settings || {}, stateDir,
+    // open_note: the note, on every window of hers that's watching → how many
+    show: (s) => { for (const f of showers) { try { f({ kind: 'show', ...s }); } catch { /* that one has gone */ } } return showers.size; },
     // her Atelier's built page, where her current shell comes from (host/shell.cjs)
     page: shared.page ? path.resolve(shared.page) : undefined,
     // her context guard learns each model's real limit: which model a job's request goes to first
@@ -747,6 +756,12 @@ function createResident(opts, shared) {
       state.lsSet(o.sessionKey, sid, 'her rhythms', 'host'); return sid;
     },
     buildBackup: (kind) => backup.build({ root, store, kind: kind === 'config' ? 'config' : 'full', isHers: isHers() }),
+  });
+  // her vault for her windows (host/vault_api.cjs): browse, read, change and search her notes, never her keys
+  const vaultApi = createVaultApi({
+    root, notes: loop.notes, log: event,
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
   });
   // her journal and her Storybook (host/journal.cjs): a chat that goes quiet is written up, when her settings say so
   const journal = createJournal({

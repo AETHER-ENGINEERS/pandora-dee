@@ -80,13 +80,29 @@ Show a tool's result as what it is: text from her tools, which may quote web pag
   - `kind: "db", key: "sessions"`: her chat list;
   - `kind: "db", key: "session:<id>"`: a chat (a turn's every step arrives this way);
   - `kind: "ls"`: her settings or small things;
-  - `kind: "xdc"`: her apps on the table.
+  - `kind: "xdc"`: her apps on the table;
+  - `kind: "show", path, mode`: a note she shows (`open_note`): open it (`mode` is `read`, `edit` or `split`). It goes
+    to every window of hers that's watching; she's told whether any was.
 
 On a change, fetch what changed again (`GET /host/state/db/<key>`). If the stream drops, open it again after a
 moment, then fetch the chat list and the open chat once, in case something was missed.
 
 **Without a stream**, ask `GET /host/chat/turn/<turn>?wait=25000&steps=<n>` while a turn runs, and
 `GET /host/state/db/sessions` now and then for the rest. `rev` only grows: an unchanged `rev` means unchanged.
+
+## Her vault
+
+Her notes and files, the real ones in her home on the host. Her key files are never listed, read or written, nor is
+anything hidden (a name starting with a dot), nor anything through a link or outside her home.
+
+| | |
+|---|---|
+| `GET /host/vault/list?path=/folder` | `{ path, items: [{ name, path, dir, size, mtime }] }`, folders first |
+| `GET /host/vault/file?path=/a/note.md` | `{ path, text, mtime, size }`. Text files up to 2 MB (413 if bigger, 415 if not text). |
+| `PUT /host/vault/file` `{ path, text, mtime? }` | Save it: `{ path, mtime, size }`. `mtime` is the note's time when it was read: if someone changed it since, 409 with its `mtime` now, and nothing is written. Without `mtime` it's a new note, and 409 if one is there already. Folders are made as needed. |
+| `GET /host/vault/search?q=words&limit=20` | `{ results: [{ path, link, snippet }] }`: her notes, ranked as her `notes_search` ranks them (words, or a `#tag`). |
+
+A save waits (409, saying why) while her things are being brought in, or while an Atelier window is writing her vault.
 
 ## The rest of her things
 

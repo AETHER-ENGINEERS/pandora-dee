@@ -16,7 +16,7 @@ namespace PandoraDee.Window
     public partial class MainWindow : System.Windows.Window
     {
         readonly Settings settings;
-        readonly string snapshot, sayFirst;
+        readonly string snapshot, sayFirst, showFirst;
         HostClient client;
         CancellationTokenSource watching;
         readonly ObservableCollection<ChatInfo> chats = new ObservableCollection<ChatInfo>();
@@ -24,10 +24,10 @@ namespace PandoraDee.Window
         Turn turn;           // her turn in it, while she answers
         bool live;
 
-        public MainWindow(Settings s, string snapshot = null, string sayFirst = null)
+        public MainWindow(Settings s, string snapshot = null, string sayFirst = null, string showFirst = null)
         {
             InitializeComponent();
-            settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst;
+            settings = s; this.snapshot = snapshot; this.sayFirst = sayFirst; this.showFirst = showFirst;
             Chats.ItemsSource = chats;
             // what setup chose: her text, how Enter behaves, starting minimized
             FontSize = s.Opt("fontSize", 14.0);
@@ -44,6 +44,7 @@ namespace PandoraDee.Window
             try { client = new HostClient(settings.Host, settings.Resident, settings.Token); }
             catch (Exception e) { ShowPair(e.Message); await Snap(); return; }
             await ShowChats();
+            if (showFirst != null) await OnShow(new Change { Kind = "show", Path = showFirst });
             if (snapshot != null)
             {
                 if (sayFirst != null) { Input.Text = sayFirst; await SendNow(); for (var i = 0; i < 120 && turn != null; i++) await Task.Delay(500); }
@@ -166,6 +167,7 @@ namespace PandoraDee.Window
 
         async Task OnChange(Change ch)
         {
+            if (ch.Kind == "show") { await OnShow(ch); return; } // a note she shows (open_note)
             if (ch.Kind != "db") return;
             if (ch.Key == "sessions") await RefreshChats();
             if (openChat != null && (ch.Key == "session:" + openChat || ch.Key == "sessions")) await ShowChat();

@@ -80,7 +80,7 @@ marketplace's JSON modules are a format an assistant can write.
 - [x] **vault_search**: her vault, her Memory.md and her journal searched by meaning, with her own embedding model, fused with a word ranking as her Atelier fuses them; by words, saying so, when her embedding model is off or not answering (host/meaning.cjs).
 - [x] **decide**: Ollaya's judgement when she has it on, her own chat model when not, saying which (host/her_tools.cjs).
 - [x] **note_links**: the link graph around a note (host/notes.cjs).
-- [ ] **open_note**: show a note on the person's screen. Needs a client to show it in, so it goes with the client work.
+- [x] **open_note**: the note, shown on every window of her person's that's watching (the Windows window's vault view, and her Atelier), or she's told none is open (host/loop.cjs, the stream's `show`).
 - [x] **backup**: her Atelier's own backup tool (status, now, list; never restore), through her Atelier's code on the host (host/engines.cjs).
 - [x] **vector**, **discord**, **discord_history**, **notify_owner**: at her own permission level in each community, with who-may-ask enforced by the host and heavy actions waiting for her person (host/bridge_tools.cjs).
 - [x] **list_mcp_resources**, **list_mcp_resource_templates**, **read_mcp_resource**: her tool servers' resources, offered when a server has some; anything that isn't text is kept under /attachments/mcp (host/mcp_client.cjs).
@@ -109,10 +109,11 @@ Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs).
 ## Her windows (clients)
 
 The browser Atelier is a full client of the host. The Windows window (`clients/windows`) can pair, show her chats
-live, talk with her, show her tool steps and thinking, and stop a turn. It still lacks:
+live, talk with her, show her tool steps and thinking, stop a turn, and browse, search and edit her vault. It still
+lacks:
 
 - [ ] editing and branching chats;
-- [ ] her vault: browsing and editing notes (and `open_note` from her);
+- [x] her vault: browsing, reading, searching, editing and making notes (host/vault_api.cjs; the window's Vault view), and `open_note` from her;
 - [ ] device tools on Windows (screen, files, notifications) that her loop can use while the window is open;
 - [ ] settings in the window itself (today they're in the Harbor);
 - [ ] attachments (images and files into a message).

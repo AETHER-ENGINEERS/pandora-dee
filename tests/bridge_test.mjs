@@ -152,7 +152,8 @@ r = await sh('crontab -r ' + (await E(() => Sched.list.find(s => s.input === '{"
 // fire them: make all due, tick, and check they ran without the model and without the chat
 await E(() => { window.__notes.length = 0; });
 const chatsBefore = model.chats.length, oneBefore = model.oneShot.length;
-await E(async () => { for (const s of Sched.list) s.nextRun = Date.now() - 1000; schedTick(); await new Promise(r => setTimeout(r, 2500)); });
+// (when they ran is kept: a schedule every 5 minutes, run just before a 5-minute mark, is rightly due again moments later)
+const ranAt = await E(async () => { for (const s of Sched.list) s.nextRun = Date.now() - 1000; const t = Date.now(); schedTick(); await new Promise(r => setTimeout(r, 2500)); return t; });
 ok(await read('/out/cron.md') === 'cron-ran\n', 'a due shell schedule runs its command');
 const log = await read('/Pandora/Logs/cron.log') || '';
 ok(/\$ echo cron-ran/.test(log) && /exit 0/.test(log) && /flow Double: ok/.test(log) && /"doubled":8/.test(log) && /ls \/does-not-exist/.test(log) && /exit [1-9]/.test(log), 'everything goes to /Pandora/Logs/cron.log: ' + log.slice(0, 300).replace(/\n/g, ' | '));
@@ -160,7 +161,7 @@ s = await E(() => Sched.list.map(s => s.lastStatus));
 ok(s[0] === 'ok' && s[1] === 'ok' && /^error: exit [1-9]/.test(s[2]), 'last status per schedule: ' + JSON.stringify(s));
 ok(await E(() => window.__notes.length === 1 && /failed \(exit/.test(window.__notes[0][0])), 'only the failure sent a notification');
 ok(model.chats.length === chatsBefore && model.oneShot.length === oneBefore && await E(() => !Sched.queue.length), 'command and flow schedules do not use the model or the chat queue');
-ok(await E(() => Sched.list.every(s => s.nextRun > Date.now())), 'each is re-armed for its next time');
+ok(await E((t) => Sched.list.every(s => s.nextRun > t), ranAt), 'each is re-armed for its next time (after when it ran)');
 // they run even while Jade is busy in a chat
 model.hold = new Promise(res => { model.release = res; });
 await E(() => { document.querySelector('#input').value = 'long task'; document.querySelector('#btnSend').click(); });

@@ -10,9 +10,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 die() { echo "bundle.sh: $*" >&2; exit 1; }
+# a folder, made if need be, as an absolute path (the copies below run from inside other folders)
+absdir() { mkdir -p "$1" && (cd "$1" && pwd); }
 
 host_files() {
-  local D=$1
+  local D; D=$(absdir "$1")
   # a release always carries her page; CI's checks of the layout may run without it (the host then serves none)
   [ -f "$ROOT/dist/pandora-dee.html" ] || [ "${BUNDLE_NO_PAGE:-}" = 1 ] || die "dist/pandora-dee.html isn't built (npm run build)."
   rm -rf "$D"; mkdir -p "$D/host" "$D/desktop" "$D/app/modules" "$D/app/vendor" "$D/dist"
@@ -35,7 +37,7 @@ case "${1:-}" in
     host_files "$2" ;;
   desktop)
     [ -n "${2:-}" ] && [ -n "${3:-}" ] || die "usage: bundle.sh desktop <window-dir> <dest>"
-    W=$2; D=$3
+    W=$(cd "$2" 2>/dev/null && pwd) || die "no folder $2"; D=$(absdir "$3")
     [ -f "$W/pandora-dee" ] || die "no published window at $W (dotnet publish clients/desktop/PandoraDee.Desktop)."
     rm -rf "$D"; mkdir -p "$D/window"
     cp -R "$W/." "$D/window/"; chmod +x "$D/window/pandora-dee"

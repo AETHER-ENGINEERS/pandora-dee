@@ -140,6 +140,7 @@
               <DockPanel DockPanel.Dock="Top" Margin="12,0,12,6">
                 <Button x:Name="UpButton" Content="↑" DockPanel.Dock="Left" Click="Up_Click" Padding="10,2" Margin="0,0,6,0" ToolTip="Up a folder"/>
                 <Button Content="New note" DockPanel.Dock="Right" Click="NewNote_Click" Margin="6,0,0,0"/>
+                <Button x:Name="ImportButton" Content="Import…" DockPanel.Dock="Right" Click="ImportNotes_Click" Margin="6,0,0,0" ToolTip="Bring notes from other apps into her vault: Google Keep (its Takeout .zip), Samsung Notes (Word or text files), Apple Notes (the iCloud copy), or .md, .txt, .html, .docx. They go in /Imported, beside a short report."/>
                 <TextBlock x:Name="FolderPath" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Dim}" FontSize="12"/>
               </DockPanel>
               <ListBox x:Name="VaultItems" Margin="6,0,6,8" SelectionChanged="VaultItems_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -286,6 +287,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
               <Button x:Name="ReloadButton" Content="Reload" Click="Reload_Click" Margin="8,0,0,0" ToolTip="Read the note again as it is now"/>
               <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" Margin="8,0,0,0" Visibility="Collapsed"/>
+              <Button x:Name="TemplateButton" Content="{}{ }" Click="Template_Click" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="Insert one of her templates (Templater tags like &lt;% tp.date.now() %&gt;), or run the tags already in this note"/>
               <Button x:Name="EditButton" Content="Edit" Click="Edit_Click" Margin="8,0,0,0"/>
               <Button x:Name="SaveButton" Content="Save" Click="Save_Click" Style="{StaticResource Solid}" Margin="8,0,0,0" Visibility="Collapsed"/>
             </StackPanel>

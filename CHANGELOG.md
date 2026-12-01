@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her PNGtuber's moods, made anew:** clearer faces for happy, sad and shy, edited from her own face, with
+  natural skin and no doubled features. While she works she looks **mischievous** now, a fixed, unblinking gaze, where
+  Jade looks mad; when something fails she looks sad without moving her mouth. The faces are lined up with hers before
+  they are blended, and only her eyes, brows and mouth change (app/assets/pngtuber/README.md).
 - **From Jade Vault 2.25.0 to 2.29.0 (merged from lucky-edgelord/jade-vault), the new tools each off until switched on in Settings,
   in Pandora's words:**
   - **The knowledge graph (2.25):** facts, rules and a reasoner (Rust, as WebAssembly) that proves, contradicts or says

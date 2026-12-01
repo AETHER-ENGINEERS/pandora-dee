@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 2.30.0
+Pandora Dee as **a home host and her windows**: her vault and her loop live on one computer, and every device talks
+with the same Pandora, in the same chats. It also brings in Jade Vault 2.23 to 2.29 in her own words, her own
+likeness on her stage and in her Vault Loci, and her Vector bridge on Vector 0.5.2. Start with
+[Getting started](docs/getting-started.md).
+
+- **Everything for a home host, on the release page:** Pandora Dee Setup for Windows (`PandoraDee-Setup-<version>.exe`:
+  her home host, her window, or both), her window for Linux and macOS with its Setup and her host's files beside it
+  (`pandora-dee-<version>-<linux-x64|linux-arm64|osx-arm64|osx-x64>.tar.gz`, self-contained), her window on Android
+  for any resident (`pandora-dee-window-<version>.apk`), and her home host's kit to run by hand
+  (`pandora-dee-host-<version>.tar.gz`), beside the page, her Atelier's APK and the bridge kits. One `SHA256SUMS`
+  covers them all. `scripts/bundle.sh` lays out the host's files and the Linux/macOS bundles, and CI runs Setup from
+  that very bundle.
+- **Getting started, the README and the guides** describe the home host and her windows, and name this version.
 - **Her Vector bridge on the newer Vector (0.5.2), and Discord level with it** (host/PARITY.md):
   - **Nicknames in communities:** she sees who is called what (`nicknames`), and sets hers (npub "me") or a member's
     where her role allows (`nickname`). On Discord, `nicknames` too; the bridge remembers the nicknames it sets and

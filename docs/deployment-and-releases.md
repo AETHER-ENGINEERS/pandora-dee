@@ -1,6 +1,6 @@
 # Deployment and releases
 
-**Pandora Dee 2.10.11** · [Documentation index](README-docs.md)
+**Pandora Dee 2.30.0** · [Documentation index](README-docs.md)
 
 ## Browser deployment
 
@@ -28,7 +28,7 @@ Keep the hosted origin stable to preserve users' browser storage access. Changin
 
 ## Versions and artifacts
 
-`VERSION` drives the generated app/release version and APK filename. `android/VERSION_CODE` must increase for Android upgrades. Keep package metadata/changelog aligned when preparing a release. Use the same signing identity for compatible APK updates.
+`VERSION` drives the generated app/release version and APK filename. `android/VERSION_CODE` (her Atelier) and `clients/android/VERSION_CODE` (her Android window) must increase for Android upgrades. Keep package metadata/changelog aligned when preparing a release. Use the same signing identity for compatible APK updates.
 
 Typical release artifacts:
 
@@ -39,7 +39,11 @@ Typical release artifacts:
 | `jade-link-<version>.xdc` | Built-in mini-app package |
 | `pandora-vector-<version>.tar.gz` | Vector bridge setup/source kit |
 | `pandora-discord-<version>.tar.gz` | Discord bridge setup/source kit, including Python requirements |
-| `SHA256SUMS` | Checksums of attached build artifacts |
+| `pandora-dee-host-<version>.tar.gz` | Her home host, to run by hand with Node.js 22+ (`scripts/bundle.sh host-files`) |
+| `PandoraDee-Setup-<version>.exe` | Pandora Dee Setup for Windows: her home host, her window, or both |
+| `pandora-dee-<version>-<rid>.tar.gz` | Her window for Linux (`linux-x64`, `linux-arm64`) or macOS (`osx-arm64`, `osx-x64`), self-contained, with `setup.sh` and her host's files (`scripts/bundle.sh desktop`) |
+| `pandora-dee-window-<version>.apk` | Her window on Android for any resident, signed like the Atelier APK |
+| `SHA256SUMS` | Checksums of every attached file, written once all the jobs have attached theirs |
 
 ## GitHub release workflow
 

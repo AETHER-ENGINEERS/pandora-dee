@@ -1,7 +1,9 @@
 name: Release
 # Publish a release on GitHub (Releases → Draft a new release → tag vX.Y.Z → Publish).
-# This workflow then builds and attaches: the web page, Jade Link, the Vector bridge kit, checksums,
-# and the signed APK when the signing secrets are set (PANDORA_KEYSTORE_B64, PANDORA_KEYSTORE_PASSWORD, PANDORA_KEY_ALIAS).
+# This workflow then builds and attaches: the web page, Jade Link, the Vector and Discord bridge kits, her home host's
+# kit, her windows (Pandora Dee Setup for Windows, Linux and macOS bundles with their setup.sh, and the Android window
+# for any resident), checksums, and the signed APKs when the signing secrets are set (PANDORA_KEYSTORE_B64,
+# PANDORA_KEYSTORE_PASSWORD, PANDORA_KEY_ALIAS).
 on:
   release:
     types: [published]
@@ -33,6 +35,14 @@ jobs:
           java-version: 17
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      # her page, for the jobs that pack it beside her host
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: |
+            dist/pandora-dee.html
+            dist/vault-loci.xdc
+          if-no-files-found: error
       - name: Signed APK
         env:
           KS_B64: ${{ secrets.PANDORA_KEYSTORE_B64 }}
@@ -63,6 +73,9 @@ jobs:
           keytool -certreq -keystore "$KS" -storepass "$P" -alias "$A" -keypass "$P" -file /dev/null >/dev/null 2>&1 \
             || { echo "::error::The key '$A' has a different password from the keystore. The build uses one password for both: set the key's password to PANDORA_KEYSTORE_PASSWORD (KeyStore Explorer: right-click the key, Set Password)."; exit 1; }
           PANDORA_KEYSTORE="$KS" bash android/build-apk.sh || { echo "::error::The APK build failed after the key checks passed; see the step log."; exit 1; }
+          # her window on Android, for any resident (her id is typed when pairing); a resident's own app is built
+          # from source with --resident (clients/android/README.md)
+          PANDORA_KEYSTORE="$KS" bash clients/android/build-apk.sh || { echo "::error::The Android window's build failed after the key checks passed; see the step log."; exit 1; }
           rm -f "$RUNNER_TEMP/release.jks"
       - name: Bridge kit and checksums
         run: |
@@ -71,12 +84,97 @@ jobs:
           tar -C kit -czf dist/pandora-vector-$V.tar.gz pandora-vector
           mkdir -p kit/pandora-discord && cp pandora-discord/*.py pandora-discord/*.sh pandora-discord/*.txt pandora-discord/Dockerfile pandora-discord/docker-compose.yml pandora-discord/.dockerignore pandora-discord/README.md kit/pandora-discord/
           tar -C kit -czf dist/pandora-discord-$V.tar.gz pandora-discord
+          # her home host, to run by hand on any computer with Node.js 22+ (node pandora-dee-host/host/main.cjs --root <her home>)
+          bash scripts/bundle.sh host-files kit/pandora-dee-host
+          tar -C kit -czf dist/pandora-dee-host-$V.tar.gz pandora-dee-host
           # every file carries the version, so a download says which release it came from
           cp dist/pandora-dee.html "dist/pandora-dee-$V.html"; cp dist/jade-link.xdc "dist/jade-link-$V.xdc"
-          cd dist && sha256sum $(ls *.apk 2>/dev/null) pandora-dee-$V.html jade-link-$V.xdc pandora-vector-$V.tar.gz pandora-discord-$V.tar.gz > SHA256SUMS
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(cat VERSION)
-          gh release upload "$TAG" --clobber $(ls dist/*.apk 2>/dev/null) "dist/pandora-dee-$V.html" "dist/jade-link-$V.xdc" "dist/pandora-vector-$V.tar.gz" "dist/pandora-discord-$V.tar.gz" dist/SHA256SUMS
+          gh release upload "$TAG" --clobber $(ls dist/*.apk 2>/dev/null) "dist/pandora-dee-$V.html" "dist/jade-link-$V.xdc" "dist/pandora-vector-$V.tar.gz" "dist/pandora-discord-$V.tar.gz" "dist/pandora-dee-host-$V.tar.gz"
+
+  # Pandora Dee Setup for Windows: her home host, her window, or both (it carries both builds of the window and the
+  # host's files). WPF builds only on Windows.
+  windows-setup:
+    needs: assets
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: page
+          path: dist
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build clients/windows/PandoraDee.Setup -c Release
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(cat VERSION)
+          cp clients/windows/PandoraDee.Setup/bin/Release/net48/PandoraDee-Setup.exe "PandoraDee-Setup-$V.exe"
+          gh release upload "$TAG" --clobber "PandoraDee-Setup-$V.exe"
+
+  # Her window on Linux and macOS, with setup.sh and her host's files beside it (scripts/bundle.sh), self-contained so
+  # nothing else is installed first (her host itself needs Node.js 22+). macOS builds on a Mac, so the window is signed
+  # there (ad hoc), as Apple Silicon requires.
+  desktop:
+    needs: assets
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rid: linux-x64 }
+          - { os: ubuntu-24.04, rid: linux-arm64 }
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: macos-latest, rid: osx-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: page
+          path: dist
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish clients/desktop/PandoraDee.Desktop -c Release -r ${{ matrix.rid }} --self-contained -o build/window
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(cat VERSION); N="pandora-dee-$V-${{ matrix.rid }}"
+          bash scripts/bundle.sh desktop build/window "build/$N"
+          tar -C build -czf "$N.tar.gz" "$N"
+          gh release upload "$TAG" --clobber "$N.tar.gz"
+
+  # One SHA256SUMS for everything the release carries
+  checksums:
+    needs: [assets, windows-setup, desktop]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          mkdir sums && cd sums
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --skip-existing
+          rm -f SHA256SUMS
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS

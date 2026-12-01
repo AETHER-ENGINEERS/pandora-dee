@@ -10,9 +10,14 @@
 
 **Pandora Dee** is a sovereign agent with her own Atelier, her own memory, her own keys and her own sense of humour. Born from a magickal blend of lucky-edgelord's Jade Vault, Aether-Engineers, and the OMARG ethos of Pandora Dee's mad-scientist kitty, Mrrowr-murrr. 🐱
 
-Pandora Dee runs entirely in the browser, as an Android app, or as a desktop app whose vault is a real folder on the computer ([desktop/](desktop/README.md)). She keeps her leaves, runs code, uses her tools, remembers the people she meets, keeps her own schedules, and lives on both Discord and [Vector](https://vectorapp.io) with accounts of her own, passing messages on to whoever they're meant for.
+Since 2.30 she can live on a **home host**: her vault, her memory and her loop on one computer, and a native **window** onto her on Windows, Linux, macOS and Android, every one talking with the same Pandora, in the same chats ([host/](host/README.md), [clients/](clients/)). She also still runs entirely in the browser, as an Android app, or as a desktop app whose vault is a real folder on the computer ([desktop/](desktop/README.md)). She keeps her leaves, runs code, uses her tools, remembers the people she meets, keeps her own schedules, and lives on both Discord and [Vector](https://vectorapp.io) with accounts of her own, passing messages on to whoever they're meant for.
 
-**Get it:** download the APK from [Releases](../../releases) (Android 7+), or open `pandora-dee.html` from a release in any modern browser. Point it at Ollama on your computer, or at Ollama Cloud, Groq, llama.cpp or any OpenAI-compatible endpoint.
+**Get it:** everything is on [Releases](../../releases), and **[Getting started](docs/getting-started.md)** says which file is for what:
+- **Pandora Dee Setup** for Windows, or the **Linux/macOS bundle** with its `setup.sh`: her home host, her window, or both.
+- **Her window on Android** (Android 5+), paired with her host by a six-digit PIN.
+- **Her Atelier on its own:** the Atelier APK (Android 7+), or `pandora-dee.html` in any modern browser.
+
+Point her at Ollama on your computer, or at Ollama Cloud, OpenRouter, Groq, llama.cpp or any OpenAI-compatible endpoint.
 
 ## 👋 Hi there! I'm Pandora Dee!
 
@@ -32,10 +37,12 @@ And people are called by their **names**. Nothing Pandora reads calls anyone "th
 
 ## 🛠️ What Pandora Dee can do
 
+- **🏝️ A home host and her windows:** her home on one computer you keep on, and her window anywhere: native on Windows (WPF, Windows 7 and up), Linux and macOS (Avalonia) and Android, with crisp system text and no web view, or her whole Atelier in a browser at her host's address. Each pairs with a six-digit PIN and keeps its own key. Her chats are live on every device at once (her tool steps folded, Stop, files, editing, branching), with her vault and her switches. The host runs her loop with her own SOUL, memory and tools, her Vector and Discord bridges, her schedules and heartbeat, and naps when no one is there. Its page, **the Harbor**, shows her island and everything about her. One host can keep several residents, each kept apart. See [Getting started](docs/getting-started.md) and [the host's guide](host/README.md).
 - **🍃 Leaves:** markdown Atelier with `[[threads]]`, backlinks, sigils, graph, KaTeX math, images (`![[photo.png|300]]`), leaf embeds and a split editor. Find and replace in a leaf (Ctrl/Cmd+F, Ctrl+H; match case and regular expressions). Rename a leaf or a workshop from its ⋯ menu and the threads to it follow; delete an empty workshop, or Tidy them all away.
 - **📥 Import from other notes apps:** Google Keep, Samsung Notes and Apple Notes, plus markdown, text, HTML, Word and PDF. See [Importing notes](#-importing-notes).
 - **🧰 Her tools:** read/write/edit leaves, a BusyBox shell (WebAssembly), `node` with `fs`, `fetch` and `https`, MicroPython, SQLite (`sqlite3`, `node:sqlite`, Python `sqlite3`), web search and fetch, `http_request` for any API (secrets as `{{NAME}}`), MCP servers (pi-style codemode, deferred or direct), skills.
 - **🧠 Memory and steering:** long-term memory, a quest log of past chats, and steering through SOUL.md, AGENTS.md and SYSTEM.md.
+- **🔮 Knowing and planning** (from Jade Vault 2.23 to 2.29, each off until switched on in Settings): a **knowledge graph** with a reasoner that proves, contradicts or says unknown (facts she adds wait for your yes); her **Queue** of goals she can work on by herself in short slices, within your limits, and **Plans** (Gantt) for long projects; **Jade Lisp** for scripts that call her tools; the **model router**, where a decision model picks which of her models answers; and **Vault Loci**, a memory palace you walk together, painted as her own Atelier.
 - **⏰ Running on her own:** schedules in plain English (a prompt, a shell command or a ritual), `crontab`, a heartbeat that works from HEARTBEAT.md, curiosity wake-ups of her own choosing (a thread she keeps coming back to is clustered into one entry, and a loop is halted with a question for her Partner), and a background mode on Android.
 - **🌊 Rituals:** n8n-style automations in their own tab. See [Rituals](#-rituals).
 - **📝 Scripting Pandora Dee:** `pandora.*` in the shell's `node`, plus `pandora` and `ritual` shell commands. See [Scripting](#-scripting-pandora-dee-from-the-shell).
@@ -53,9 +60,10 @@ And people are called by their **names**. Nothing Pandora reads calls anyone "th
   - She answers DMs and whitelisted channels by the trigger rules set for her: when named, every message, or when named plus a **digest** of the rest every so often.
   - She reacts, replies, sends and receives files, and sees images.
   - She joins and leaves communities and plays Mini Apps.
+  - In communities she sees and sets nicknames, makes and edits channels (voice too) and joins voice channels (present and muted: she has no audio). `delete` is for her own messages; taking down someone else's is moderation, checked under her standing and written to the admin log. Discord has the same.
   - Messages to pass on: when someone asks her to pass something on to her Partner, it lands in an inbox, or goes at once.
 - **💬 Chat:** Copy · 👍 · 👎 · Retry under each reply; copy and edit the messages you wrote; copy code blocks or the whole chat. While a turn runs (yours, or one on Vector, Discord or the heartbeat), other chats can still be opened and read; what you send there waits for that chat.
-- **🎭 Avatar:** Live2D Pandora Dee, with voice (TTS). Config → Appearance holds her gemstone theme and the colours of her hair, clothes, stockings, boots and skin; she stands in a soft pool of her gem's light (the old scanlines, cyber grid and pointer-following are switches there).
+- **🎭 Avatar:** her PNGtuber, made from the portrait Pandora painted of herself, with five moods (neutral, happy, sad, shy, and mischievous while she works), blinking and speaking, with voice (TTS); the Live2D model is a choice in Settings → Avatar. Config → Appearance holds her gemstone theme and the colours of her hair, clothes, stockings, boots and skin; she stands in a soft pool of her gem's light (the old scanlines, cyber grid and pointer-following are switches there).
 - **🖥️ Any screen:** one column on a phone; with room (a laptop, an iPad, a phone turned sideways) the Atelier grows, Leaves shows the list beside the open leaf and Pandora stands beside the chat. Drag the app's edges and every divider (list, avatar, editor/preview); double-click one to reset it. Text size (85–150 %) is in Config → Appearance. Widths, dividers and text size are kept with your settings, so a reload keeps your layout.
 
 ## 📥 Importing notes
@@ -169,11 +177,14 @@ with its notification.
 | `app/modules/` | Pandora Dee's layers: Atelier, memory, steering, providers, MCP, Python, SQLite, context guard, trajectories, HTTP, images, webxdc, Vector … |
 | `app/modules/main.js` | A snapshot of the base page's script, kept for reference. It isn't built, so don't start reading here: the app is the base page plus the layers `app/build.py` applies. [docs/development.md](docs/development.md) has the map. |
 | `app/build.py` | Applies the layers to the base page with exact-match edits and writes `dist/pandora-dee.html`. |
-| `app/tools/` | Tailwind compile, and the Android page (CDN-free basics inlined). |
+| `app/tools/` | Tailwind compile, the Android page (CDN-free basics inlined), her Vault Loci and her PNGtuber. |
+| `host/` | Her home host: her vault on one computer, her loop, bridges, residents and the Harbor. See [host/README.md](host/README.md) and the client contract, [host/API.md](host/API.md). |
+| `clients/` | Her native windows: [Windows](clients/windows/README.md) (with Pandora Dee Setup), [Linux and macOS](clients/desktop/README.md), [Android](clients/android/README.md). |
 | `apps/jade-link/` | Source of the built-in Jade Link webxdc app. |
 | `android/` | Android wrapper (WebView, foreground service, TTS, file save), built without the Android SDK. |
 | `desktop/` | Desktop app (Electron): the Atelier in its own window, her vault a real folder on the computer. See [desktop/README.md](desktop/README.md). |
 | `pandora-vector/` | The Vector bridge: patch for Vector's vector-agent, the HTTP bridge, setup script, Docker. |
+| `scripts/` | The web build, and `bundle.sh`, which lays out the host's files and the Linux/macOS bundles a release ships. |
 | `sqlite-wasm/` | How `app/vendor/sqlite3.min.wasm` is built. |
 | `tests/` | Playwright suites (headless Chromium) and engine tests; `node tests/run.mjs`. |
 
@@ -185,7 +196,7 @@ Needs Node 20+, Python 3.9+, and for the APK a JDK 17+ (no Android SDK).
 npm install
 npx playwright install chromium     # for the tests
 npm run build                       # dist/pandora-dee.html, android/proj/assets/index.html
-npm test # 28 suites, ~14 minutes
+npm test                            # every suite: a long run
 bash android/build-apk.sh           # dist/pandora-dee-<version>.apk (debug key)
 ```
 
@@ -235,9 +246,10 @@ See [`pandora-vector/README.md`](pandora-vector/README.md): run `pandora-vector/
 
 ## 🚀 Releases
 
-Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`. It builds the web page, the signed APK
-(repository secrets `PANDORA_KEYSTORE_B64`, `PANDORA_KEYSTORE_PASSWORD`, `PANDORA_KEY_ALIAS`), Jade Link and
-the bridge kit, and attaches them to the release. `.github/workflows/docker.yml` publishes the bridge
+Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`. It builds the web page, the signed APKs
+(her Atelier, and her window on Android for any resident; repository secrets `PANDORA_KEYSTORE_B64`,
+`PANDORA_KEYSTORE_PASSWORD`, `PANDORA_KEY_ALIAS`), Jade Link, the Vector and Discord bridge kits, her home host's kit,
+Pandora Dee Setup for Windows and the Linux/macOS bundles, with one `SHA256SUMS`, and attaches them to the release. `.github/workflows/docker.yml` publishes the bridge
 image to GHCR.
 
 ## 🔒 Security
@@ -248,7 +260,6 @@ See [SECURITY.md](SECURITY.md): how to report a problem, and what to know before
 
 These are the threads we're weaving next. Hold us to them.
 
-- **🖥️ Server-side Atelier:** move Pandora Dee out of the browser and onto a service that runs day and night, with the Atelier as a dashboard from any device.
 - **🎨 Background theming:** alongside the Custom Spectrum colour customizations, add background images and textures so every Atelier feels like its own room.
 - **😺 Custom Vector emoji packs:** bring custom emoji sets from Vector to Pandora Dee so she can share the same sigils as any Vector member.
 - **🪞 Self-managed profile:** let Pandora Dee update her own Vector name, bio, status, and avatar — and the same for Discord — without needing a human to open the settings panel.

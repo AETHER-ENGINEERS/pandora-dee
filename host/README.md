@@ -36,9 +36,9 @@ For the tailnet, Tailscale's own HTTPS (`tailscale serve`) is better than plain 
 
 ## Clients
 
-Every client (the browser Atelier, the Windows window, the Android app) talks to the host the same way, over plain
+Every client (the browser Atelier, and her windows on Windows, Linux, macOS and Android) talks to the host the same way, over plain
 HTTP/1.1 and JSON with a live stream of JSON lines (and asking instead, for devices that can't hold one open). The
-contract is [API.md](API.md); the Windows window is [clients/windows](../clients/windows/README.md). With her loop on the host, a client says something into one of her chats
+contract is [API.md](API.md); her windows are [clients/windows](../clients/windows/README.md), [clients/desktop](../clients/desktop/README.md) (Linux and macOS) and [clients/android](../clients/android/README.md). With her loop on the host, a client says something into one of her chats
 (`POST /host/chat`) and her loop answers with her own SOUL, memory and tools; each step is written into the chat as
 it happens, in her Atelier's own shape, so every device, the browser Atelier too, watches the same chat live.
 
@@ -773,31 +773,24 @@ with the same steps, and with ways back. Nothing new to learn, and no second for
 
 ## Not yet
 
-These are the next milestones, in this order:
+What's still to come, as of 2.30.0 ([PARITY.md](PARITY.md) keeps the full list):
 
-1. **Her chats, schedules, settings and run history come onto the host from a backup** (above), but the Atelier
-   still reads them from its own browser, and turns still run in the page. Next:
-   - the Atelier reads and writes them on the host, so every device shares one conversation;
-   - then the agent loop behind `host/runtime.cjs`, so every device also shares one heartbeat (while a client is
-     connected).
-2. **The real shell sees the home through the host's own paths.**
-   - A relative path, or `$PANDORA_HOME/Pandora/SOUL.md`, reaches the same file the vault calls `/Pandora/SOUL.md`.
-   - A bare `/Pandora/…` in the real shell means the host's own `/`, so it doesn't reach that file.
-3. **Plain HTTP on the network** can be read by others on the same network. Prefer the tailnet's HTTPS for anything
+1. **Her native windows don't keep her awake.** Only her Atelier page holds the presence stream (`/host/presence/stream`),
+   so with only native windows open she still naps: what's said to her from a window is answered, but her own work
+   (answering on her bridges, her heartbeat, schedules and curiosity) waits for her Atelier to be open somewhere.
+2. **Plain HTTP on the network** can be read by others on the same network. Prefer the tailnet's HTTPS for anything
    beyond the home network.
-
-4. **The Atelier's own settings pages** don't drive the host's switches yet, and the Atelier doesn't wear the new
-   colour yet. Both are page changes, next.
-5. **Her models on the host** answer plain turns, the heartbeat, schedules and sparks. Tool calls in a host turn come
-   with the agent loop (milestone 1). Until then, a loop that needs her tools stays in the Atelier.
-6. **Residents, beyond the host itself:**
-   - The host's settings page shows whose it is. Neither it nor the Atelier page can list or make other residents
-     yet.
-   - Each platform's client installing once per resident (on Android, its own application id) comes with the
-     clients.
-   - A resident as her own service needs the person's yes as admin; the Harbor asks for it on the host's screen
-     (Windows), and shows the command to run elsewhere.
-   - The Linux and macOS steps are written and checked, but not yet run on those systems.
+3. **The real shell (`host_shell`) sees the home through the host's own paths.** A relative path, or
+   `$PANDORA_HOME/Pandora/SOUL.md`, reaches the file the vault calls `/Pandora/SOUL.md`; a bare `/Pandora/…` there means
+   the host's own `/`. (Her `bash` is her Atelier's shell, over her vault, and has no such difference.)
+4. **On the host, still to come:** the model router, and her Atelier's `embeddings` tool (memory search by meaning works,
+   through `vault_search`).
+5. **Her windows:**
+   - Android: editing and branching from a message, attachments, her models and settings, and the phone's own tools.
+   - Linux and macOS: pasting pictures, lending her the computer's tools, Markdown, and bringing a backup in from Setup.
+   - Both pair and talk with a real host in CI, but neither has been run yet on a real Linux desktop, Mac or phone.
+6. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
+   (Windows), and shows the command to run elsewhere.
 
 Tests: `tests/home_host_test.mjs`, `tests/host_atelier_tools_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run
 (synthetic homes, a stand-in model, and a stand-in bridge the host starts itself).

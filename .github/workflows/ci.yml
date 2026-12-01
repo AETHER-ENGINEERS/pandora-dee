@@ -178,6 +178,10 @@ jobs:
           fi
       - name: Setup in a sandbox (host and window, a second resident, the uninstalls)
         run: node tests/desktop_setup_test.mjs build/window
+      - name: The same, from the bundle a release ships (scripts/bundle.sh)
+        run: |
+          BUNDLE_NO_PAGE=1 bash scripts/bundle.sh desktop build/window build/bundle
+          node tests/desktop_setup_test.mjs --bundle build/bundle
       - uses: actions/upload-artifact@v7
         if: always()
         with:

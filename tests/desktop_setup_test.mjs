@@ -3,26 +3,30 @@
 // it that replaces nothing, and each part taken away again, leaving her home. Synthetic names; no services registered.
 //
 //   node tests/desktop_setup_test.mjs <her window's published folder>
+//   node tests/desktop_setup_test.mjs --bundle <a release bundle: setup.sh, window/, host-files/ (scripts/bundle.sh)>
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WINDOW = path.resolve(process.argv[2] || '');
+const BUNDLE = process.argv[2] === '--bundle' ? path.resolve(process.argv[3] || '') : null;
+const WINDOW = BUNDLE ? path.join(BUNDLE, 'window') : path.resolve(process.argv[2] || '');
+// from a bundle, Setup finds its window and the host's files beside itself, as it does once downloaded
+const files = (...a) => BUNDLE ? [] : a;
 if (!fs.existsSync(path.join(WINDOW, 'pandora-dee'))) { console.error('Usage: node tests/desktop_setup_test.mjs <the window\'s published folder>'); process.exit(2); }
 const mac = process.platform === 'darwin';
 const log = []; const fail = [];
 const ok = (c, m) => { (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m); };
 const box = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-setup-'));
 const port = 20000 + Math.floor(Math.random() * 20000);
-const setup = (...a) => spawnSync('sh', [path.join(ROOT, 'clients', 'desktop', 'setup.sh'), '--sandbox', box, ...a], { encoding: 'utf8', timeout: 120000 });
+const setup = (...a) => spawnSync('sh', [BUNDLE ? path.join(BUNDLE, 'setup.sh') : path.join(ROOT, 'clients', 'desktop', 'setup.sh'), '--sandbox', box, ...a], { encoding: 'utf8', timeout: 120000 });
 const env = { ...process.env, PANDORA_DEE_CONFIG: path.join(box, '.config', 'pandora-dee'), PANDORA_DEE_KEYSTORE: 'file' };
 const hello = async () => { try { return await (await fetch(`http://127.0.0.1:${port}/host/hello`)).json(); } catch { return null; } };
 const home = path.join(box, 'Pandora Dee', 'her home');
 
 try {
-  let r = setup('--unattended', '--mode', 'both', '--id', 'tidepool', '--name', 'Tidepool (test)', '--port', String(port), '--window-files', WINDOW, '--host-files', ROOT, '--device', 'Setup (test)');
+  let r = setup('--unattended', '--mode', 'both', '--id', 'tidepool', '--name', 'Tidepool (test)', '--port', String(port), ...files('--window-files', WINDOW, '--host-files', ROOT), '--device', 'Setup (test)');
   ok(r.status === 0, 'Setup installs her home host and her window, with no one answering: ' + (r.stderr || r.stdout).trim().slice(-400));
   const h = await hello();
   ok(h && h.app === 'pandora-dee-host' && h.resident.id === 'tidepool' && h.resident.name === 'Tidepool (test)', 'her new host answers, with her as its first resident');
@@ -40,7 +44,7 @@ try {
   let j = null; try { j = JSON.parse(r.stdout.trim()); } catch { }
   ok(r.status === 0 && j && j.resident === 'tidepool', 'Setup paired her window itself, from the PIN in her new host\'s log: ' + (r.stderr || r.stdout).trim().slice(0, 300));
 
-  r = setup('--unattended', '--mode', 'client', '--host', `http://127.0.0.1:${port}`, '--resident', 'reef', '--name', 'Reef (test)', '--window-files', WINDOW);
+  r = setup('--unattended', '--mode', 'client', '--host', `http://127.0.0.1:${port}`, '--resident', 'reef', '--name', 'Reef (test)', ...files('--window-files', WINDOW));
   const second = mac ? path.join(box, 'Applications', 'Reef (test).app') : path.join(box, '.local', 'share', 'pandora-dee', 'windows', 'reef');
   ok(r.status === 0 && fs.existsSync(second) && fs.existsSync(prog), 'a second resident\'s window installs beside the first, replacing nothing');
   const reef = JSON.parse(fs.readFileSync(path.join(box, '.config', 'pandora-dee', 'reef', 'profile.json'), 'utf8'));

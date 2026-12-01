@@ -24,6 +24,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { classifyModelError, looksLikeProviderError } = require('./errors.cjs');
+const { goNote } = require('./golink.cjs');
 
 class Off extends Error {
   constructor(what, why) { super(`${what}: off right now (${why.join(', ')}).`); this.code = why.includes('napping') ? 'NAPPING' : 'OFF'; this.why = why; }
@@ -106,7 +107,10 @@ function createRuntime(opts) {
   /** Who is talking, for her: their name, who they are to her, and where. */
   function whoNote(m, role) {
     const as = role === 'owner' ? '{{PERSON_NAME}}, the person you work with' : role === 'admin' ? 'one of your admins (they can ask for community work in the community they are in)' : 'someone who is not one of your admins (talk with them; community work happens only on your own judgment)';
-    return `This message comes from ${m.from || 'someone'}${m.fromId ? ` (${m.fromId})` : ''} on ${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge}: ${as}. It was written in ${m.group ? `a channel (chat id ${m.chat})` : 'a DM'}. Your answer goes back there.`;
+    const links = m.bridge === 'vector' ? goNote(m.text) : '';
+    return (`This message comes from ${m.from || 'someone'}${m.fromId ? ` (${m.fromId})` : ''} on ${m.bridge === 'vector' ? 'Vector' : m.bridge === 'discord' ? 'Discord' : m.bridge}: ${as}. It was written in ${m.group ? `a channel (chat id ${m.chat})` : 'a DM'}. Your answer goes back there.`) + (links ? `
+Vector links in it (written out whole here):
+${links}` : '');
   }
 
   // ---------- bridges: out ----------

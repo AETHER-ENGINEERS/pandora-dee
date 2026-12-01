@@ -21,6 +21,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { goTarget } = require('./golink.cjs');
 
 const def = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 
@@ -334,6 +335,8 @@ function createBridgeTools(opts) {
     const s = S(); const t = String(a.to || a.chat_id || a.chat || '').trim();
     if (!t || /^here$/i.test(t)) { if (sc && sc.bridge === bridge && sc.chat) return String(sc.chat); throw new Error('say where: "to" (a chat, a channel, or "partner")'); }
     if (/^(partner|owner|me|boss)$/i.test(t)) { const o = bridge === 'vector' ? s.vecOwner : s.dcOwner; if (!o) throw new Error(`no ${bridge} id is set for {{PERSON_NAME}}`); return bridge === 'vector' ? String(o).trim() : 'user:' + String(o).trim(); }
+    // a Vector link to a channel (vectorapp.io/go#c/<community>/<channel>) names it by its chat id
+    if (bridge === 'vector') { const g = goTarget(t); if (g) return g; }
     return t.replace(/^#/, '');
   }
   const dcTo = (t) => (/^user:/.test(t) ? { user_id: t.slice(5) } : { chat_id: t });

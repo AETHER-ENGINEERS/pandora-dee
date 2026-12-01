@@ -200,7 +200,7 @@ async function vecWake(item) {
       const where = item.is_group ? `channel ${VEC.chans[item.chat_id]?.label || item.chat_id} (chat id ${item.chat_id})` : 'a DM';
       const parts = [];
       for (const m of item.msgs) {
-        let p = `message ${m.id}${m.replied_to ? ` (a reply to ${m.replied_to}${m.replied_to_content ? `: "${String(m.replied_to_content).slice(0, 120)}"` : ''})` : ''}:\n${m.content || ''}`;
+        let p = `message ${m.id}${m.replied_to ? ` (a reply to ${m.replied_to}${m.replied_to_content ? `: "${vecQuote(m.replied_to_content)}"` : ''})` : ''}:\n${m.content || ''}${vecGoNote(m.content)}`;
         (m.attachments || []).forEach((a, i) => {
           const img = /^(png|jpe?g|gif|webp|bmp)$/i.test(a.extension || '');
           p += `\n[attachment ${i}: ${a.name || 'file'} (${a.extension || '?'}, ${fmtKB(a.size || 0)})${img && S.vecImages !== false ? ' (shown to you below if it could be fetched)' : ''}${/^xdc$/i.test(a.extension || '') ? ' (a Mini App: vector action=xdc_join message_id=' + m.id + ' to play)' : ''}]`;
@@ -267,12 +267,39 @@ Rules:
 - Use the vector tool for reactions (action=react), typing, reading recent messages here, and Mini Apps (xdc_apps, xdc_join, xdc_read, xdc_send).
 - Today is ${longToday()} (${TZ}). Each message starts with when it was sent.`;
 }
+// ---- Vector links (Vector 0.5.2's golink.rs; the host reads them the same way, host/golink.cjs) ----
+// https://vectorapp.io/go#c/<community>[/<channel>[/<message>]] or #m/<message>: a place named by ids its members hold.
+// A link isn't an invite: it opens nothing for someone who isn't in that community.
+const VEC_GO_RE = /(?:https?:\/\/(?:www\.)?vectorapp\.io\/go\/?#|vector:\/\/go#|https:\/\/web\.vectorapp\.io\/#go\/)(c\/[0-9a-fA-F]{64}(?:\/[0-9a-fA-F]{64}){0,2}|m\/[0-9a-fA-F]{64})(?![0-9a-fA-F])/g;
+function vecGoLinks(text) {
+  return [...String(text || '').matchAll(VEC_GO_RE)].map(m => { const p = m[1].toLowerCase().split('/'); return p[0] === 'm' ? { url: m[0], message: p[1] } : { url: m[0], community: p[1], channel: p[2], message: p[3] }; });
+}
+function vecGoNote(text) {
+  const links = vecGoLinks(text); if (!links.length) return '';
+  return '\n[Vector links in it, written out whole:\n' + links.map(l => {
+    if (!l.community) return `- ${l.url}: a link to a DM message (${l.message}); it opens only in that DM.`;
+    if (!l.channel) return `- ${l.url}: a link to community ${l.community}. A link isn't an invite: if you aren't in it, ask for an invite (vector action=join takes an invite link).`;
+    const c = VEC.chans[l.channel], head = `- ${l.url}: a link to channel ${l.channel} in community ${l.community}${l.message ? `, at message ${l.message}` : ''}.`;
+    return c ? `${head} You are in it (${c.label}): its chat id is ${l.channel}.` : `${head} It isn't one of your channels: a link isn't an invite, so ask for an invite to the community (vector action=join takes an invite link). Once you're in, its chat id is ${l.channel}.`;
+  }).join('\n') + ']';
+}
+// a quote, shortened, but never through the middle of a link
+function vecQuote(text, n = 120) {
+  const t = String(text || ''); if (t.length <= n) return t;
+  const m = /\S+$/.exec(t.slice(0, n)); const end = m && /^[a-z]+:\/\//i.test(m[0]) ? n + /^\S*/.exec(t.slice(n))[0].length : n;
+  return t.slice(0, end) + (end < t.length ? '…' : '');
+}
 // ---- the vector tool ----
 function vecTarget(to) {
   const t = String(to || '').trim();
   if (!t || /^(here|this|current)$/i.test(t)) { if (cur?.vec?.chat_id) return cur.vec.chat_id; throw new Error('say who: to = an npub, a channel id, a name, or "partner"'); }
   if (/^(partner|owner|me|boss)$/i.test(t)) { if (!S.vecOwner) throw new Error('no npub is set for the person you work with (Config → Vector messenger)'); return S.vecOwner; }
   if (/^npub1/.test(t) || /^[0-9a-f]{16,}$/i.test(t)) return t;
+  { const l = vecGoLinks(t)[0];
+    if (l && l.url.length === t.length) {
+      if (l.channel) return l.channel;
+      throw new Error(l.community ? `that link names community ${l.community}, not a channel in it: use one of its channels (vector action=communities lists them)` : 'that link names a message in a DM: say whom to write to instead (an npub, or "partner")');
+    } }
   if (VEC.chans[t] || VEC.names[t]) return t; // a channel or contact she already knows, by its id
   const lc = t.toLowerCase().replace(/^#/, '');
   for (const [id, n] of Object.entries(VEC.names)) if (String(n).toLowerCase() === lc) return id;

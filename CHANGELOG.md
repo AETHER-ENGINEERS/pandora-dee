@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her stage and her map in her own likeness:** the tag by her mood shows her name (it still opens her gemstone
+  colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
+  she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's
+  sprite recolored.
 - **Her home host catches up with her Atelier** (host/PARITY.md):
   - **Her newest tools in her loop on the host:** the knowledge graph (`knowledge`), Jade Lisp (`lisp`), her Plans
     (`gantt`) and her Queue (`sched`), each off until her own switch for it is on (the same switches as her Atelier's,

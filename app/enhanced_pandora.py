@@ -79,6 +79,11 @@ s = s[:_a] + open(os.path.join(D, 'assets', 'pngtuber', 'faces.json'), encoding=
 rep("toast(k === 'png' ? 'Jade is a PNGtuber now.' : 'Jade is Live2D now.', 'ok')", "toast(k === 'png' ? 'Pandora is a PNGtuber now.' : 'Pandora is Live2D now.', 'ok')")
 # her moods: while she works she looks mischievous, not cross (her faces have a mischief row where Jade's have mad)
 rep("thinking: 'shy', working: 'mad', happy: 'happy', error: 'sad' };", "thinking: 'shy', working: 'mischief', happy: 'happy', error: 'sad' };")
+# her stage in her words: the tag by her mood is her name (it still opens her gemstone colours, named in its tooltip),
+# and while she works she is tinkering, not "jacked in"
+rep("const label = $('#btnTheme'); if (label) label.textContent = theme.name;", "const label = $('#btnTheme'); if (label) { label.textContent = 'Pandora'; label.title = `Her gemstone colours: ${theme.name}. Tap to choose`; }")
+rep("""title="Choose Pandora's gemstone colors">Jade</button>""", """title="Choose Pandora's gemstone colors">Pandora</button>""")
+rep("label: 'jacked in' }", "label: 'tinkering' }")
 
 # ---------- the switches Jade Vault has no box for ----------
 rep("""        <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told""", """        <label class="flex items-center gap-2 text-sm" for="sLookOn"><input type="checkbox" id="sLookOn" class="accent-emerald-400 w-4 h-4"> Let Pandora look at images and videos in the Atelier (look) and run models on this device: .tflite (litert) and .onnx (onnx)</label>

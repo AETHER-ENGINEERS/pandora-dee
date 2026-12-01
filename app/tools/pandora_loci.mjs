@@ -1,6 +1,8 @@
 // Vault Loci (Jade Vault 2.24, apps/vault-loci) as Pandora's: the same app, with her name where the map speaks of Jade,
-// her purple (#BD72F3) for its accents, and her sprite: Jade's sprite sheet recolored from jade green to Pandora's purple
-// (app/assets/vault-loci/pandora.webp, made by app/tools/loci_recolor.cjs). Jade's own package stays as Lucky made it,
+// her purple (#BD72F3) for its accents, and her sprite: Pandora redrawn in pixel art, from her own portrait, over the
+// poses of Jade's sprite sheet (app/assets/vault-loci/pandora.webp: the same 4x4 frames of 181x278; drawn with an
+// editing model, its back row on its own; an earlier recolor of Jade's sprite came from app/tools/loci_recolor.cjs).
+// Jade's own package stays as Lucky made it,
 // so later versions merge cleanly; this copy is what the build packs (dist/vault-loci-pandora → dist/vault-loci.xdc).
 // The app's protocol names (jade@jade.vault, JadeLoci, window.__jade) are left as they are: apps and her Atelier use them.
 // Each change must find its place exactly once, so a new version of the app that moves one stops the build, saying which.

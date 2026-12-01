@@ -133,7 +133,7 @@ from this list is missing now:
 
 ## Later
 
-- [ ] Her Vector bridge on a newer Vector: nicknames in communities, voice channels, deleting DMs and community messages.
+- [x] Her Vector bridge on a newer Vector (0.5.2): nicknames in communities, voice channels, deleting DMs and community messages, with Discord brought level (host/bridge_tools.cjs, pandora-vector/patch_vector_agent.py, pandora-discord/jade_discord_bridge.py). Her own messages are `delete`; someone else's are moderation (`hide`), gated as such.
 - [ ] Her requests for the go-ahead, and the admin log, in the Harbor.
 
 ## Other places

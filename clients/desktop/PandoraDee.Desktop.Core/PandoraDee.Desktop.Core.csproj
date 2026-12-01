@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What her window on Linux and macOS keeps and does without any screen: each resident's profile, the device's key in
+       the system's own keyring, and pairing and talking with her host. It uses the Windows client's own
+       PandoraDee.Client (host/API.md) unchanged, so every client speaks the contract the same way. No packages. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>PandoraDee.Desktop</RootNamespace>
+    <AssemblyName>PandoraDee.Desktop.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\windows\PandoraDee.Client\PandoraDee.Client.csproj" />
+  </ItemGroup>
+</Project>

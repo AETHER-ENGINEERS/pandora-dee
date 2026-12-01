@@ -1,0 +1,66 @@
+// Setup on Linux and macOS (clients/desktop/setup.sh), end to end in a sandbox: her home host and her window for one
+// resident (the window paired by Setup itself, from the PIN in the new host's log), a second resident's window beside
+// it that replaces nothing, and each part taken away again, leaving her home. Synthetic names; no services registered.
+//
+//   node tests/desktop_setup_test.mjs <her window's published folder>
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const WINDOW = path.resolve(process.argv[2] || '');
+if (!fs.existsSync(path.join(WINDOW, 'pandora-dee'))) { console.error('Usage: node tests/desktop_setup_test.mjs <the window\'s published folder>'); process.exit(2); }
+const mac = process.platform === 'darwin';
+const log = []; const fail = [];
+const ok = (c, m) => { (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m); };
+const box = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-setup-'));
+const port = 20000 + Math.floor(Math.random() * 20000);
+const setup = (...a) => spawnSync('sh', [path.join(ROOT, 'clients', 'desktop', 'setup.sh'), '--sandbox', box, ...a], { encoding: 'utf8', timeout: 120000 });
+const env = { ...process.env, PANDORA_DEE_CONFIG: path.join(box, '.config', 'pandora-dee'), PANDORA_DEE_KEYSTORE: 'file' };
+const hello = async () => { try { return await (await fetch(`http://127.0.0.1:${port}/host/hello`)).json(); } catch { return null; } };
+const home = path.join(box, 'Pandora Dee', 'her home');
+
+try {
+  let r = setup('--unattended', '--mode', 'both', '--id', 'tidepool', '--name', 'Tidepool (test)', '--port', String(port), '--window-files', WINDOW, '--host-files', ROOT, '--device', 'Setup (test)');
+  ok(r.status === 0, 'Setup installs her home host and her window, with no one answering: ' + (r.stderr || r.stdout).trim().slice(-400));
+  const h = await hello();
+  ok(h && h.app === 'pandora-dee-host' && h.resident.id === 'tidepool' && h.resident.name === 'Tidepool (test)', 'her new host answers, with her as its first resident');
+  ok(fs.existsSync(path.join(home)) && fs.existsSync(path.join(box, 'Pandora Dee', 'her home (host)', 'host.log')), 'her home, and the host\'s records beside it (never inside)');
+  const prog = mac ? path.join(box, 'Applications', 'Tidepool (test).app', 'Contents', 'MacOS', 'pandora-dee') : path.join(box, '.local', 'share', 'pandora-dee', 'windows', 'tidepool', 'pandora-dee');
+  if (mac) {
+    const plist = fs.readFileSync(path.join(box, 'Applications', 'Tidepool (test).app', 'Contents', 'Info.plist'), 'utf8');
+    ok(plist.includes('<string>ae.pandoradee.window.tidepool</string>') && plist.includes('<string>Tidepool (test)</string>'), 'on macOS her window is an app of its own, named after her, with its own bundle id');
+  } else {
+    const entry = fs.readFileSync(path.join(box, '.local', 'share', 'applications', 'pandora-dee-tidepool.desktop'), 'utf8');
+    const launch = fs.readFileSync(path.join(box, '.local', 'bin', 'pandora-dee-tidepool'), 'utf8');
+    ok(/^Name=Tidepool \(test\)$/m.test(entry) && launch.includes("--profile 'tidepool'"), 'on Linux her window has its own program folder, launcher and menu entry, named after her');
+  }
+  r = spawnSync(prog, ['--profile', 'tidepool', '--check'], { env, encoding: 'utf8', timeout: 60000 });
+  let j = null; try { j = JSON.parse(r.stdout.trim()); } catch { }
+  ok(r.status === 0 && j && j.resident === 'tidepool', 'Setup paired her window itself, from the PIN in her new host\'s log: ' + (r.stderr || r.stdout).trim().slice(0, 300));
+
+  r = setup('--unattended', '--mode', 'client', '--host', `http://127.0.0.1:${port}`, '--resident', 'reef', '--name', 'Reef (test)', '--window-files', WINDOW);
+  const second = mac ? path.join(box, 'Applications', 'Reef (test).app') : path.join(box, '.local', 'share', 'pandora-dee', 'windows', 'reef');
+  ok(r.status === 0 && fs.existsSync(second) && fs.existsSync(prog), 'a second resident\'s window installs beside the first, replacing nothing');
+  const reef = JSON.parse(fs.readFileSync(path.join(box, '.config', 'pandora-dee', 'reef', 'profile.json'), 'utf8'));
+  ok(reef.host === `http://127.0.0.1:${port}` && reef.resident === 'reef' && !reef.keyIn, 'with no PIN, her window remembers her host and asks for a PIN when it opens');
+
+  r = setup('--list');
+  ok(/window-tidepool/.test(r.stdout) && /window-reef/.test(r.stdout) && /host/.test(r.stdout), 'Setup lists what it installed');
+  r = setup('--uninstall', 'reef', '--forget');
+  ok(r.status === 0 && !fs.existsSync(second) && fs.existsSync(prog) && !fs.existsSync(path.join(box, '.config', 'pandora-dee', 'reef')), 'one resident\'s window is taken away alone (and, asked to, its profile)');
+  r = setup('--uninstall', 'tidepool');
+  ok(r.status === 0 && !fs.existsSync(prog) && fs.existsSync(path.join(box, '.config', 'pandora-dee', 'tidepool', 'profile.json')), 'her window is taken away, and its profile kept for a window installed again');
+  r = setup('--uninstall-host');
+  await new Promise((res) => setTimeout(res, 1500));
+  ok(r.status === 0 && !(await hello()) && fs.existsSync(home) && fs.existsSync(path.join(box, 'Pandora Dee', 'her home (host)')), 'her home host is stopped and taken away; her home and its records stay');
+} catch (e) {
+  fail.push('FAIL threw: ' + (e && e.stack || e));
+} finally {
+  spawnSync('sh', [path.join(ROOT, 'clients', 'desktop', 'setup.sh'), '--sandbox', box, '--uninstall-host']);
+  try { fs.rmSync(box, { recursive: true, force: true }); } catch { }
+}
+console.log(log.concat(fail).join('\n'));
+console.log(`\n${log.length} passed, ${fail.length} failed`);
+process.exit(fail.length ? 1 : 0);

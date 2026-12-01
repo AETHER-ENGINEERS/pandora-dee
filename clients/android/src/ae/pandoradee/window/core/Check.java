@@ -1,0 +1,80 @@
+// Her Android window's core from a command line, on a plain JVM: the same pairing and talking the app does, with the
+// same options as the Linux and macOS window (tests/clients_e2e_test.mjs runs both against a real host).
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --host <address> [--resident <id>] --pair <PIN> [--device <name>]
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --say <text> --check [--chat <id>]
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --unpair
+//   java -cp <classes> ae.pandoradee.window.core.Check --find
+// Profiles go in PANDORA_DEE_CONFIG (default ./profiles): profile.json, and the key in a file only this account reads.
+package ae.pandoradee.window.core;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+public final class Check {
+    static String[] args;
+    static String opt(String n) { for (int i = 0; i + 1 < args.length; i++) if (args[i].equals("--" + n)) return args[i + 1]; return null; }
+    static boolean flag(String n) { for (String a : args) if (a.equals("--" + n)) return true; return false; }
+
+    public static void main(String[] a) {
+        args = a;
+        try { System.exit(run()); }
+        catch (HostApi.HostException e) { System.err.println(e.getMessage()); System.exit(3); }
+        catch (Exception e) { System.err.println(e.getMessage()); System.exit(1); }
+    }
+
+    static File dir(String profile) {
+        String root = System.getenv("PANDORA_DEE_CONFIG");
+        return new File(root == null || root.length() == 0 ? "profiles" : root, profile.replaceAll("[^a-zA-Z0-9_-]", "-"));
+    }
+    static String read(File f) throws IOException { FileInputStream in = new FileInputStream(f); try { return HostApi.readAll(in); } finally { in.close(); } }
+    static void write(File f, String text, boolean secret) throws IOException {
+        f.getParentFile().mkdirs();
+        if (secret) { f.delete(); f.createNewFile(); f.setReadable(false, false); f.setWritable(false, false); f.setReadable(true, true); f.setWritable(true, true); }
+        FileOutputStream out = new FileOutputStream(f); try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
+    }
+
+    static int run() throws Exception {
+        if (flag("find")) {
+            for (Discovery.Found f : Discovery.find(1500)) System.out.println(f.url + "\t" + f.name);
+            return 0;
+        }
+        String profile = opt("profile") != null ? opt("profile") : "default";
+        File d = dir(profile), pf = new File(d, "profile.json"), kf = new File(d, "key");
+        Object p = pf.exists() ? Json.parse(read(pf)) : Json.o();
+        if (opt("pair") != null) {
+            String host = opt("host") != null ? opt("host") : Json.str(p, "host", null);
+            String resident = opt("resident") != null ? opt("resident") : Json.str(p, "resident", "");
+            if (host == null) { System.err.println("Say which host: --host http://the-host:8741"); return 2; }
+            HostApi api = new HostApi(host, resident, null);
+            Map<String, Object> hello = api.hello();
+            String device = opt("device") != null ? opt("device") : "Android";
+            String token = api.pair(opt("pair"), device);
+            write(pf, Json.write(Json.o("host", api.base, "resident", api.resident, "residentName", hello.get("name"), "device", device)), false);
+            write(kf, token, true);
+            System.out.println(Json.write(Json.o("paired", true, "profile", profile, "host", api.base, "resident", api.resident, "name", hello.get("name"), "keyIn", "file")));
+            return 0;
+        }
+        String token = kf.exists() ? read(kf).trim() : null;
+        if (token == null || token.length() == 0) { System.err.println("This profile isn't paired: --pair <PIN> first."); return 2; }
+        HostApi api = new HostApi(Json.str(p, "host", ""), Json.str(p, "resident", ""), token);
+        if (flag("unpair")) {
+            try { api.unpair(); } catch (HostApi.HostException e) { if (e.status != 401 && e.status != 0) throw e; }
+            kf.delete();
+            System.out.println(Json.write(Json.o("paired", false, "profile", profile)));
+            return 0;
+        }
+        Map<String, Object> hello = api.hello();
+        if (!Boolean.TRUE.equals(hello.get("paired"))) { System.err.println("Her host doesn't know this device any more: pair it again."); return 2; }
+        String text = opt("say");
+        if (text == null) { System.out.println(Json.write(Json.o("resident", hello.get("id"), "name", hello.get("name"), "chats", api.chats().size()))); return 0; }
+        HostApi.Turn t = api.follow(api.say(text, opt("chat")));
+        Map<String, Object> chat = api.chat(t.chat);
+        List<Object> msgs = Json.list(chat, "messages");
+        System.out.println(Json.write(Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size())));
+        return "done".equals(t.state) ? 0 : 4;
+    }
+}

@@ -79,6 +79,9 @@ function createLoop(opts) {
   const fetchFn = opts.fetch || globalThis.fetch;
   const hostTools = opts.hostTools || [];
   const extra = []; // more of her tools, added after the loop is made (her playbook and ritual: host/engines.cjs)
+  // a tool with when(): offered only while it says yes (her Atelier's switches: host/atelier_tools.cjs)
+  const offeredNow = (t) => { try { return !t.when || !!t.when(); } catch { return false; } };
+  const extraOn = () => extra.filter(offeredNow);
   const deviceTools = () => { try { return (opts.devices && opts.devices()) || []; } catch { return []; } };
   const herDir = () => ['Pandora', 'Jade'].find((d) => fs.existsSync(path.join(root, d))) || '';
 
@@ -106,6 +109,8 @@ function createLoop(opts) {
   let shell = null; // her shell, made the first time she runs a command
   const shellOf = () => (shell ||= createShell({
     root, isHers: opts.isHers, mayWrite: opts.mayWrite, notes, log, page: opts.page, settings: () => settings(),
+    // her Python, kept beside her records once fetched (host/shell.cjs)
+    cacheDir: opts.stateDir ? path.join(opts.stateDir, 'cache') : undefined, fetch: opts.fetch,
     // pandora tool / pandora.tool(): her tools, as in a chat with her person (bash itself is only offered there)
     tools: () => allDefs().map((t) => ({ type: 'function', function: t.function })),
     runTool: (name, a) => callTool(name, a, { why: 'shell', scope: { role: 'owner' } }),
@@ -113,7 +118,7 @@ function createLoop(opts) {
     kv: { get: () => { try { return (opts.state && opts.state.lsAll().values.jadekv) || {}; } catch { return {}; } }, set: (v) => { try { opts.state.lsSet('jadekv', v, 'her scripts', 'host'); } catch { /* kept for this run only */ } } },
     notify: (title, body) => { trace('her.notify', { title, body }); log('her.notify', { title: String(title).slice(0, 120) }); },
   }));
-  const allDefs = () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)];
+  const allDefs = () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extraOn().map((t) => t.def), ...deviceTools().map((t) => t.def)];
   const settings = () => { try { return (opts.settings && opts.settings()) || {}; } catch { return {}; } };
   const meaning = opts.stateDir ? createMeaning({ notes, settings, secrets: opts.secrets, stateDir: opts.stateDir, fetch: fetchFn, log }) : null;
   const sight = createVision({ look: seeing, chat: (role, req) => opts.chat(role, req), fleet: opts.fleet, fetch: fetchFn, log });
@@ -200,13 +205,14 @@ function createLoop(opts) {
   };
 
   function system() {
-    if (opts.steer) return opts.steer.system() + ' Your vault is your home\'s folder; your tools act on it.';
+    const more = (() => { try { return (opts.systemExtra && opts.systemExtra()) || ''; } catch { return ''; } })(); // her verify mode, say
+    if (opts.steer) return opts.steer.system() + ' Your vault is your home\'s folder; your tools act on it.' + more;
     const read = (vp, max) => { try { const t = fs.readFileSync(at(vp).full, 'utf8'); return max && t.length > max ? '…' + t.slice(-max) : t; } catch { return ''; } };
     const d = herDir() ? '/' + herDir() : '';
     const parts = [read(`${d}/SOUL.md`), read(`${d}/AGENTS.md`) || read('/AGENTS.md')].filter(Boolean);
     const mem = read(`${d}/Memory.md`, 4000);
     if (mem) parts.push('## Your memory (the end of Memory.md)\n' + mem);
-    parts.push(`It is now ${new Date().toString()}. Your vault is your home's folder; your tools act on it.`);
+    parts.push(`It is now ${new Date().toString()}. Your vault is your home's folder; your tools act on it.${more}`);
     return parts.join('\n\n');
   }
 
@@ -277,7 +283,7 @@ function createLoop(opts) {
   const NOT_IN_SCRIPTS = ['codemode', 'tool_search', 'more_tools'];
   function builtinDefs(depth) {
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
-    return [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)].map((t) => t.function).filter((f) => !NOT_IN_SCRIPTS.includes(f.name) && !/^mcp__/.test(f.name));
+    return [...own, ...hostTools.map((t) => t.def), ...extraOn().map((t) => t.def), ...deviceTools().map((t) => t.def)].map((t) => t.function).filter((f) => !NOT_IN_SCRIPTS.includes(f.name) && !/^mcp__/.test(f.name));
   }
   /** A file her script made (an image, or output too long to hand back), written in her vault as her Atelier does. */
   function keepFile(vpBase, ext, data) {
@@ -379,7 +385,7 @@ function createLoop(opts) {
     const used = [];
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
-      const every = [...own, ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...resDefs, ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
+      const every = [...own, ...hostTools.map((t) => t.def), ...extraOn().map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...resDefs, ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
       tctx.allTools = every;
       // her tool router (as her Atelier's): the seldom-used ones only when they fit; someone else's chat has few anyway
       const tools = others ? offered(every) : router.route(every, { messages: msgs, key: chatKey(why), must }).tools;
@@ -424,8 +430,10 @@ function createLoop(opts) {
 
   return {
     turn, system, TOOLS, callTool, notes, ctx: ctxg,
+    /** Her shell (made the first time it's asked for): her Lisp runs its programs in its node sandbox. */
+    shell: () => shellOf(),
     addTools: (list) => { for (const t of list) if (!extra.some((x) => x.def.function.name === t.def.function.name)) extra.push(t); },
-    allToolDefs: () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extra.map((t) => t.def), ...deviceTools().map((t) => t.def)],
+    allToolDefs: () => [...TOOLS.filter((t) => !extra.some((x) => x.def.function.name === t.function.name)), ...hostTools.map((t) => t.def), ...extraOn().map((t) => t.def), ...deviceTools().map((t) => t.def)],
   };
 }
 

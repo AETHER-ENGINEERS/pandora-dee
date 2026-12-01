@@ -162,7 +162,7 @@ function roleOf(settings, bridge, fromId) {
  * opts: { call(bridge, tool, args) → MCP result (the runtime's clientCall: reads straight through, the rest through the
  *         host's checks), has(bridge) → bool, settings() → her Atelier's settings, dir (the host's records folder),
  *         vault: { read(vp) → Buffer, write(vp, bytes), append(vp, text, head) }, log(kind, fields), trace(kind, fields),
- *         name (hers, as her person knows her), now?() }
+ *         name (hers, as her person knows her), herDir?() → her folder ("Pandora", or "Jade"), now?() }
  */
 function createBridgeTools(opts) {
   const log = opts.log || (() => {}), trace = opts.trace || (() => {});
@@ -385,11 +385,13 @@ function createBridgeTools(opts) {
     const s = S(); const urgent = !!a.urgent;
     const mode = (bridge === 'discord' ? s.dcNotify : s.vecNotify) || 'inbox';
     const nowToo = mode === 'now' || (mode === 'urgent' && urgent);
-    const inbox = bridge === 'discord' ? '/Pandora/Discord Inbox.md' : '/Pandora/Vector Inbox.md';
+    // her own folder and name: Pandora's, or Jade's when she lives here (opts.herDir)
+    const her = (() => { try { return (opts.herDir && opts.herDir()) || 'Pandora'; } catch { return 'Pandora'; } })();
+    const inbox = bridge === 'discord' ? `/${her}/Discord Inbox.md` : `/${her}/Vector Inbox.md`;
     const when = new Date(now()).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    const from = sc ? `${sc.from || sc.fromId || 'someone'}${sc.group ? ` in ${sc.chat}` : ' (DM)'}` : 'Pandora';
+    const from = sc ? `${sc.from || sc.fromId || 'someone'}${sc.group ? ` in ${sc.chat}` : ' (DM)'}` : her;
     opts.vault.append(inbox, `- [ ] **${when}** · ${from}${urgent ? ' · ⚡ urgent' : ''}${nowToo ? ' · _also sent at once_' : ''}: ${msg.replace(/\s+/g, ' ')}\n`,
-      `# ${bridge === 'discord' ? 'Discord' : 'Vector'} Inbox\n\nMessages people asked Pandora to pass on. Tick them off when handled. #${bridge}\n\n`);
+      `# ${bridge === 'discord' ? 'Discord' : 'Vector'} Inbox\n\nMessages people asked ${her} to pass on. Tick them off when handled. #${bridge}\n\n`);
     if (nowToo) { const went = await tellPerson(bridge, `${urgent ? '⚡ ' : ''}${sc ? `${sc.from || 'Someone'}: ` : ''}${msg}`); return `Told {{PERSON_NAME}} now${went ? ` (${went} DM)` : ''} and filed it in their inbox (${inbox}).`; }
     return `Filed in {{PERSON_NAME}}'s inbox (${inbox}); they will see it next time they check.`;
   }

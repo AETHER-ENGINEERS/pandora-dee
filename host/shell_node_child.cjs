@@ -3,7 +3,7 @@
 // that the host starts with the permission system on (no files, no child processes, no workers, no addons) and no
 // code from strings outside the worker's own context. The worker's code runs in a fresh vm context, with only what a
 // Worker has: self, postMessage, onmessage and message listeners, timers, TextEncoder/TextDecoder,
-// crypto.getRandomValues, performance.now and WebAssembly. It gets a copy of what it's handed (her files, a SQLite
+// crypto.getRandomValues, performance.now and WebAssembly (her Python's worker also gets a fetch for data: URLs). It gets a copy of what it's handed (her files, a SQLite
 // or BusyBox module), and what it sends back goes through her vault's own checks in the host (host/shell.cjs). Messages
 // go both ways, as with a Worker, so her node scripts can call her tools (pandora.*) and wait for the answer.
 'use strict';
@@ -48,6 +48,22 @@ vm.runInContext(`(function (hostSet, hostClear, hostSend, hostEncode, hostDecode
   (kind, u) => (kind === 'latin1' ? Buffer.from(u).toString('latin1') : dec.decode(u)),
   (n) => [...crypto.randomBytes(Math.max(0, Math.min(65536, +n || 0)))],
 );
+// a fetch for data: URLs only (her Python's runtime comes that way, as in her Atelier's worker), kept as __dataFetch: the
+// host hands it to her Python's worker as its fetch (host/shell.cjs); her other workers have no fetch, as before
+vm.runInContext(`(function (hostData) {
+  self.__dataFetch = async (url) => {
+    const u = String(url);
+    if (!/^data:/i.test(u)) throw new TypeError('fetch: no network in this sandbox');
+    const got = hostData(u); if (!got) throw new TypeError('fetch: not a data URL this sandbox reads');
+    const bytes = new Uint8Array(got.bytes);
+    return { ok: true, status: 200, url: u, headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? got.type : null) },
+      arrayBuffer: async () => bytes.buffer.slice(0), text: async () => new TextDecoder().decode(bytes), json: async () => JSON.parse(new TextDecoder().decode(bytes)) };
+  };
+})`, ctx)((u) => {
+  const m = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/i.exec(u); if (!m) return null;
+  const b = /;base64/i.test(m[2]) ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]), 'utf8');
+  return { type: m[1] || 'text/plain', bytes: [...b] };
+});
 const fire = (k) => { try { ctx.__runTimer(+k); } catch (e) { fail(e); } };
 const fail = (e) => send({ __error: String((e && e.message) || e), lineno: +((/node-sandbox\.js:(\d+)/.exec(String(e && e.stack)) || [])[1] || 0) });
 process.on('uncaughtException', fail);

@@ -18,7 +18,10 @@
 //   pandora tool / pandora.tool()    her tools on the host, as in a chat with her person
 //   pandora ask / decide             her chat model; decide answers as JSON
 //   pandora ritual / pandora.ritual  her rituals, through the host's ritual tool
-//   python, crontab                  not on the host yet / her schedule tool: they say so plainly
+//   python (PYTHON)                  her Atelier's MicroPython, in a worker sandbox of its own like her others: fetched
+//                                    from jsDelivr the first time she runs it (as her Atelier does) and kept in the
+//                                    host's cache (cacheDir), so it then works offline
+//   crontab                          her schedule tool: it says so plainly
 //   open, today                      need a window of hers: they say so
 'use strict';
 const fs = require('node:fs');
@@ -59,8 +62,19 @@ function pageShellSource(text) {
     between(text, H('SHELL'), H('TERMINAL')),
     between(text, '/* SQLite 3.53 compiled to WebAssembly', H('CONTEXT GUARD')),
     between(text, H('SCRIPT BRIDGE'), H('SCHEDULES THAT RUN SHELL')),
+    pagePythonSource(text),
   ].join('\n;\n');
 }
+/** Her Atelier's Python (the page's PYTHON section), without its early download in the background: on the host the
+ *  runtime comes the first time she runs python. An older page without it: the shell's own words say so. */
+function pagePythonSource(text) {
+  const i = text.indexOf(H('PYTHON')); if (i < 0) return '';
+  const j = text.indexOf(H('SQLITE'), i); if (j < 0) return '';
+  const s = text.slice(i, j); const k = s.indexOf('// fetch the runtime in the background once');
+  return k < 0 ? s : s.slice(0, k);
+}
+// where her Python comes from, the first time (her Atelier's own address for it); the host's shell reaches nothing else
+const MPY_CDN = 'https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@';
 /** One of the page's embedded files (gzip + base64 in a <script id=…> tag), as bytes. */
 function pageAsset(text, id) {
   if (pageCache && pageCache.text === text && pageCache.assets.has(id)) return pageCache.assets.get(id);
@@ -80,7 +94,8 @@ function truncateTail(text) {
 /**
  * opts: { root, isHers(vp), mayWrite() → reason | null, notes (host/notes.cjs), log, page (her built page),
  *         settings() → her settings, tools() → her tools' definitions, runTool(name, args) → text,
- *         chat(role, req) → { content }, kv { get(), set(v) }, notify(title, body) }
+ *         chat(role, req) → { content }, kv { get(), set(v) }, notify(title, body),
+ *         cacheDir (where her MicroPython is kept once fetched), fetch (for that first fetch) }
  */
 function createShell(opts) {
   const log = opts.log || (() => {});
@@ -106,6 +121,8 @@ function createShell(opts) {
   class Worker {
     constructor(url) {
       this.onmessage = null; this.onerror = null; this.onmessageerror = null; this._src = blobs.get(url) || ''; this._first = true;
+      // her Python's worker (python.js) reads its runtime from a data: URL: it alone gets the sandbox's data:-only fetch
+      if (/const __mpyFactory = async/.test(this._src)) this._src = 'self.fetch = self.__dataFetch;\n' + this._src;
       try { this._c = spawn(process.execPath, ['--permission', '--disallow-code-generation-from-strings', '--max-old-space-size=1024', CHILD], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], serialization: 'advanced', windowsHide: true, env: {} }); }
       catch { this._c = null; }
       if (!this._c) { setTimeout(() => this.onerror && this.onerror({ message: 'the sandbox could not start' }), 0); return; }
@@ -126,13 +143,29 @@ function createShell(opts) {
   }
   const n = opts.notes;
   const S = () => ({ engine: 'auto', ...settings() });
-  const kvStore = { get: async (k) => (k === 'jadekv' ? (opts.kv ? opts.kv.get() : null) : null), set: async (k, v) => { if (k === 'jadekv' && opts.kv) opts.kv.set(v); } };
+  // her MicroPython, kept as her Atelier keeps it (mpy:<version>), in two files in the host's cache
+  const mpyFiles = (k) => { const v = String(k).slice(4).replace(/[^0-9A-Za-z._-]/g, ''); return opts.cacheDir && v ? [path.join(opts.cacheDir, `micropython-${v}.mjs`), path.join(opts.cacheDir, `micropython-${v}.wasm`)] : null; };
+  const mpyGet = (k) => { const f = mpyFiles(k); if (!f) return null; try { return { mjs: fs.readFileSync(f[0], 'utf8'), wasm: new Uint8Array(fs.readFileSync(f[1])) }; } catch { return null; } };
+  const mpySet = (k, v) => { const f = mpyFiles(k); if (!f || !v) return; fs.mkdirSync(opts.cacheDir, { recursive: true }); fs.writeFileSync(f[0], String(v.mjs || '')); fs.writeFileSync(f[1], Buffer.from(v.wasm || [])); log('her.python.kept', {}); };
+  const mpyDel = (k) => { const f = mpyFiles(k); if (f) for (const x of f) fs.rmSync(x, { force: true }); };
+  const kvStore = {
+    get: async (k) => (k === 'jadekv' ? (opts.kv ? opts.kv.get() : null) : /^mpy:/.test(k) ? mpyGet(k) : null),
+    set: async (k, v) => { if (k === 'jadekv' && opts.kv) opts.kv.set(v); else if (/^mpy:/.test(k)) mpySet(k, v); },
+    del: async (k) => { if (/^mpy:/.test(k)) mpyDel(k); },
+  };
+  // her shell reaches no network on the host, but for her Python's first fetch, from where her Atelier fetches it
+  const fetchMpy = async (url, init) => {
+    if (!String(url).startsWith(MPY_CDN)) throw new Error('her shell reaches no network on the host');
+    const r = await (opts.fetch || globalThis.fetch)(String(url), { ...(init || {}), signal: AbortSignal.timeout(60000) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    return { ok: r.ok, status: r.status, text: async () => buf.toString('utf8'), arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) };
+  };
   const base = {
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
     setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, Promise, Date, Math, JSON, RegExp, Map, Set, WeakMap, Array, Object, String, Number, Boolean, Error, Symbol, Uint8Array, ArrayBuffer, DataView, BigInt, Intl,
     TextEncoder, TextDecoder, crypto: globalThis.crypto, atob, btoa, encodeURIComponent, decodeURIComponent, escape, unescape, isFinite, isNaN, parseInt, parseFloat,
     enc, dec, vfs, Blob, Worker, URL: URL_,
-    navigator: { platform: 'host', userAgent: 'pandora-dee-host' },
+    navigator: { platform: 'host', userAgent: 'pandora-dee-host', onLine: true },
     document: { getElementById: () => null, createElement: window, head: null, body: null, hidden: true },
     window: {},
     term: { clear() {}, write() {} }, termPrint() {}, termState: { busy: false }, redraw() {},
@@ -143,7 +176,9 @@ function createShell(opts) {
     noteTags: (p) => [...n.index().tags].filter(([, s]) => s.has(p)).map(([t]) => t).sort(),
     openFile: window, openToday: window,
     todayStr: () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
-    runPython: async (c) => { c.e('python: not on the host yet: write it in JavaScript and run it with node\n'); return 127; },
+    // her Atelier's Python replaces this when her page has it (the PYTHON section); the 2.5.0 shell has none
+    runPython: async (c) => { c.e('python: not in this shell: write it in JavaScript and run it with node\n'); return 127; },
+    fetch: fetchMpy, b64enc: (u8) => Buffer.from(u8).toString('base64'),
     mcpShell: async () => { throw new Error('on the host, your tool servers are reached with tool_search and codemode'); },
     crontabShell: async (c) => { c.e('crontab: on the host, your schedules are kept with your schedule tool (pandora tool schedule action=list)\n'); return 1; },
     // her Atelier's script bridge, answered by the host
@@ -217,7 +252,13 @@ function createShell(opts) {
     log('her.bash', { code: r.code });
     return o;
   }
-  return { bash, vfs, from, busybox: () => { const b = ctx.__bb || ctx.bb || {}; return { name: b.name || '', applets: b.applets ? b.applets.size : 0, ready: bbReady }; } };
+  /** A node script in her shell's sandbox, as her Atelier's runNodeScript (her Lisp runs this way). */
+  async function runNode(o) {
+    if (typeof ctx.runNodeScript !== 'function') throw new Error('her node sandbox is not in this shell (her built page has it)');
+    await bbReady; vfs.changed();
+    try { return await ctx.runNodeScript(o); } finally { vfs.changed(); }
+  }
+  return { bash, runNode, vfs, from, busybox: () => { const b = ctx.__bb || ctx.bb || {}; return { name: b.name || '', applets: b.applets ? b.applets.size : 0, ready: bbReady }; } };
 }
 
 module.exports = { createShell, shellSource, pageShellSource };

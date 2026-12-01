@@ -9,7 +9,7 @@
 set -euo pipefail
 
 VECTOR_REPO="${VECTOR_REPO:-https://github.com/VectorPrivacy/Vector.git}"
-VECTOR_REF="${VECTOR_REF:-44fdb873464a99d8256ecdce7a1cfd1ddc2b45c4}"   # the commit the Jade patch was written against (widescreen branch)
+VECTOR_REF="${VECTOR_REF:-45626ca25bb82f54608539a976e09dfd4b2485e3}"   # Vector v0.5.2, the commit the Jade patch was written against
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HOME_DIR="${JADE_VECTOR_HOME:-$HOME/.jade-vector}"
 PORT="${JADE_VECTOR_PORT:-8787}"

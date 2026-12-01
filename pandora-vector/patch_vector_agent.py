@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Add the tools Jade needs to Vector's official vector-agent (MCP server):
-send_message (DM or channel, threaded replies), react, send_typing, edit_message, delete_message,
+send_message (DM or channel, threaded replies), react, send_typing, edit_message, delete_message
+(hers anywhere, and in a DM her copy of one she received), hide_community_message (someone else's, as a
+moderator), create_channel_with and edit_channel (a channel's view: chat, forum or voice, and its topic),
 send_file_bytes (a file sent as base64, DM or channel), download_attachment (returns base64) and
 get_new_events (reactions, edits, deletes, community invites, removals).
+
+Written against Vector v0.5.2, whose own vector-agent already has community nicknames
+(get_community_nicknames, set_community_nickname), voice calls (voice_join, voice_leave, voice_state),
+delete_dm and delete_community_message: those are used as they are.
 
 Usage: python3 patch_vector_agent.py <path to Vector/crates/vector-agent>
 Safe to run twice: an already patched tree is left alone.
@@ -57,6 +63,51 @@ pub struct JadeMessageRefRequest {
     pub chat_id: String,
     #[schemars(description = "Id of a message this account sent")]
     pub message_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct JadeHideRequest {
+    #[schemars(description = "Community channel id (hex)")]
+    pub chat_id: String,
+    #[schemars(description = "Id of someone else's message to take down (your role needs Manage Messages)")]
+    pub message_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct JadeNewChannelRequest {
+    #[schemars(description = "Community id (hex)")]
+    pub community_id: String,
+    #[schemars(description = "Channel name")]
+    pub name: String,
+    #[schemars(description = "Private: a key of its own, read only by those let in")]
+    #[serde(default)]
+    pub private: bool,
+    #[schemars(description = "chat (the default), forum or voice")]
+    #[serde(default)]
+    pub view: Option<String>,
+    #[schemars(description = "Optional topic")]
+    #[serde(default)]
+    pub topic: Option<String>,
+    #[schemars(description = "Optional category id (hex)")]
+    #[serde(default)]
+    pub category_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct JadeEditChannelRequest {
+    #[schemars(description = "Community id (hex)")]
+    pub community_id: String,
+    #[schemars(description = "Channel id (hex)")]
+    pub channel_id: String,
+    #[schemars(description = "New name (default: unchanged)")]
+    #[serde(default)]
+    pub name: Option<String>,
+    #[schemars(description = "New topic (default: unchanged; empty clears it)")]
+    #[serde(default)]
+    pub topic: Option<String>,
+    #[schemars(description = "chat, forum or voice (default: unchanged)")]
+    #[serde(default)]
+    pub view: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -208,15 +259,71 @@ TOOLS = r'''
         }
     }
 
-    #[tool(description = "Delete a message this account sent, in a DM or a Community channel.")]
+    #[tool(description = "Delete a message: one this account sent, in a DM or a Community channel, or in a DM one it received (its own copy). Someone else's Community message is not deleted here: the answer starts with not_mine, and hide_community_message takes it down where your role allows.")]
     async fn delete_message(&self, Parameters(req): Parameters<JadeMessageRefRequest>) -> Result<CallToolResult, McpError> {
-        let res: vector_core::Result<()> = if jade_is_dm(&req.chat_id) {
-            self.core.delete_dm(&req.message_id).await.map(|_| ())
-        } else {
-            self.core.delete_community_message(&req.message_id).await
-        };
-        match res {
+        if jade_is_dm(&req.chat_id) {
+            return match self.core.delete_dm(&req.message_id).await {
+                Ok(outcome) => jade_ok(serde_json::to_string(&outcome).unwrap_or_else(|_| "deleted".to_string())),
+                Err(e) => jade_err(e),
+            };
+        }
+        if let Some((_, msg)) = self.core.get_message(&req.message_id).await {
+            if !msg.mine {
+                return jade_err("not_mine: that message is someone else's; hide_community_message takes it down where your role has Manage Messages");
+            }
+        }
+        match self.core.delete_community_message_in(&req.chat_id, &req.message_id).await {
             Ok(()) => jade_ok("deleted".to_string()),
+            Err(e) => jade_err(e),
+        }
+    }
+
+    #[tool(description = "Take down someone else's message in a Community channel, as a moderator (your role needs Manage Messages). Members' clients check your authority against the roster and drop it.")]
+    async fn hide_community_message(&self, Parameters(req): Parameters<JadeHideRequest>) -> Result<CallToolResult, McpError> {
+        match self.core.hide_community_message(&req.chat_id, &req.message_id).await {
+            Ok(()) => jade_ok("hidden".to_string()),
+            Err(e) => jade_err(e),
+        }
+    }
+
+    #[tool(description = "Create a channel in a Community with its view (chat, forum or voice), topic and category. Returns JSON {channel_id}.")]
+    async fn create_channel_with(&self, Parameters(req): Parameters<JadeNewChannelRequest>) -> Result<CallToolResult, McpError> {
+        let mut opts = vector_core::NewChannel::default();
+        if req.private {
+            opts = opts.private();
+        }
+        if let Some(v) = req.view.as_deref().filter(|s| !s.is_empty()) {
+            opts = opts.view(v);
+        }
+        if let Some(t) = req.topic.as_deref().filter(|s| !s.is_empty()) {
+            opts = opts.topic(t);
+        }
+        if let Some(c) = req.category_id.as_deref().filter(|s| !s.is_empty()) {
+            opts = opts.in_category(c);
+        }
+        match self.core.create_channel_with(&req.community_id, &req.name, &opts).await {
+            Ok(id) => jade_ok(serde_json::json!({ "channel_id": id }).to_string()),
+            Err(e) => jade_err(e),
+        }
+    }
+
+    #[tool(description = "Change a Community channel's name, topic or view (chat, forum or voice). What is not given stays as it is.")]
+    async fn edit_channel(&self, Parameters(req): Parameters<JadeEditChannelRequest>) -> Result<CallToolResult, McpError> {
+        let held = self.core.list_communities().await;
+        let current = held
+            .iter()
+            .filter(|c| c.get("community_id").and_then(|v| v.as_str()) == Some(req.community_id.as_str()))
+            .flat_map(|c| c.get("channels").and_then(|v| v.as_array()).cloned().unwrap_or_default())
+            .find(|ch| ch.get("channel_id").and_then(|v| v.as_str()) == Some(req.channel_id.as_str()));
+        let Some(current) = current else {
+            return jade_err("No such channel in that Community (list_communities shows them)");
+        };
+        let field = |k: &str| current.get(k).and_then(|v| v.as_str()).map(str::to_string);
+        let name = req.name.clone().filter(|s| !s.trim().is_empty()).or_else(|| field("name")).unwrap_or_default();
+        let topic = req.topic.clone().or_else(|| field("topic"));
+        let view = req.view.clone().filter(|s| !s.is_empty()).or_else(|| field("view")).unwrap_or_else(|| "chat".to_string());
+        match self.core.edit_channel_details(&req.community_id, &req.channel_id, &name, topic.as_deref(), &view).await {
+            Ok(()) => jade_ok(serde_json::json!({ "channel_id": req.channel_id, "name": name, "topic": topic, "view": view }).to_string()),
             Err(e) => jade_err(e),
         }
     }
@@ -315,6 +422,13 @@ pub fn jade_drain_events() -> Vec<serde_json::Value> {
 }
 '''
 
+REMOVED_PUSH = '''        jade_push_event(serde_json::json!({ "type": "removed", "community_id": community_id }));
+'''
+REMOVED_METHOD = '''
+    fn on_community_self_removed(&self, community_id: &str) {
+''' + REMOVED_PUSH + '''    }
+'''
+
 HANDLER_METHODS = r'''
     // jade-vector additions
     fn on_reaction_received(&self, chat_id: &str, msg: &Message) {
@@ -333,9 +447,6 @@ HANDLER_METHODS = r'''
         jade_push_event(serde_json::json!({ "type": "update", "chat_id": chat_id, "message_id": target_id, "mine": msg.mine, "edited": msg.edited, "content": msg.content, "reactions": msg.reactions }));
     }
 
-    fn on_community_self_removed(&self, community_id: &str) {
-        jade_push_event(serde_json::json!({ "type": "removed", "community_id": community_id }));
-    }
 '''
 
 def insert_before(text, anchor, block, what):
@@ -356,19 +467,25 @@ def main():
     tools, handler = root / 'src' / 'tools.rs', root / 'src' / 'handler.rs'
     if not tools.is_file() or not handler.is_file():
         sys.exit(f'{root} does not look like crates/vector-agent (src/tools.rs and src/handler.rs missing)')
-    t, h = tools.read_text(), handler.read_text()
+    t, h = tools.read_text(encoding='utf-8'), handler.read_text(encoding='utf-8')
     if MARK in t and MARK in h:
         print('vector-agent is already patched for Jade.')
         return
     if MARK not in t:
         t = insert_before(t, '/// A Mini App session the agent joined', HELPERS, 'the Mini App session struct')
         t = insert_before(t, '    // === Mini Apps (WebXDC) ===', TOOLS, 'the Mini Apps tool section')
-        tools.write_text(t)
+        tools.write_text(t, encoding='utf-8')
     if MARK not in h:
         h = insert_after(h, 'use vector_core::{InboundEventHandler, Message};\n', HANDLER_TOP, 'the handler imports')
         h = insert_after(h, 'impl InboundEventHandler for AgentEventHandler {\n', HANDLER_METHODS, 'the agent event handler')
-        handler.write_text(h)
-    print('Patched vector-agent: send_message, react, send_typing, edit_message, delete_message, send_file_bytes, download_attachment, get_new_events.')
+        # Vector 0.5.2's agent leaves a Community it was kicked from itself: the event goes in front of that
+        removed = 'fn on_community_self_removed(&self, community_id: &str) {\n'
+        if removed in h:
+            h = insert_after(h, removed, REMOVED_PUSH, 'the kicked-from-a-Community handler')
+        else:
+            h = insert_after(h, 'impl InboundEventHandler for AgentEventHandler {\n', REMOVED_METHOD, 'the agent event handler')
+        handler.write_text(h, encoding='utf-8')
+    print('Patched vector-agent: send_message, react, send_typing, edit_message, delete_message, hide_community_message, create_channel_with, edit_channel, send_file_bytes, download_attachment, get_new_events.')
 
 if __name__ == '__main__':
     main()

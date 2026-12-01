@@ -6,7 +6,23 @@ import base64, http.server, json, os, socketserver, sys, threading, time
 
 ME = 'npub1jadebot0000000000000000000000000000000000000000000000000'
 lock = threading.Lock()
-S = {'new': [], 'events': [], 'chats': {}, 'log': [], 'seq': 0, 'files': {}, 'xdc': {}, 'communities': [], 'pending': [], 'profiles': {}}
+S = {'new': [], 'events': [], 'chats': {}, 'log': [], 'seq': 0, 'files': {}, 'xdc': {}, 'communities': [], 'pending': [], 'profiles': {}, 'nicks': {}, 'voice': None}
+
+
+def find(mid):
+    for chat, msgs in S['chats'].items():
+        for m in msgs:
+            if m['id'] == mid:
+                return chat, m
+    return None, None
+
+
+def channel(ch_id):
+    for c in S['communities']:
+        for ch in c.get('channels') or []:
+            if ch.get('channel_id') == ch_id:
+                return c, ch
+    return None, None
 
 def nid(p='m'):
     S['seq'] += 1; return f'{p}{S["seq"]:04d}'
@@ -38,7 +54,48 @@ def tool(name, a):
     if name == 'edit_message':
         L.append({'op': 'edit', **a}); return out('edited')
     if name == 'delete_message':
-        L.append({'op': 'delete', **a}); return out('deleted')
+        # as her patch on Vector 0.5.2: hers anywhere, her copy of a received DM, someone else's channel message refused
+        chat, m = find(a.get('message_id'))
+        dm = str(a.get('chat_id', '')).startswith('npub1')
+        if m and not m.get('mine') and not dm:
+            return out("not_mine: that message is someone else's; hide_community_message takes it down where your role has Manage Messages", True)
+        if m: S['chats'][chat].remove(m)
+        L.append({'op': 'delete', **a})
+        return out(json.dumps({'deleted': a.get('message_id'), 'own': bool(m and m.get('mine'))}) if dm else 'deleted')
+    if name in ('delete_dm', 'delete_community_message'):
+        L.append({'op': name, **a}); return out('deleted')
+    if name == 'hide_community_message':
+        chat, m = find(a.get('message_id'))
+        if m: S['chats'][chat].remove(m)
+        L.append({'op': 'hide', **a}); return out('hidden')
+    if name == 'get_community_nicknames':
+        return out(json.dumps(S['nicks'].get(a['community_id'], {})))
+    if name == 'set_community_nickname':
+        n = S['nicks'].setdefault(a['community_id'], {})
+        if a.get('nickname'): n[a['npub']] = a['nickname']
+        else: n.pop(a['npub'], None)
+        L.append({'op': 'nickname', **a}); return out('Nickname set.')
+    if name == 'voice_join':
+        c, ch = channel(a.get('channel_id'))
+        if not ch or c['community_id'] != a.get('community_id'): return out('no such channel in that community', True)
+        if ch.get('view') != 'voice': return out('that channel is not a voice channel', True)
+        S['voice'] = {'community_id': c['community_id'], 'channel_id': ch['channel_id'], 'present': [ME] + list(ch.get('present') or []), 'connected': []}
+        L.append({'op': 'voice_join', **a}); return out(json.dumps(S['voice']))
+    if name == 'voice_leave':
+        S['voice'] = None; L.append({'op': 'voice_leave'}); return out('left')
+    if name == 'voice_state':
+        return out(json.dumps(S['voice']))
+    if name == 'create_channel_with':
+        cid = nid('ch'); c = next((x for x in S['communities'] if x['community_id'] == a['community_id']), None)
+        if not c: return out('no such community', True)
+        c.setdefault('channels', []).append({'channel_id': cid, 'name': a['name'], 'private': bool(a.get('private')), 'view': a.get('view') or 'chat', 'topic': a.get('topic')})
+        L.append({'op': 'create_channel_with', **a}); return out(json.dumps({'channel_id': cid}))
+    if name == 'edit_channel':
+        c, ch = channel(a.get('channel_id'))
+        if not ch: return out('No such channel in that Community', True)
+        for k in ('name', 'topic', 'view'):
+            if a.get(k) is not None: ch[k] = a[k]
+        L.append({'op': 'edit_channel', **a}); return out(json.dumps(ch))
     if name == 'send_file_bytes':
         b = base64.b64decode(a['base64']); mid = nid()
         L.append({'op': 'file', 'chat_id': a['chat_id'], 'name': a['name'], 'size': len(b), 'head': b[:16].hex()})
@@ -99,7 +156,8 @@ def tool(name, a):
         L.append({'op': 'xdc_leave', 'topic': a['topic']}); return out('left')
     return out(f'unknown tool {name}', True)
 
-TOOLS = ['my_npub', 'get_new_messages', 'get_new_events', 'send_message', 'send_dm', 'send_community_message', 'react', 'send_typing', 'edit_message', 'delete_message', 'send_file_bytes', 'download_attachment', 'get_messages', 'list_chats', 'get_profile', 'load_profile', 'update_profile', 'list_communities', 'list_pending_invites', 'accept_pending_invite', 'join_community', 'leave_community', 'send_private_invite', 'kick_community_member', 'ban_community_member', 'grant_community_admin', 'block_user', 'create_public_invite', 'create_channel', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave']
+TOOLS = ['my_npub', 'get_new_messages', 'get_new_events', 'send_message', 'send_dm', 'send_community_message', 'react', 'send_typing', 'edit_message', 'delete_message', 'send_file_bytes', 'download_attachment', 'get_messages', 'list_chats', 'get_profile', 'load_profile', 'update_profile', 'list_communities', 'list_pending_invites', 'accept_pending_invite', 'join_community', 'leave_community', 'send_private_invite', 'kick_community_member', 'ban_community_member', 'grant_community_admin', 'block_user', 'create_public_invite', 'create_channel', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave',
+         'delete_dm', 'delete_community_message', 'hide_community_message', 'get_community_nicknames', 'set_community_nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel_with', 'edit_channel']
 
 def handle(m):
     meth, mid = m.get('method'), m.get('id')

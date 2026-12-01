@@ -475,6 +475,7 @@ class Bridge:
         self.error = ''
         self.stopping = False
         self.user = None
+        self.nicks = {}  # guild id -> {user id: nickname} the bridge has seen or set (no Server Members Intent needed)
 
     # --- lifecycle
     def start(self):
@@ -587,8 +588,17 @@ class Bridge:
             pass
 
     # --- incoming
+    def _saw_nick(self, guild_id, user_id, nick):
+        n = self.nicks.setdefault(str(guild_id), {})
+        if nick:
+            n[str(user_id)] = nick
+        else:
+            n.pop(str(user_id), None)
+
     def enqueue(self, m):
         d = self.discord
+        if getattr(m, 'guild', None) and hasattr(m.author, 'nick'):
+            self._saw_nick(m.guild.id, m.author.id, m.author.nick)
         if m.author.bot or (self.user and m.author.id == self.user.id):
             return
         if m.type not in (d.MessageType.default, d.MessageType.reply):
@@ -694,7 +704,11 @@ class Bridge:
     async def t_delete_message(self, a):
         ch = await self._channel(a)
         m = await ch.fetch_message(int(a['message_id']))
-        await m.delete()
+        mine = bool(self.user and m.author.id == self.user.id)
+        if a.get('own_only') and not mine:
+            # as Vector's agent says it: the caller decides whether taking it down as a moderator is allowed
+            raise ValueError("not_mine: that message is someone else's; deleting it is moderation (Manage Messages)")
+        await (m.delete() if mine else self._forbidden(m.delete(), 'delete that message'))
         return 'ok'
 
     async def t_get_messages(self, a):
@@ -749,9 +763,53 @@ class Bridge:
         out = []
         try:
             async for m in g.fetch_members(limit=max(1, min(int(a.get('limit') or 50), 200))):
-                out.append({'id': str(m.id), 'name': m.display_name, 'bot': m.bot})
+                out.append({'id': str(m.id), 'name': m.display_name, 'bot': m.bot, **({'nick': m.nick} if getattr(m, 'nick', None) else {})})
         except Exception as e:  # needs the Server Members Intent
             raise RuntimeError(f'cannot list members ({e}). Turn on Server Members Intent in the Developer Portal and in the bridge.')
+        return out
+
+    async def t_list_nicknames(self, a):
+        """Who has a nickname in guild_id: user id -> nickname (as Vector's get_community_nicknames)."""
+        g = await self._guild(a)
+        seen = dict(self.nicks.get(str(g.id), {}))  # set by her, or seen on messages
+        seen.update({str(m.id): m.nick for m in g.members if getattr(m, 'nick', None)})
+        try:
+            async for m in g.fetch_members(limit=1000):
+                if getattr(m, 'nick', None):
+                    seen[str(m.id)] = m.nick
+        except Exception:
+            pass  # without the Server Members Intent: the members the bot has seen
+        return seen
+
+    async def t_voice_join(self, a):
+        """Be present in a voice channel (chat_id), muted and deafened: the bridge carries no audio, as Vector's agent."""
+        ch = await self._channel(a)
+        if getattr(getattr(ch, 'type', None), 'name', '') not in ('voice', 'stage_voice'):
+            raise ValueError('that is not a voice channel')
+        if not ch.permissions_for(ch.guild.me).connect:
+            raise PermissionError("Discord won't let her: her roles can't join that voice channel")
+        await ch.guild.change_voice_state(channel=ch, self_mute=True, self_deaf=True)
+        return {'guild_id': str(ch.guild.id), 'channel_id': str(ch.id), 'name': ch.name, 'audio': False}
+
+    async def t_voice_leave(self, a):
+        """Leave voice: in guild_id, or wherever she is."""
+        gs = [await self._guild(a)] if a.get('guild_id') else [g for g in self.client.guilds if g.me and g.me.voice and g.me.voice.channel]
+        for g in gs:
+            await g.change_voice_state(channel=None)
+        return {'left': [str(g.id) for g in gs]}
+
+    async def t_voice_state(self, a):
+        """Where she is in voice, and who is in each voice channel (in guild_id, or every server)."""
+        gs = [await self._guild(a)] if a.get('guild_id') else list(self.client.guilds)
+        out = []
+        for g in gs:
+            mine = g.me.voice.channel if g.me and g.me.voice else None
+            chans = []
+            for c in list(g.voice_channels) + list(getattr(g, 'stage_channels', [])):
+                ids = [str(u) for u in c.voice_states.keys()]
+                if ids or c == mine:
+                    chans.append({'channel_id': str(c.id), 'name': c.name, 'present': ids})
+            out.append({'guild_id': str(g.id), 'name': g.name, 'me': str(mine.id) if mine else None, 'channels': chans})
         return out
 
     async def t_kick(self, a):
@@ -986,6 +1044,7 @@ class Bridge:
         g = await self._guild(a)
         m = g.me if not a.get('user_id') else await self._member(g, a)
         await self._forbidden(m.edit(nick=str(a.get('nick') or '') or None, reason=str(a.get('reason') or 'Pandora')), 'change that nickname')
+        self._saw_nick(g.id, m.id, str(a.get('nick') or ''))
         return 'ok'
 
     async def t_pin(self, a):
@@ -1070,14 +1129,18 @@ TOOLS = {
     'send_typing': 'Show the typing indicator in chat_id / user_id.',
     'react': 'Add an emoji reaction to message_id.',
     'edit_message': "Edit one of the bot's messages.",
-    'delete_message': 'Delete message_id (the bot\'s own, or any if it has Manage Messages).',
+    'delete_message': "Delete message_id (the bot's own, or any if it has Manage Messages). own_only: true refuses someone else's, with an answer starting not_mine.",
     'get_messages': 'Recent messages of a chat, oldest first.',
     'send_file_bytes': 'Upload a file (base64) to a chat.',
     'download_attachment': 'Download attachment index of message_id as base64.',
     'get_user': 'Look a user up by id.',
     'list_guilds': 'Servers the bot is in.',
     'list_channels': "A server's channels: id, name, type, topic and category.",
-    'list_members': "A server's members (needs the Server Members Intent).",
+    'list_members': "A server's members (needs the Server Members Intent), with their nicknames.",
+    'list_nicknames': 'Who has a nickname in guild_id: user id -> nickname.',
+    'voice_join': 'Be present in voice channel chat_id (muted and deafened: the bridge carries no audio).',
+    'voice_leave': 'Leave voice in guild_id, or wherever the bot is.',
+    'voice_state': 'Where the bot is in voice, and who is in each voice channel (guild_id, or every server).',
     'kick': 'Kick user_id from guild_id.',
     'ban': 'Ban user_id from guild_id.',
     'unban': 'Unban user_id from guild_id.',

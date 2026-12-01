@@ -232,7 +232,7 @@ def make_handler(agent, token, origin):
                 timeout = 150
                 if method == 'tools/call':
                     a = (params or {}).get('arguments') or {}
-                    timeout = 60 + min(30, int(a.get('wait_ms') or 0) // 1000) + (120 if (params or {}).get('name') in ('send_file_bytes', 'download_attachment', 'sync_dms', 'sync_communities', 'join_community') else 0)
+                    timeout = 60 + min(30, int(a.get('wait_ms') or 0) // 1000) + (120 if (params or {}).get('name') in ('send_file_bytes', 'download_attachment', 'sync_dms', 'sync_communities', 'join_community', 'voice_join', 'create_channel_with') else 0)
                 r = agent.call_raw(method, params, timeout=timeout)
                 r = dict(r); r['id'] = mid; r['jsonrpc'] = '2.0'
                 out.append(r)

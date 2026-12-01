@@ -3,7 +3,7 @@
 #   docker compose logs | grep "Bridge token"
 FROM rust:1-bookworm AS build
 ARG VECTOR_REPO=https://github.com/VectorPrivacy/Vector.git
-ARG VECTOR_REF=44fdb873464a99d8256ecdce7a1cfd1ddc2b45c4
+ARG VECTOR_REF=45626ca25bb82f54608539a976e09dfd4b2485e3
 RUN apt-get update && apt-get install -y --no-install-recommends clang libclang-dev pkg-config git python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN git init Vector && cd Vector && git remote add origin "$VECTOR_REPO" && git fetch --depth 1 origin "$VECTOR_REF" && git checkout --quiet FETCH_HEAD

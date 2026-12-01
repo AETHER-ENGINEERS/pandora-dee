@@ -8,6 +8,7 @@ Control:  POST /_inject {channel_id, author, content, mention_bot, reply_to, att
           POST /_edit {id, content}       POST /_delete {id}       (MESSAGE_UPDATE / MESSAGE_DELETE on the Gateway)
           POST /_file {name, base64}     (served at /cdn/<name>, for attachments)
           POST /_kill                    (drops the Gateway connection: the bot must resume)
+          POST /_voice {user_id, channel_id}   (VOICE_STATE_UPDATE: someone joins a voice channel, or leaves with no channel_id)
           GET  /_state                   (what the bot sent, reacted, edited, deleted; REST calls; identifies; resumes)
 Server 70000000000000700 "Book Club" with channels ...800 #general and ...801 #offtopic, a forum ...820 #book-forum with an archived post ...821, an active thread ...810
 "Plot holes" and an archived thread ...811 "Old picks" under #general. A DM with user N is channel 88N.
@@ -50,7 +51,7 @@ GUILD = {'id': '70000000000000700', 'name': 'Book Club', 'owner_id': '1000000000
          'features': [], 'system_channel_flags': 0, 'premium_tier': 0, 'verification_level': 0, 'default_message_notifications': 0, 'explicit_content_filter': 0,
          'afk_timeout': 300, 'mfa_level': 0, 'preferred_locale': 'en-US', 'nsfw_level': 0, 'premium_progress_bar_enabled': False}
 FILES = {}
-S = {'sent': [], 'msgs': {}, 'next': 5000, 'wss': [], 'seq': 0, 'calls': [], 'reactions': [], 'deleted': [], 'edited': [], 'typing': [], 'identifies': [], 'resumes': [], 'rejected': False}
+S = {'sent': [], 'msgs': {}, 'next': 5000, 'wss': [], 'seq': 0, 'calls': [], 'reactions': [], 'deleted': [], 'edited': [], 'typing': [], 'identifies': [], 'resumes': [], 'rejected': False, 'voice': []}
 OPT = {'reject_content_once': False}
 
 
@@ -81,6 +82,8 @@ async def admin(req, parts):
         b = await j(req)
         c = {'id': snow(), 'type': int(b.get('type') or 0), 'guild_id': parts[1], 'name': b.get('name'), 'position': 9, 'permission_overwrites': b.get('permission_overwrites') or [],
              'nsfw': False, 'parent_id': str(b['parent_id']) if b.get('parent_id') else None, 'topic': b.get('topic')}
+        if c['type'] in (2, 13):  # voice and stage channels
+            c.update({'bitrate': 64000, 'user_limit': 0, 'rtc_region': None})
         CHANNELS[c['id']] = c
         note('create_channel', name=c['name'], type=c['type'], parent=c['parent_id'])
         await dispatch('CHANNEL_CREATE', c)
@@ -157,6 +160,7 @@ async def admin(req, parts):
             if 'nick' in b:
                 mm['nick'] = b['nick']
                 note('nick', user=uid, nick=b['nick'])
+                await dispatch('GUILD_MEMBER_UPDATE', {'guild_id': parts[1], **mm})
             return _json(mm)
     if parts[:1] == ['guilds'] and parts[2:4] == ['members', '@me'] and m == 'PATCH':
         b = await j(req)
@@ -223,6 +227,18 @@ def msg_obj(id, channel_id, author, content, ref=None, atts=None, mentions=None)
     return m
 
 
+def voice_state(uid, channel_id, self_mute=False, self_deaf=False):
+    return {'guild_id': '70000000000000700', 'channel_id': str(channel_id) if channel_id else None, 'user_id': str(uid), 'session_id': 'vs' + str(uid), 'deaf': False, 'mute': False,
+            'self_deaf': bool(self_deaf), 'self_mute': bool(self_mute), 'self_video': False, 'suppress': False, 'request_to_speak_timestamp': None,
+            'member': member(str(uid), ['70000000000000701'] if str(uid) == BOT['id'] else [])}
+
+
+async def voice(req):
+    b = await j(req)
+    await dispatch('VOICE_STATE_UPDATE', voice_state(b['user_id'], b.get('channel_id')))
+    return _json({'ok': True})
+
+
 async def dispatch(t, d):
     S['seq'] += 1
     for ws in list(S['wss']):
@@ -260,6 +276,10 @@ async def gateway(req):
             await ws.send_json({'op': 0, 't': 'RESUMED', 's': S['seq'], 'd': {}})
         elif p['op'] == 1:
             await ws.send_json({'op': 11})
+        elif p['op'] == 4:
+            # a voice state update: the bot joining or leaving a voice channel (no voice server: the bridge carries no audio)
+            S['voice'].append(p['d'])
+            await dispatch('VOICE_STATE_UPDATE', voice_state(BOT['id'], p['d'].get('channel_id'), p['d'].get('self_mute', False), p['d'].get('self_deaf', False)))
     if ws in S['wss']:
         S['wss'].remove(ws)
     return ws
@@ -421,7 +441,7 @@ async def cdn(req):
 
 
 async def state(req):
-    return _json({k: S[k] for k in ('sent', 'reactions', 'deleted', 'edited', 'typing', 'calls', 'identifies', 'resumes')} | {'connected': len(S['wss']), 'admin': ADMIN['calls']})
+    return _json({k: S[k] for k in ('sent', 'reactions', 'deleted', 'edited', 'typing', 'calls', 'identifies', 'resumes', 'voice')} | {'connected': len(S['wss']), 'admin': ADMIN['calls']})
 
 
 async def reset(req):
@@ -449,6 +469,7 @@ def main():
     app.router.add_post('/_seed', seed)
     app.router.add_post('/_edit', edit)
     app.router.add_post('/_delete', delete)
+    app.router.add_post('/_voice', voice)
     app.router.add_get('/cdn/{name}', cdn)
     app.router.add_get('/_state', state)
     app.router.add_post('/_reset', reset)

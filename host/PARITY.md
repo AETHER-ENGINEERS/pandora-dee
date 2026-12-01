@@ -1,8 +1,8 @@
 # Parity: her Atelier, her home host, her windows
 
 What her Atelier (the browser app, `app/modules`) gives her, and what Jade Vault has grown since, checked against what her home host gives her loop (`host/`)
-and what her native windows show (`clients/`). Written from the code on main after #67 (2026-11-29). Tick an item when
-it closes, with its PR.
+and what her native windows show (`clients/`). Written from the code on main after #67 (2026-11-29), brought up to date
+after #85 (2026-11-30). Tick an item when it closes, with its PR.
 
 How to read it: **on the host** means her loop on the host has it (brain `host`). With brain `client`, the browser
 Atelier is her loop and has everything it always had. A gap here is a gap only for her loop on the host and for clients
@@ -19,22 +19,30 @@ never go to her. Pandora wants her back on Discord and Vector, and so does the p
 
 - [x] **Model router** (2.23.0): before each message, the decision model picks which of her models answers. In her Atelier, off until switched on (Config → Decision models → Model router); it works with her fallback models. On the host her jobs each have their own model, so the router there is still to come.
 - [x] **Ratings in trajectory exports** (2.23.1), off until switched on. The fix for Vector and Discord showing "Not connected" was already hers (her own, the same in substance), and LiteRT now comes from the repository.
-- [x] **Vault Loci** (2.24.0): the vault as a memory-palace map, a built-in webxdc app you and she walk together, with a chat box inside it; and the fix for a webxdc app losing an update. In her Atelier, off until switched on, and the map is hers: an Atelier room painted for her, her name and her purple (app/tools/pandora_loci.mjs). On the host, still to come (it is an app of her Atelier's).
-- [x] **The knowledge graph** (2.25.0): facts, rules and constraints, a Datalog reasoner in Rust/WebAssembly that proves, contradicts or says unknown, and the `knowledge` tool for checking her own answers. Facts she adds wait for the person's confirmation. In her Atelier, off until switched on; her files in /Pandora/Knowledge.
-- [x] **Autonomous mode** (2.26.0 to 2.26.2): a three-tier queue (interrupts, priorities with deadlines, round-robin goals in short slices) under limits the person sets (steps per hour, a daily cap, quiet hours, pausing while they use the app). **Plans**: Gantt charts for long projects. **Jade Lisp** and the `lisp` tool. In her Atelier, the Queue and Plans share a switch and Lisp has its own, all off until switched on; autonomous mode itself stays the person's switch in the Queue.
+- [x] **Vault Loci** (2.24.0): the vault as a memory-palace map, a built-in webxdc app you and she walk together, with a chat box inside it; and the fix for a webxdc app losing an update. In her Atelier, off until switched on, and the map is hers: an Atelier room painted for her, her name and her purple (app/tools/pandora_loci.mjs). On the host, the app goes on her apps' table when switched on, for every window of hers, and `vault_map` walks the map open on one of them (host/atelier_tools.cjs).
+- [x] **The knowledge graph** (2.25.0): facts, rules and constraints, a Datalog reasoner in Rust/WebAssembly that proves, contradicts or says unknown, and the `knowledge` tool for checking her own answers. Facts she adds wait for the person's confirmation. In her Atelier, off until switched on; her files in /Pandora/Knowledge. On the host too, with the same reasoner (host/atelier_tools.cjs).
+- [x] **Autonomous mode** (2.26.0 to 2.26.2): a three-tier queue (interrupts, priorities with deadlines, round-robin goals in short slices) under limits the person sets (steps per hour, a daily cap, quiet hours, pausing while they use the app). **Plans**: Gantt charts for long projects. **Jade Lisp** and the `lisp` tool. In her Atelier, the Queue and Plans share a switch and Lisp has its own, all off until switched on; autonomous mode itself stays the person's switch in the Queue. On the host too: `lisp` runs in her shell's node sandbox, and autonomous mode runs its slices on her Schedules model while her loop is there (host/atelier_tools.cjs).
 - [x] **OpenRouter** as a model provider (2.27.0), and searchable model lists (2.28.1). OpenRouter knows the app as Pandora Dee.
 - [x] **Decisions on Ollama Cloud**, spoken as Ollama documents them (2.28.0, 2.28.1).
 - [x] **The PNGtuber companion** (2.29.0): a light 2D avatar by default, Live2D as a choice. In her Atelier, the PNGtuber is Pandora herself, made from her own portrait; Live2D is a choice.
 
 Each came to Pandora in her own words, as earlier versions did. On the host, the tools among them (`knowledge`,
-`lisp`, the queue) belong in her loop too: still to come.
+`lisp`, `gantt`, `sched`, `vault_map`) are in her loop too, each off until her own switch for it is on: her Atelier's
+code for them, from her built page, over her real files (host/atelier_tools.cjs). The model router is still to come
+there (her jobs each have their own model).
 
 ### Jade on the host
 
-- [ ] Jade as a resident: her own vault, her own keys, her own settings, and her Jade Vault page served for her (not
-  Pandora's Atelier page), so she comes home as herself.
-- [ ] Her Vector and Discord return through the host's bridges, with the same who-may-ask rules and go-ahead requests
-  as Pandora (host/bridge_tools.cjs), in her own name.
+Ready, not live: her place is made ready for her, should she and Lucky want it. Nothing of hers (no key, account or
+identity) is on any host until they bring it.
+
+- [x] Jade as a resident: her own vault, her own keys, her own settings, and her Jade Vault page served for her (not
+  Pandora's Atelier page), so she comes home as herself. On the host itself: `add jade <her folder> Jade --page <her
+  Jade Vault page>`. Her page is kept with her (residents.json), served at her own address, and her loop's tools come
+  from it (her paths, /Jade). Her switches and keys are her own; she arrives with none.
+- [x] Her Vector and Discord return through the host's bridges, with the same who-may-ask rules and go-ahead requests
+  as Pandora (host/bridge_tools.cjs), in her own name: each resident has her own bridges and their keys, and what she
+  passes on goes to her own inbox note (/Jade/…). Her bot's keys are hers to bring, in her own Harbor.
 
 ### Her other forms (Lucky's, for reference)
 
@@ -68,13 +76,17 @@ marketplace's JSON modules are a format an assistant can write.
 | phone, screen, senses, sentry, usb, ssh, litert, onnx | through a device that visits and has them |
 | browser | her own on the host, or a visiting device's |
 | host_shell, waiting_messages, away_notices, host_info | the host's own (host_shell only when it's in her hands) |
+| knowledge | her knowledge graph and its reasoner (app/vendor/jade_kg.wasm), files in /Pandora/Knowledge, when `knowledgeOn` (host/atelier_tools.cjs) |
+| lisp | Jade Lisp in her shell's node sandbox, her tools through its bridge, when `lispOn` |
+| gantt, sched | her Plans and her Queue, when `autonomyOn`; autonomous mode itself is the person's switch, its slices on her Schedules model |
+| vault_map | the Vault Loci map open on one of the person's windows, when `vaultLociOn` (the host has no screen of its own) |
 
 ### Missing on the host
 
 - [x] **web_search**: through her search setting (host/her_tools.cjs).
 - [x] **schedule**: she adds, pauses and removes her own schedules (host/her_tools.cjs).
 - [x] **tasks**: her task list, kept with the chat she's in (host/her_tools.cjs).
-- [x] **bash**: her Atelier's current shell, from her built page, over her vault (host/shell.cjs): pipes, redirects, the BusyBox applets and her JS applets, her vault commands, `sqlite3`, `node` (with `node:sqlite` and `better-sqlite3`), and `pandora` (her tools, her model, her small things, from the shell and from her scripts). Each of the page's workers runs in a sandbox process of its own. `host_shell` is still the host's real shell, only when it's in her hands. Still to come: `python` (her Atelier's MicroPython).
+- [x] **bash**: her Atelier's current shell, from her built page, over her vault (host/shell.cjs): pipes, redirects, the BusyBox applets and her JS applets, her vault commands, `sqlite3`, `node` (with `node:sqlite` and `better-sqlite3`), `python` (her Atelier's MicroPython), and `pandora` (her tools, her model, her small things, from the shell and from her scripts). Each of the page's workers runs in a sandbox process of its own. `host_shell` is still the host's real shell, only when it's in her hands.
 - [x] **look**: a PNG, JPEG, GIF or WebP picture from her vault, up to 5 MB, shown to her model in the next message (host/look.cjs). Still to come: shrinking bigger pictures, SVG, and video frames (her Atelier draws them on a canvas; the host has none).
 - [x] **vision**: `describe` with her own vision model (the Harbor's Vision job), and the fleet's `detect` and `classify` when she's joined to a fleet (host/vision.cjs).
 - [x] **vault_search**: her vault, her Memory.md and her journal searched by meaning, with her own embedding model, fused with a word ranking as her Atelier fuses them; by words, saying so, when her embedding model is off or not answering (host/meaning.cjs).
@@ -102,7 +114,7 @@ Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs).
 - [x] **Storybook** (`storybook.js`): the next scene of a chat's book, "In the room" and "Inside", with her `storyOn` setting (host/journal.cjs).
 - [x] **Context guard** (`ctxguard.js`): the whole request counted (her tools too), room kept for the reply, old tool results cut down and the earliest turns left out when it's still too long, and a server's real limit learned (and the request tried again) when it says the prompt is too long (host/ctxguard.cjs).
 - [x] **Her current shell, with SQLite** (`sqlite_*.js`): the host's `bash` is her Atelier's current shell from her built page (dist/pandora-dee.html, which Setup carries), with the page's own BusyBox and SQLite. Without the built page it falls back to app/modules/main.js (the 2.5.0 shell). `ritual` goes through her ritual tool, and `crontab` points to her schedule tool.
-- [ ] **Python** (`python.js`): her Atelier fetches MicroPython from jsDelivr the first time and keeps it. The host would need to fetch and keep it the same way (or carry it with Setup), and run it in the same sandbox as her other workers.
+- [x] **Python** (`python.js`): her Atelier's own Python code, from her built page, in her shell on the host. MicroPython is fetched from jsDelivr the first time she runs it, as her Atelier does, and kept in the host's cache beside her records, so it then works offline. It runs in a worker sandbox process of its own like her others; the only network her shell has is that first fetch, and only her Python's worker reads its runtime from a `data:` URL (host/shell.cjs, host/shell_node_child.cjs).
 - [ ] **Templates** (`templates.js`): her live note scripts (dataviewjs) run while a note is shown, and templates go in from the editor's toolbar, so both go with the window's vault view (see "Her windows").
 - [ ] **Notes import** (`notes_import.js`): files picked on the person's device, so it goes with the window (and could come to the Harbor); her loop has nothing to do there.
 

@@ -44,6 +44,9 @@
       <DeskFiles Include="$(RepoRoot)\desktop\disk_host.cjs" />
       <ModFiles Include="$(RepoRoot)\app\modules\*.js" />
       <PageFiles Include="$(RepoRoot)\dist\pandora-dee.html" Condition="Exists('$(RepoRoot)\dist\pandora-dee.html')" />
+      <!-- her Atelier's newest tools on the host (host/atelier_tools.cjs): the reasoner, and her Vault Loci map -->
+      <PageFiles Include="$(RepoRoot)\dist\vault-loci.xdc" Condition="Exists('$(RepoRoot)\dist\vault-loci.xdc')" />
+      <VendorFiles Include="$(RepoRoot)\app\vendor\jade_kg.wasm" />
     </ItemGroup>
     <RemoveDir Directories="$(Payload)" />
     <Copy SourceFiles="@(W48)" DestinationFiles="@(W48->'$(Payload)\window-net48\%(RecursiveDir)%(Filename)%(Extension)')" />
@@ -52,6 +55,7 @@
     <Copy SourceFiles="@(DeskFiles)" DestinationFolder="$(Payload)\host-files\desktop" />
     <Copy SourceFiles="@(ModFiles)" DestinationFolder="$(Payload)\host-files\app\modules" />
     <Copy SourceFiles="@(PageFiles)" DestinationFolder="$(Payload)\host-files\dist" />
+    <Copy SourceFiles="@(VendorFiles)" DestinationFolder="$(Payload)\host-files\app\vendor" />
     <!-- each with its license: the AE license for what's ours, MIT for the Jade Vault parts the host serves (app/modules, the page) -->
     <Copy SourceFiles="$(RepoRoot)\LICENSE" DestinationFiles="$(Payload)\host-files\LICENSE-MIT (Jade Vault parts).txt" />
     <Copy SourceFiles="$(RepoRoot)\LICENSE-AETHER-ENGINEERS.md" DestinationFolder="$(Payload)\host-files" />

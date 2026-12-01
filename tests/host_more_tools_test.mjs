@@ -38,6 +38,7 @@ try {
   const asked = [];
   let answer = () => ({ message: { role: 'assistant', content: 'ok' } });
   const loop = createLoop({
+    fetch: async () => { throw new Error('no network in this test'); }, // her Python's first fetch, offline here
     root: home, isHers: (vp) => /^\/Keys\//.test(vp), mayWrite: () => readOnly || null,
     chat: async (role, req) => { asked.push(req); return answer(req); },
   });
@@ -168,7 +169,7 @@ try {
   r = await B('cat ../../etc/hosts; cat /../outside.txt');
   ok(!/localhost/.test(r) && /No such file/.test(r), 'and a path never leaves her home');
   r = await B('python -c "print(1)"');
-  ok(/python: not on the host yet/.test(r) && /code 127/.test(r), 'python says plainly it is not on the host yet');
+  ok(/python: could not download MicroPython 1\.27\.0/.test(r) && /needs internet once/.test(r) && /code 1\b/.test(r), 'python is there (her Atelier\'s MicroPython): offline before its first fetch, it says so plainly (host_atelier_tools_test runs it)');
   r = await B('open Ferns');
   ok(/needs a window of yours/.test(r), 'open needs a window of hers, and says so');
   readOnly = 'An Atelier window is writing her vault right now: try again in a moment.';

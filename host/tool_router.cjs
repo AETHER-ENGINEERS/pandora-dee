@@ -28,6 +28,12 @@ const TR_HINTS = {
   vision: 'vision picture image photo describe detect objects classify',
   vault_search: 'meaning semantic similar recall remember find notes about',
   apps: 'app apps webxdc xdc install game widget',
+  // her Atelier's newest (Jade Vault 2.24 to 2.26), each offered only while switched on (host/atelier_tools.cjs)
+  lisp: 'lisp scheme clojure dsl domain specific language macro interpreter s-expression script program eval parse rules language',
+  sched: 'schedule scheduler queue autonomous autonomy goal goals background later while away priority interrupt task tasks long running work on my own',
+  gantt: 'gantt plan plans project projects milestone milestones timeline roadmap deadline dependencies critical path weeks months long term planning',
+  knowledge: 'knowledge graph fact facts verify verification prove proof true false contradiction contradict consistent consistency check claim rule rules logic datalog reasoner who works relation',
+  vault_map: 'vault map loci locus palace memory palace avatar walk room place show around remember at where go',
   embeddings: 'embedding vector semantic similar index meaning',
   think: 'think reason deliberate tree verify hard problem puzzle plan',
   delegate: 'delegate sub-agent subagent side job helper research',

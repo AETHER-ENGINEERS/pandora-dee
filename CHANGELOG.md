@@ -15,6 +15,20 @@
   - Her Vector bridge builds Vector v0.5.2's vector-agent, whose own tools already cover nicknames, voice calls and
     deletes. Her patch adds `hide_community_message`, `create_channel_with` and `edit_channel`, and checks
     authorship in `delete_message`. The ideas line up with Lucky's Vector SDKs and Vectiq (lucky-edgelord, MIT).
+- **Around her tools, in her windows and the Harbor** (host/PARITY.md):
+  - **Her live note scripts and templates in the Windows window:** reading a note there runs its ```dataviewjs and
+    ```jade-js blocks and inline `$= …` on the host, and shows what they give (tables, lists, tasks, what they logged,
+    their errors). The editor's { } puts in one of her templates, runs the <% %> tags already in the note, or makes her
+    Atelier's example template when she has none. It's her Atelier's own code, from her built page, in her shell's
+    sandbox: read-only, no network, her tools only with her own setting (host/templates.cjs).
+  - **Notes from other apps, from the window:** Import… brings Google Keep (its Takeout .zip), Samsung Notes (Word or
+    text files), Apple Notes (the iCloud copy), and .md, .txt, .html and .docx into /Imported, beside a short report, with
+    her Atelier's own importer (host/notes_import.cjs; the host reads HTML and Word with a small reader of its own,
+    host/mini_dom.cjs). PDFs come in through her Atelier for now. The Harbor doesn't import: it never touches her vault.
+  - **Her requests for your go-ahead, and her admin log, in the Harbor:** at the campfire, the heavy moves she asked
+    about (a ban, deleting a channel or role…) wait with Go ahead and No, answered at the host itself; on yes the host
+    does it from her request. Beside them, her admin log: each move, where and who asked, never what was said. Her
+    island says when requests are waiting.
 - **Her stage and her map in her own likeness:** the tag by her mood shows her name (it still opens her gemstone
   colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
   she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's

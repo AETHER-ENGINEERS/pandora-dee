@@ -98,6 +98,51 @@ namespace PandoraDee.Client
         public string Name => Link ?? Path;
     }
 
+    /// <summary>One of her templates (a note in her templates folder, /Templates unless she set another).</summary>
+    public sealed class VaultTemplate
+    {
+        public string Path { get; set; }
+        public string Name { get; set; }
+        public override string ToString() => Name;
+    }
+    /// <summary>Her templates: whether her live scripts are on (tplOn), her templates folder, and what's in it.</summary>
+    public sealed class VaultTemplates { public bool On; public string Dir = "/Templates"; public List<VaultTemplate> Templates = new List<VaultTemplate>(); }
+    /// <summary>A template rendered for a note: its text, and where the cursor goes (-1: nowhere in particular).</summary>
+    public sealed class Rendered { public string Text = ""; public int Cursor = -1; }
+    /// <summary>A note as Read view shows it: its scripts (```dataviewjs, ```jade-js, inline `$= expr`) replaced by what
+    /// they gave, as Markdown. Off: her live scripts are switched off, so it's the note as it is.</summary>
+    public sealed class VaultShown { public string Path, Markdown = ""; public int Scripts; public bool Off; public double Mtime; }
+    /// <summary>What an import brought into her vault: how many leaves, where, from which apps, what stayed out and why,
+    /// and the report note beside them.</summary>
+    public sealed class ImportReport
+    {
+        public int Leaves, Trashed;
+        public List<string> Skipped = new List<string>(), Into = new List<string>(), Apps = new List<string>();
+        public string Report;
+    }
+
+    /// <summary>What a window does with her notes' scripts and templates, kept here so it's the same everywhere.</summary>
+    public static class NoteScripts
+    {
+        static readonly System.Text.RegularExpressions.Regex Block = new System.Text.RegularExpressions.Regex(@"^\s*(`{3,}|~{3,})\s*(dataviewjs|jade-js|jadejs)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex Inline = new System.Text.RegularExpressions.Regex(@"`\$=\s*[^`]+`");
+        static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex(@"<%[\s\S]*?%>");
+        /// <summary>Whether a note has live scripts for the host to run when it's shown (```dataviewjs, ```jade-js, `$= …`).</summary>
+        public static bool HasScripts(string text) => !string.IsNullOrEmpty(text) && (Block.IsMatch(text) || Inline.IsMatch(text));
+        /// <summary>Whether a note's text has Templater tags (&lt;% … %&gt;) to run.</summary>
+        public static bool HasTags(string text) => !string.IsNullOrEmpty(text) && Tags.IsMatch(text);
+        /// <summary>A rendered template put into the editor's text, as her Atelier puts it: over everything (all), or over
+        /// the selection; the caret goes where the template said (tp.file.cursor()), else after what went in.</summary>
+        public static (string text, int caret) Insert(string editor, int selStart, int selLength, Rendered r, bool all)
+        {
+            editor = editor ?? ""; var t = r?.Text ?? "";
+            int s0 = all ? 0 : Math.Max(0, Math.Min(selStart, editor.Length)), e0 = all ? editor.Length : Math.Max(s0, Math.Min(s0 + Math.Max(0, selLength), editor.Length));
+            var text = editor.Substring(0, s0) + t + editor.Substring(e0);
+            var caret = r != null && r.Cursor >= 0 && r.Cursor <= t.Length ? s0 + r.Cursor : s0 + t.Length;
+            return (text, caret);
+        }
+    }
+
     /// <summary>One of her switches on the host: whether it's wanted on, whether it's on now, and why not.</summary>
     public sealed class Switch
     {
@@ -351,6 +396,39 @@ namespace PandoraDee.Client
         {
             var o = await Send(HttpMethod.Get, $"/host/vault/search?q={Uri.EscapeDataString(words ?? "")}&limit={limit}", ct: ct).ConfigureAwait(false);
             return J.List(o, "results").Select(x => new VaultHit { Path = J.Str(x, "path", ""), Link = J.Str(x, "link"), Snippet = J.Str(x, "snippet", "") }).ToList();
+        }
+
+        // ---- her templates and live note scripts (host/templates.cjs), and notes from other apps (host/notes_import.cjs) ----
+        /// <summary>Her templates folder and its templates.</summary>
+        public async Task<VaultTemplates> VaultTemplates(CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/vault/templates", ct: ct).ConfigureAwait(false);
+            return new VaultTemplates { On = J.Bool(o, "on", true), Dir = J.Str(o, "dir", "/Templates"), Templates = J.List(o, "templates").Select(x => new VaultTemplate { Path = J.Str(x, "path", ""), Name = J.Str(x, "name", "") }).ToList() };
+        }
+        /// <summary>A template of hers rendered for the note at path (nothing is written: the editor takes the text).</summary>
+        public async Task<Rendered> RenderTemplate(string path, string template, CancellationToken ct = default)
+            => ToRendered(await Send(HttpMethod.Post, "/host/vault/template", J.O("path", path, "template", template), via: longHttp, ct: ct).ConfigureAwait(false));
+        /// <summary>The &lt;% %&gt; tags already in a note's text, run for the note at path.</summary>
+        public async Task<Rendered> RunTemplateTags(string path, string text, CancellationToken ct = default)
+            => ToRendered(await Send(HttpMethod.Post, "/host/vault/template", J.O("path", path, "text", text ?? ""), via: longHttp, ct: ct).ConfigureAwait(false));
+        static Rendered ToRendered(object o) => new Rendered { Text = J.Str(o, "text", ""), Cursor = (int)J.Num(o, "cursor", -1) };
+        /// <summary>Put her Atelier's example template in her templates folder (when it isn't there): its path.</summary>
+        public async Task<string> ExampleTemplate(CancellationToken ct = default)
+            => J.Str(await Send(HttpMethod.Post, "/host/vault/template", J.O("example", true), ct: ct).ConfigureAwait(false), "path", "");
+        /// <summary>A note as Read view shows it, its live scripts run on the host.</summary>
+        public async Task<VaultShown> VaultShown(string path, CancellationToken ct = default)
+        {
+            var o = await Send(HttpMethod.Get, "/host/vault/shown?path=" + Q(path), via: longHttp, ct: ct).ConfigureAwait(false);
+            return new VaultShown { Path = J.Str(o, "path", path), Markdown = J.Str(o, "markdown", ""), Scripts = (int)J.Num(o, "scripts"), Off = J.Bool(o, "off"), Mtime = J.Num(o, "mtime") };
+        }
+        /// <summary>Notes from other apps (Google Keep's Takeout, Samsung Notes' Word or text files, Apple Notes' iCloud copy,
+        /// .md, .txt, .html, .docx, or a .zip of them) into her vault, under /Imported, beside a short report. 32 MB in all.</summary>
+        public async Task<ImportReport> ImportNotes(IList<Outgoing> files, CancellationToken ct = default)
+        {
+            var list = (files ?? new List<Outgoing>()).Select(f => (object)J.O("name", f.Name, "data", Convert.ToBase64String(f.Data ?? new byte[0]))).ToList();
+            var o = await Send(HttpMethod.Post, "/host/vault/import", J.O("files", list), via: longHttp, ct: ct).ConfigureAwait(false);
+            List<string> Strs(string k) => J.List(o, k).OfType<string>().ToList();
+            return new ImportReport { Leaves = (int)J.Num(o, "leaves"), Trashed = (int)J.Num(o, "trashed"), Skipped = Strs("skipped"), Into = Strs("into"), Apps = Strs("apps"), Report = J.Str(o, "report") };
         }
 
         // ---- bringing her things in (a backup): a look first, then the person's yes ----

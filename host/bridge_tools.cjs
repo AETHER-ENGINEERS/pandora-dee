@@ -213,6 +213,28 @@ function createBridgeTools(opts) {
     trace('bridge.admin', line);
   }
 
+  /** The admin log, newest first: what she did (and was asked, and what her person answered), as facts. What she said
+   *  in a message isn't in it: only the action, where, who asked, and how it went. */
+  const QUIET_ARGS = new Set(['content', 'text', 'about', 'description', 'topic', 'data', 'bytes']);
+  function adminLogView(n = 40) {
+    let text = '';
+    try {
+      const fd = fs.openSync(adminLog, 'r');
+      try { const size = fs.fstatSync(fd).size; const len = Math.min(size, 256 * 1024); const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, size - len); text = b.toString('utf8'); }
+      finally { fs.closeSync(fd); }
+    } catch { return []; }
+    const out = [];
+    for (const line of text.split(/\r?\n/).reverse()) {
+      if (out.length >= Math.max(1, Math.min(200, n | 0 || 40))) break;
+      let x; try { x = JSON.parse(line); } catch { continue; }
+      if (!x || typeof x !== 'object' || !x.bridge) continue;
+      const where = {};
+      for (const [k, v] of Object.entries(x.args && typeof x.args === 'object' ? x.args : {})) if (!QUIET_ARGS.has(k) && v != null && typeof v !== 'object') where[k] = String(v).slice(0, 80);
+      out.push({ at: x.at, bridge: x.bridge, action: x.action, state: x.state || null, ok: x.ok, by: x.by || null, from: x.from || null, initiative: x.initiative || null, id: x.id || null, where, error: x.error ? String(x.error).slice(0, 200) : null });
+    }
+    return out;
+  }
+
   // ---------- the person's go-ahead ----------
   const loadApprovals = () => { try { return JSON.parse(fs.readFileSync(approvalsFile, 'utf8')); } catch { return []; } };
   const saveApprovals = (l) => { fs.writeFileSync(approvalsFile + '.tmp', JSON.stringify(l.slice(-200), null, 1), { mode: 0o600 }); fs.renameSync(approvalsFile + '.tmp', approvalsFile); };
@@ -451,7 +473,7 @@ function createBridgeTools(opts) {
       { def: DEFS.notify_owner, run: (a, ctx) => notifyOwner(a, ctx) },
     ],
     roleOf: (bridge, fromId) => roleOf(S(), bridge, fromId),
-    personSaid, answer, approvals: approvalsView,
+    personSaid, answer, approvals: approvalsView, adminLog: adminLogView,
   };
 }
 

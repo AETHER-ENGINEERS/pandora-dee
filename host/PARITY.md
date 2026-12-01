@@ -115,8 +115,8 @@ Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs).
 - [x] **Context guard** (`ctxguard.js`): the whole request counted (her tools too), room kept for the reply, old tool results cut down and the earliest turns left out when it's still too long, and a server's real limit learned (and the request tried again) when it says the prompt is too long (host/ctxguard.cjs).
 - [x] **Her current shell, with SQLite** (`sqlite_*.js`): the host's `bash` is her Atelier's current shell from her built page (dist/pandora-dee.html, which Setup carries), with the page's own BusyBox and SQLite. Without the built page it falls back to app/modules/main.js (the 2.5.0 shell). `ritual` goes through her ritual tool, and `crontab` points to her schedule tool.
 - [x] **Python** (`python.js`): her Atelier's own Python code, from her built page, in her shell on the host. MicroPython is fetched from jsDelivr the first time she runs it, as her Atelier does, and kept in the host's cache beside her records, so it then works offline. It runs in a worker sandbox process of its own like her others; the only network her shell has is that first fetch, and only her Python's worker reads its runtime from a `data:` URL (host/shell.cjs, host/shell_node_child.cjs).
-- [ ] **Templates** (`templates.js`): her live note scripts (dataviewjs) run while a note is shown, and templates go in from the editor's toolbar, so both go with the window's vault view (see "Her windows").
-- [ ] **Notes import** (`notes_import.js`): files picked on the person's device, so it goes with the window (and could come to the Harbor); her loop has nothing to do there.
+- [x] **Templates** (`templates.js`): her live note scripts (```dataviewjs, ```jade-js, inline `$=`) run on the host while a note is read in the Windows window's vault view, shown as Markdown; templates go in from the editor's { } (her templates, the note's own <% %> tags, or her Atelier's example). Her Atelier's own code from her built page, in her shell's sandbox (host/templates.cjs). Still to come: a template's prompt or choice (tp.system.prompt, suggester), which needs her Atelier's screen.
+- [x] **Notes import** (`notes_import.js`): Import… in the window's vault view, files picked on the person's computer, through her Atelier's own importer on the host (host/notes_import.cjs, with host/mini_dom.cjs for HTML and Word). Still to come: PDFs on the host (her Atelier reads them). Not in the Harbor: the Harbor never touches a resident's vault.
 
 ## Her windows (clients)
 
@@ -134,7 +134,7 @@ from this list is missing now:
 ## Later
 
 - [x] Her Vector bridge on a newer Vector (0.5.2): nicknames in communities, voice channels, deleting DMs and community messages, with Discord brought level (host/bridge_tools.cjs, pandora-vector/patch_vector_agent.py, pandora-discord/jade_discord_bridge.py). Her own messages are `delete`; someone else's are moderation (`hide`), gated as such.
-- [ ] Her requests for the go-ahead, and the admin log, in the Harbor.
+- [x] Her requests for the go-ahead, and the admin log, in the Harbor: at the campfire, answered at the host itself (host/harbor.html, tend `approval`; host/bridge_tools.cjs).
 
 ## Other places
 

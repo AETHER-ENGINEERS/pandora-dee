@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Her stage and her map in her own likeness:** the tag by her mood shows her name (it still opens her gemstone
+  colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
+  she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's
+  sprite recolored.
 - **Her PNGtuber's moods, made anew:** clearer faces for happy, sad and shy, edited from her own face, with
   natural skin and no doubled features. While she works she looks **mischievous** now, a fixed, unblinking gaze, where
   Jade looks mad; when something fails she looks sad without moving her mouth. The faces are lined up with hers before

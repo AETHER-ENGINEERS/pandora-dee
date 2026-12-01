@@ -934,6 +934,7 @@
     if (!isle.region) {
       h = `<h3>${icon('island')}${esc(i.name)}'s island</h3>
         <p class="note">${esc(LAND_NAMES[i.land] || i.land)}. Follow a signpost on her land, or choose a place here.</p>
+        ${t && (t.approvals || []).some((x) => x.state === 'waiting') ? `<p class="note"><b>${(t.approvals || []).filter((x) => x.state === 'waiting').length} of her requests wait for your go-ahead</b>, at the campfire in the cove.</p>` : ''}
         <div class="places">${OUTSIDE().map(([k, g]) => `<button class="ghost" data-go-region="${k}">${icon(g.i)} ${esc(g.t)} <small class="note">· ${Object.values(g.places).map((v) => v[2].toLowerCase()).join(', ')}</small></button>`).join('')}</div>`;
     } else {
       const pk = isle.place, P = REGIONS[isle.region].places[pk];
@@ -1015,6 +1016,19 @@
           <label class="switch" style="margin-top:8px"><input type="checkbox" data-sw="send"${sw.send && sw.send.wanted ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>Speaking (sending)${sw.send && sw.send.why ? ` <small class="note">· ${esc(sw.send.why)}</small>` : ''}</span></label>
           <ul class="plain">${t.bridges.length ? t.bridges.map((b2) => `<li><span><b>${esc(b2.name)}</b><br><small class="note">${b2.url ? 'lit' : 'not set up'} · key ${b2.tokenSet ? 'hung up' : 'not given'}</small></span></li>`).join('') : '<li>No bridges set up yet.</li>'}</ul>
           ${t.bridges.length ? `<label class="small">Give a bridge its key (written once, never shown)</label><div class="row"><select class="line" id="bkName" style="width:auto">${t.bridges.map((b2) => `<option>${esc(b2.name)}</option>`).join('')}</select><input class="line" id="bkKey" type="password" autocomplete="off" placeholder="its key" style="flex:1"><button class="ghost" id="bkSet"${host ? '' : ' disabled'}>Hang it up</button></div>` : ''}`;
+        // her requests for your go-ahead (a ban, deleting a channel or role…), and what she did as an admin
+        const AP = t.approvals || [], AL = t.adminLog || [];
+        const waitingAp = AP.filter((x) => x.state === 'waiting'), answeredAp = AP.filter((x) => x.state !== 'waiting').slice(0, 8);
+        const STATE_WORDS = { done: 'done', declined: 'declined', failed: 'didn’t go through', expired: 'lapsed (a day passed)', asked: 'asked for the go-ahead', approved: 'done, with the go-ahead' };
+        const where = (w) => Object.entries(w || {}).map(([k2, v]) => `${k2} ${v}`).join(' · ');
+        h += `<label class="small" id="goAhead">Her requests for your go-ahead</label>
+          <p class="note">Heavy, hard-to-undo moves (a ban; deleting a channel, category or role; taking away a private channel; dissolving a community) wait here for you, whoever asked her. On yes the host does it itself, from the request as she made it. A request lapses after a day.</p>
+          <ul class="plain">${waitingAp.length ? waitingAp.map((x) => `<li><span><b>${esc(x.summary || x.action)}</b><br><small class="note">${esc(x.bridge)} · ${esc(x.action)}${x.from ? ' · asked by ' + esc(x.from) : ' · her own idea'} · ${esc(ago(x.at))} · ${esc(x.id)}</small></span><span class="row"><button class="sail" data-ap-yes="${esc(x.id)}"${host ? '' : ' disabled'}>Go ahead</button><button class="ghost" data-ap-no="${esc(x.id)}"${host ? '' : ' disabled'}>No</button></span></li>`).join('') : '<li>Nothing waits for your go-ahead.</li>'}</ul>
+          ${host ? '' : '<p class="note">Answering is done at the host itself (or from her person’s own DM: "yes" or "no" with the request’s code).</p>'}
+          ${answeredAp.length ? `<ul class="plain">${answeredAp.map((x) => `<li><span>${esc(x.summary || x.action)}<br><small class="note">${esc(STATE_WORDS[x.state] || x.state)}${x.answered ? ' · ' + esc(ago(x.answered)) : ''}${x.result && x.state === 'failed' ? ' · ' + esc(String(x.result).slice(0, 120)) : ''}</small></span></li>`).join('')}</ul>` : ''}
+          <label class="small" id="adminLog">Her admin log</label>
+          <p class="note">What she did in her communities with her roles (making channels, giving roles, moderating), on her own judgment or when someone with standing asked: the action, where and who asked, never what was said.</p>
+          <ul class="plain">${AL.length ? AL.slice(0, 25).map((x) => `<li><span><b>${esc(x.bridge)} · ${esc(x.action)}</b>${x.state ? ` <small class="note">(${esc(STATE_WORDS[x.state] || x.state)})</small>` : ''}<br><small class="note">${x.from ? 'asked by ' + esc(x.from) : x.initiative === 'hers' ? 'her own judgment' : x.by === 'home' ? 'from her own chats' : esc(x.by || '')}${where(x.where) ? ' · ' + esc(where(x.where)) : ''}${x.ok === false ? ' · not done' : ''}${x.error ? ' · ' + esc(x.error) : ''}</small></span><small class="note">${esc(ago(x.at))}</small></li>`).join('') : '<li>No admin moves yet.</li>'}</ul>`;
       } else if (pk === 'chest') {
         const B = (t.house || {}).backup || {};
         h += `<p class="note">Her things: her scheduled backup, and what was brought in from a backup. Bringing things in or taking them out happens in her Atelier's "Her things" for now.</p>
@@ -1063,6 +1077,9 @@
       if ($('#raise')) $('#raise').onclick = ask('install');
       if ($('#lower')) $('#lower').onclick = ask('remove');
       el.querySelectorAll('[data-release]').forEach((b2) => (b2.onclick = () => tendAct('release', { device: b2.dataset.release }, 'Released: that ferry no longer moors here.')));
+      const answerAp = async (id, yes) => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/approval`, 'POST', { id, answer: yes ? 'yes' : 'no' }); bottle((r2 && r2.text) || (yes ? 'Done.' : 'Declined.')); } catch (e) { bottle(e.message); } await loadTend(); drawPanel(i, false); };
+      el.querySelectorAll('[data-ap-yes]').forEach((b2) => (b2.onclick = () => answerAp(b2.dataset.apYes, true)));
+      el.querySelectorAll('[data-ap-no]').forEach((b2) => (b2.onclick = () => answerAp(b2.dataset.apNo, false)));
       if ($('#pinHere')) $('#pinHere').onclick = async () => { try { const r2 = await api('/host/harbor/pin', 'POST', {}); $('#pinHereV').textContent = r2.pin; $('#pinHereV').classList.remove('hidden'); } catch (e) { bottle(e.message); } };
       el.querySelectorAll('input[data-sw]').forEach((c) => (c.onchange = () => tendAct('settings', { patch: { switches: { [c.dataset.sw]: c.checked } } }, null)));
       if ($('#resume')) $('#resume').onclick = () => tendAct('resume', {}, 'Back on, what the tide had turned off.');

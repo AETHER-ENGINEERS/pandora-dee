@@ -199,6 +199,70 @@ public class HostClientTests
     }
 
     [Fact]
+    public async Task Her_templates_live_scripts_and_imports_go_through_the_host()
+    {
+        var h = new StandIn
+        {
+            Answer = (r, b) => r.RequestUri.AbsolutePath switch
+            {
+                "/host/vault/templates" => StandIn.Json(200, "{\"on\":true,\"dir\":\"/Templates\",\"templates\":[{\"path\":\"/Templates/Daily note.md\",\"name\":\"Daily note\"}]}"),
+                "/host/vault/template" when b.Contains("\"example\":true") => StandIn.Json(200, "{\"path\":\"/Templates/Daily note.md\",\"made\":true}"),
+                "/host/vault/template" when b.Contains("\"template\"") => StandIn.Json(200, "{\"text\":\"# Seedtime\\n- \",\"cursor\":13}"),
+                "/host/vault/template" when b.Contains("nope(") => StandIn.Json(422, "{\"error\":\"Template error: a made-up mistake\"}"),
+                "/host/vault/template" => StandIn.Json(200, "{\"text\":\"Note Ferns\",\"cursor\":-1}"),
+                "/host/vault/shown" => StandIn.Json(200, "{\"path\":\"/Garden/Overview.md\",\"markdown\":\"| Plant |\\n| --- |\\n| [[Ferns]] |\",\"scripts\":2,\"mtime\":1700000000000}"),
+                "/host/vault/import" => StandIn.Json(200, "{\"leaves\":2,\"trashed\":1,\"skipped\":[\"Scan.pdf: PDFs are read in her Atelier for now\"],\"into\":[\"/Imported\",\"/Imported/Google Keep\"],\"apps\":[\"Google Keep\"],\"report\":\"/Imported/Import report 1.md\"}"),
+                _ => StandIn.Json(404, "{}"),
+            },
+        };
+        using (var c = new HostClient("http://host.test", "", "k", h))
+        {
+            var list = await c.VaultTemplates();
+            Assert.True(list.On); Assert.Equal("/Templates", list.Dir); Assert.Equal("Daily note", list.Templates.Single().Name);
+            var r = await c.RenderTemplate("/Journal/Seedtime.md", "/Templates/Daily note.md");
+            Assert.Equal("POST", h.Seen[1].method); Assert.Contains("\"template\":\"/Templates/Daily note.md\"", h.Seen[1].body); Assert.Contains("\"path\":\"/Journal/Seedtime.md\"", h.Seen[1].body);
+            Assert.Equal("# Seedtime\n- ", r.Text); Assert.Equal(13, r.Cursor);
+            var t = await c.RunTemplateTags("/Garden/Ferns.md", "Note <% tp.file.title %>");
+            Assert.Equal("Note Ferns", t.Text); Assert.Equal(-1, t.Cursor); Assert.Contains("\"text\":\"Note <% tp.file.title %>\"", h.Seen[2].body);
+            var e = await Assert.ThrowsAsync<HostException>(() => c.RunTemplateTags("/Garden/Ferns.md", "<% nope( %>"));
+            Assert.Equal(422, e.Status); Assert.StartsWith("Template error", e.Message);
+            Assert.Equal("/Templates/Daily note.md", await c.ExampleTemplate());
+            var s = await c.VaultShown("/Garden/Overview.md");
+            Assert.Equal("/host/vault/shown?path=%2FGarden%2FOverview.md", h.Seen[5].path);
+            Assert.Equal(2, s.Scripts); Assert.False(s.Off); Assert.Contains("[[Ferns]]", s.Markdown);
+            var imp = await c.ImportNotes(new List<Outgoing> { new Outgoing { Name = "Garden plan.md", Data = System.Text.Encoding.UTF8.GetBytes("# plan") } });
+            Assert.Equal("/host/vault/import", h.Seen[6].path);
+            Assert.Contains("\"name\":\"Garden plan.md\"", h.Seen[6].body); Assert.Contains("\"data\":\"IyBwbGFu\"", h.Seen[6].body);
+            Assert.Equal(2, imp.Leaves); Assert.Equal(1, imp.Trashed); Assert.Equal("Google Keep", imp.Apps.Single());
+            Assert.Equal(2, imp.Into.Count); Assert.StartsWith("Scan.pdf", imp.Skipped.Single()); Assert.Equal("/Imported/Import report 1.md", imp.Report);
+        }
+    }
+
+    [Fact]
+    public void A_note_says_whether_it_has_scripts_or_tags_and_templates_go_in_where_the_cursor_is()
+    {
+        Assert.True(NoteScripts.HasScripts("# A\n\n```dataviewjs\ndv.list([1])\n```\n"));
+        Assert.True(NoteScripts.HasScripts("# A\r\n~~~ jade-js\r\nx\r\n~~~\r\n"));
+        Assert.True(NoteScripts.HasScripts("Plants: `$= dv.pages().length`"));
+        Assert.False(NoteScripts.HasScripts("```js\nconsole.log(1)\n```\nand `code`"));
+        Assert.False(NoteScripts.HasScripts(null));
+        Assert.True(NoteScripts.HasTags("Today <% tp.date.now() %>"));
+        Assert.False(NoteScripts.HasTags("Today, no tags"));
+        // over the selection, the caret where tp.file.cursor() was
+        var (t1, c1) = NoteScripts.Insert("ab[sel]cd", 2, 5, new Rendered { Text = "XY|Z", Cursor = 2 }, false);
+        Assert.Equal("abXY|Zcd", t1); Assert.Equal(4, c1);
+        // no cursor: after what went in
+        var (t2, c2) = NoteScripts.Insert("abcd", 2, 0, new Rendered { Text = "--", Cursor = -1 }, false);
+        Assert.Equal("ab--cd", t2); Assert.Equal(4, c2);
+        // over everything (running the note's own tags, or an empty note)
+        var (t3, c3) = NoteScripts.Insert("<% tp.file.title %>", 3, 0, new Rendered { Text = "Ferns", Cursor = -1 }, true);
+        Assert.Equal("Ferns", t3); Assert.Equal(5, c3);
+        // a selection past the end is kept inside the text
+        var (t4, _) = NoteScripts.Insert("ab", 9, 9, new Rendered { Text = "!" }, false);
+        Assert.Equal("ab!", t4);
+    }
+
+    [Fact]
     public async Task A_chat_is_edited_retried_branched_renamed_and_deleted()
     {
         var h = new StandIn

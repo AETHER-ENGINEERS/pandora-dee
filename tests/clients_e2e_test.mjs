@@ -1,0 +1,111 @@
+// Any client against a real home host (host/home_host.cjs) with a stand-in model: the client pairs with the PIN the
+// host shows, says something, follows her turn (her tool, its result, her answer) to its end, and unpairs. Synthetic
+// home, made-up key values only.
+//
+//   node tests/clients_e2e_test.mjs [--snapshot <file.png>] -- <the client's command…>
+//
+// The client's command takes the same options on every platform (pandora-dee on Linux and macOS, the Android client's
+// Check on a JVM): --profile, --host, --pair <PIN>, --device, --say <text> --check, --unpair. Its profiles go in a
+// scratch folder (PANDORA_DEE_CONFIG), its key in a file there (PANDORA_DEE_KEYSTORE=file).
+import fs from 'node:fs';
+import os from 'node:os';
+import http from 'node:http';
+import path from 'node:path';
+import { spawnSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { createHomeHost } = require(path.join(ROOT, 'host', 'home_host.cjs'));
+
+const argv = process.argv.slice(2);
+const dash = argv.indexOf('--');
+if (dash < 0 || dash === argv.length - 1) { console.error('Usage: node tests/clients_e2e_test.mjs [--snapshot <file.png>] -- <client command…>'); process.exit(2); }
+const own = argv.slice(0, dash); const cmd = argv.slice(dash + 1);
+const snapshot = own.includes('--snapshot') ? path.resolve(own[own.indexOf('--snapshot') + 1]) : null;
+
+const log = []; const fail = [];
+const ok = (c, m) => { (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-clients-'));
+const HOME = path.join(tmp, 'home');
+fs.mkdirSync(path.join(HOME, 'Pandora'), { recursive: true });
+fs.writeFileSync(path.join(HOME, 'Pandora', 'SOUL.md'), '# SOUL\n\nI am a made-up stand-in.\n');
+fs.writeFileSync(path.join(HOME, 'Inbox.md'), '- water the ferns\n');
+const env = { ...process.env, PANDORA_DEE_CONFIG: path.join(tmp, 'profiles'), PANDORA_DEE_KEYSTORE: 'file' };
+
+// a stand-in model: reads her inbox when asked about it, else says back what it was told
+const model = http.createServer((req, res) => {
+  let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => {
+    if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); }
+    const msgs = (JSON.parse(body || '{}').messages || []); const last = msgs.at(-1) || {};
+    const say = (content, tc) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content, ...(tc ? { tool_calls: tc } : {}) } }] })); };
+    if (last.role === 'tool') return say(`Your inbox says: ${String(last.content).trim()}`);
+    if (/inbox/i.test(String(last.content))) return say('Let me look.', [{ id: 'c1', type: 'function', function: { name: 'read', arguments: JSON.stringify({ path: '/Inbox.md' }) } }]);
+    return say(`You said: ${String(last.content)}`);
+  });
+});
+await new Promise((r) => model.listen(0, '127.0.0.1', r));
+
+const host = createHomeHost({ root: HOME, state: path.join(tmp, 'state'), id: 'fae', name: 'Fae (test)', napGraceMs: 600000 });
+await new Promise((r) => host.server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${host.server.address().port}`;
+const fae = host.resident('fae');
+fae.models.set({ brain: 'host', providers: { standin: { kind: 'openai', label: 'Stand-in', base: `http://127.0.0.1:${model.address().port}/v1`, enabled: true } }, roles: { chat: { provider: 'standin', model: 'stand-in' } } }, 'test');
+const release = fae.nap.connect({ device: 'test', page: 'test' });
+fae.startRuntime({ brain: 'host', schedulesMs: 3600000 });
+
+// the client runs as its own process, while this one serves the host: so asynchronously
+const run = (...args) => new Promise((resolve) => {
+  const p = spawn(cmd[0], [...cmd.slice(1), ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', err = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
+  const t = setTimeout(() => p.kill(), 120000);
+  p.on('close', (code) => { clearTimeout(t); let json = null; try { json = JSON.parse(out.trim().split('\n').at(-1)); } catch { } resolve({ code, out, err, json }); });
+});
+const devices = () => fae.tend.view().devices.map((d) => d.name);
+
+try {
+  // ---------- pairing ----------
+  let r = await run('--profile', 'e2e', '--host', BASE, '--pair', '000000', '--device', 'Client (test)');
+  ok(r.code !== 0 && !devices().includes('Client (test)'), 'a wrong PIN pairs nothing, and the client says so');
+  r = await run('--profile', 'e2e', '--host', BASE, '--pair', host.newPin(), '--device', 'Client (test)');
+  ok(r.code === 0 && r.json && r.json.paired === true && r.json.resident === '' && r.json.name === 'Fae (test)', 'the client pairs with the PIN her host shows, and learns her name: ' + (r.err || r.out).trim().slice(0, 300));
+  ok(devices().includes('Client (test)'), 'her host lists the client among her devices, by the name it was given');
+  const kept = fs.readdirSync(path.join(tmp, 'profiles'), { recursive: true }).map(String);
+  const allText = kept.filter((f) => fs.statSync(path.join(tmp, 'profiles', f)).isFile()).map((f) => fs.readFileSync(path.join(tmp, 'profiles', f), 'utf8')).join('\n');
+  ok(!/"token"/.test(allText) && kept.some((f) => /e2e/.test(f)), 'its profile is kept under its own name, and the key is never written into the profile itself');
+  if (process.platform !== 'win32') {
+    const keyFile = kept.map((f) => path.join(tmp, 'profiles', f)).find((f) => path.basename(f) === 'key');
+    ok(keyFile && (fs.statSync(keyFile).mode & 0o077) === 0, 'the key file, where no keyring can be had, is readable by this account only');
+  }
+
+  // ---------- talking with her ----------
+  r = await run('--profile', 'e2e', '--say', 'What is in my inbox?', '--check');
+  ok(r.code === 0 && r.json && r.json.state === 'done' && r.json.reply === 'Your inbox says: - water the ferns' && r.json.steps === 3, 'the client talks with her: her loop on the host reads her inbox with her tool and answers, and the client follows the turn to its end: ' + (r.err || r.out).trim().slice(0, 300));
+  const chat = r.json && r.json.chat;
+  const sess = chat && fae.state.dbGet('session:' + chat).value;
+  ok(sess && sess.messages[0].via === 'Client (test)' && sess.messages.length === 4, 'the chat is kept on her host, in her Atelier\'s own shape, saying which device it came from');
+  r = await run('--profile', 'e2e', '--say', 'Thank you', '--check', '--chat', chat);
+  ok(r.code === 0 && r.json && r.json.chat === chat && r.json.reply === 'You said: Thank you' && r.json.messages === 6, 'the same chat goes on from the client');
+
+  // ---------- a picture of the window, where there's a screen (or a virtual one) ----------
+  if (snapshot) {
+    r = await run('--profile', 'e2e', '--snapshot', snapshot);
+    ok(r.code === 0 && fs.existsSync(snapshot) && fs.statSync(snapshot).size > 2000, 'the window opens paired, shows her chats, draws itself and closes: ' + (r.err || '').trim().slice(0, 300));
+  }
+
+  // ---------- unpairing ----------
+  r = await run('--profile', 'e2e', '--unpair');
+  ok(r.code === 0 && !devices().includes('Client (test)'), 'the client unpairs itself: its key stops working, and it is gone from her devices');
+  r = await run('--profile', 'e2e', '--say', 'hello?', '--check');
+  ok(r.code !== 0, 'unpaired, it says nothing to her until it is paired again');
+} catch (e) {
+  fail.push('FAIL threw: ' + (e && e.stack || e));
+} finally {
+  release();
+  await host.close();
+  model.close();
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { }
+}
+console.log(log.concat(fail).join('\n'));
+console.log(`\n${log.length} passed, ${fail.length} failed`);
+process.exit(fail.length ? 1 : 0);

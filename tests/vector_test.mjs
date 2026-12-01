@@ -46,6 +46,7 @@ await ctx.route('**/*', async route => {
     else if (/send it everywhere/.test(u)) step = k === 0 ? T('vector', { action: 'send', to: OWNER, text: 'spam' }) : { content: 'tried' };
     else if (/check the weather slowly/.test(u)) { if (k === 0) await new Promise(r => setTimeout(r, 2000)); step = k === 0 ? T('notify_owner', { message: 'Alice asked about the weather.' }) : { content: 'Sunny all day.' }; }
     else if (/atelier secret plan/.test(u)) step = { content: 'ATELIER-ONLY ANSWER' };
+    else if (/take down msg (\S+)/.test(u)) step = k === 0 ? T('vector', { action: 'delete', to: 'here', message_id: u.match(/take down msg (\S+)/)[1] }) : { content: 'I can only delete my own here.' };
     return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: step.content || '', ...(step.tool_calls ? { tool_calls: step.tool_calls } : {}) }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true }) + '\n' });
   }
   return route.abort();
@@ -173,6 +174,51 @@ L = (await ctl('/')).log;
 ok(L.some(x => x.op === 'send' && x.chat_id === ALICE && /Sunny all day/.test(x.content)) && !L.some(x => /ATELIER-ONLY|atelier secret/.test(x.content || '')), 'a Vector turn posts only its own reply: nothing typed in the Atelier meanwhile reaches the channel');
 const kept = await page.evaluate(async (alice) => { const s = await idb.get('session:' + ls.get('vecSess:' + alice, '')); return { inChannelChat: s.messages.some(m => /atelier secret plan/.test(String(m.content))), here: /atelier secret plan/.test(document.querySelector('#chat').textContent) }; }, ALICE);
 ok(!kept.inChannelChat && kept.here, 'what was typed went to the chat it was typed in, not into the channel\'s chat');
+// ---- 12. the newer Vector (0.5.2): deletes, nicknames, voice channels ----
+await ctl('/community', { community_id: 'cmV', name: 'Voice Club', channels: [{ channel_id: 'chanV1', name: 'general', view: 'chat' }, { channel_id: 'chanV2', name: 'lounge', view: 'voice', present: [ALICE] }] });
+const vt = (a) => page.evaluate((x) => vectorTool(x).then(String, (e) => 'ERR ' + e.message), a);
+ok(/#lounge — channel chanV2 \(voice\)/.test(await vt({ action: 'communities' })), 'communities shows which channels are voice channels');
+await ctl('/reset_log', {});
+const other = await ctl('/message', { chat_id: 'chanV1', is_group: true, npub: ALICE, content: 'a message of Alice\'s' });
+const mineR = await vt({ action: 'send', to: 'chanV1', text: 'a message of hers' });
+const mineId = (mineR.match(/message id (\S+?)\)/) || [])[1];
+const delMine = await vt({ action: 'delete', to: 'chanV1', message_id: mineId });
+const delOther = await vt({ action: 'delete', to: 'chanV1', message_id: other.id });
+L = (await ctl('/')).log;
+ok(/^Deleted/.test(delMine) && L.some(x => x.op === 'delete' && x.message_id === mineId), 'her own channel message is deleted');
+ok(/moderator/.test(delOther) && L.some(x => x.op === 'hide' && x.message_id === other.id && x.chat_id === 'chanV1'), "someone else's is taken down as a moderator (hide), with her person's standing: " + delOther);
+const dmIn = await ctl('/message', { chat_id: ALICE, npub: ALICE, content: 'a DM she received' });
+await settle();
+await ctl('/reset_log', {});
+ok(/^Deleted/.test(await vt({ action: 'delete', to: ALICE, message_id: dmIn.id })) && (await ctl('/')).log.some(x => x.op === 'delete' && x.chat_id === ALICE && x.message_id === dmIn.id), 'in a DM, her copy of a message she received is deleted');
+await ctl('/reset_log', {});
+await vt({ action: 'nickname', community_id: 'cmV', npub: 'me', nick: 'Dee' });
+await vt({ action: 'nickname', community_id: 'cmV', npub: ALICE, nick: 'Al' });
+const nicks = JSON.parse(await vt({ action: 'nicknames', community_id: 'cmV' }));
+L = (await ctl('/')).log;
+ok(L.some(x => x.op === 'nickname' && x.npub === 'npub1jadebot0000000000000000000000000000000000000000000000000' && x.nickname === 'Dee') && nicks[ALICE] === 'Al', 'nicknames in a community: hers ("me"), a member\'s, and the list');
+await ctl('/reset_log', {});
+const joined = await vt({ action: 'voice_join', channel_id: 'chanV2' });
+const vstate = JSON.parse(await vt({ action: 'voice_state' }));
+const notVoice = await vt({ action: 'voice_join', channel_id: 'chanV1' });
+await vt({ action: 'voice_leave' });
+L = (await ctl('/')).log;
+ok(L.some(x => x.op === 'voice_join' && x.community_id === 'cmV' && x.channel_id === 'chanV2') && vstate.channel_id === 'chanV2' && vstate.present.includes(ALICE) && !/^ERR/.test(joined), 'she joins a voice channel (its community found from the channel) and sees who is there');
+ok(/not a voice channel/.test(notVoice) && L.some(x => x.op === 'voice_leave'), 'a channel that is not a voice channel is said so; and she leaves the call');
+await ctl('/reset_log', {});
+const made = JSON.parse(await vt({ action: 'create_channel', community_id: 'cmV', name: 'stage', kind: 'voice', topic: 'Fridays' }));
+await vt({ action: 'edit_channel', channel_id: 'chanV1', topic: 'News and notes' });
+L = (await ctl('/')).log;
+ok(made.channel_id && L.some(x => x.op === 'create_channel_with' && x.view === 'voice' && x.topic === 'Fridays') && L.some(x => x.op === 'edit_channel' && x.community_id === 'cmV' && x.topic === 'News and notes' && x.view === undefined),
+  'a voice channel made (Discord\'s word "voice"), and a channel\'s topic changed without touching its view');
+// someone else, in a channel: her own messages only; taking another's down is moderation, not from that chat
+await ctl('/reset_log', {});
+const bobs = await ctl('/message', { chat_id: 'chanA1', is_group: true, npub: 'npub1bob00000000000000000000000000000000000000000000000000000', content: 'something Bob said' });
+await ctl('/message', { chat_id: 'chanA1', is_group: true, npub: ALICE, content: `hey Jade take down msg ${bobs.id}` });
+await settle();
+L = (await ctl('/')).log;
+const tdl = calls.filter(c => /take down msg/.test(c.u)).at(-1);
+ok(!L.some(x => x.op === 'hide') && /moderation/.test(tdl?.lastTool || ''), 'someone else cannot have her take down another\'s message: ' + (tdl?.lastTool || '').slice(0, 120));
 // ---- UI ----
 await page.tap('.tab[data-tab="files"]').catch(() => {});
 await page.evaluate(() => openFile(VEC_INBOX, { mode: 'read' })); await page.waitForTimeout(400); await page.screenshot({ path: 'vec_inbox.png' });

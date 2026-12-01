@@ -75,6 +75,7 @@ await ctx.route('**/*', async route => {
     else if (/dm alice on discord/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'user:' + ALICE, text: 'Hello from Jade' }) : { content: 'Messaged Alice.' };
     else if (/kick alice/.test(u)) step = k === 0 ? T('discord', { action: 'kick', guild_id: G1, user_id: ALICE }) : { content: 'done' };
     else if (/read the channel/.test(u)) step = k === 0 ? T('discord', { action: 'read', to: 'here', limit: 5 }) : { content: 'Read it.' };
+    else if (/take down msg (\d+)/.test(u)) step = k === 0 ? T('discord', { action: 'delete', to: 'here', message_id: u.match(/take down msg (\d+)/)[1] }) : { content: 'I can only delete my own here.' };
     return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: step.content || '', ...(step.tool_calls ? { tool_calls: step.tool_calls } : {}) }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, prompt_eval_count: 10, eval_count: 5 }) + '\n' });
   }
   return route.abort();
@@ -225,6 +226,39 @@ await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> read the ch
 await settle();
 const rd = await page.evaluate(async (ch) => { const id = ls.get('dcSess:' + ch); const s = await idb.get('session:' + id); return s.messages.filter(m => m.role === 'tool').map(m => m.content).at(-1); }, C_GEN);
 ok(/\[\d{10,}\]/.test(rd) && /Alice|alice/.test(rd) && /you /.test(rd), 'reading recent messages works through the bridge: ' + rd.split('\n').slice(0, 2).join(' | ').slice(0, 160));
+// ---- 13b. level with the newer Vector: her own deletes, moderation, nicknames, voice ----
+await page.evaluate(id => openSession(id), mainId); await page.waitForTimeout(300);
+const dt = (a) => page.evaluate((x) => discordTool(x).then(String, (e) => 'ERR ' + e.message), a);
+await fd('/_reset', {});
+const hersD = ((await dt({ action: 'send', to: C_GEN, text: 'a message of hers' })).match(/message id (\d+)/) || [])[1];
+const delHers = await dt({ action: 'delete', to: C_GEN, message_id: hersD });
+const othersD = (await fd('/_seed', { channel_id: C_GEN, author: ALICE, content: 'a message of Alice' })).id;
+const delOthers = await dt({ action: 'delete', to: C_GEN, message_id: othersD });
+const del13 = (await fd('/_state')).deleted;
+ok(/^Deleted/.test(delHers) && del13.includes(hersD), 'her own Discord message is deleted');
+ok(/moderator/.test(delOthers) && del13.includes(othersD), "someone else's is taken down as a moderator, with her person's standing: " + delOthers);
+const bobsD = (await fd('/_seed', { channel_id: C_GEN, author: BOB, content: 'something Bob said' })).id;
+await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> take down msg ${bobsD}`, mention_bot: true });
+await settle();
+const td = await page.evaluate(async (ch) => { const id = ls.get('dcSess:' + ch); const s = await idb.get('session:' + id); return s.messages.filter(m => m.role === 'tool').map(m => m.content).at(-1); }, C_GEN);
+ok(!(await fd('/_state')).deleted.includes(bobsD) && /moderation/.test(td || ''), 'someone else cannot have her take down another\'s message: ' + String(td).slice(0, 120));
+await page.evaluate(id => openSession(id), mainId); await page.waitForTimeout(300);
+await dt({ action: 'nickname', guild_id: G1, user_id: ALICE, nick: 'Ali' });
+const nk = JSON.parse(await dt({ action: 'nicknames', guild_id: G1 }));
+ok(nk[ALICE] === 'Ali', 'nicknames: set one, and the list shows it: ' + JSON.stringify(nk));
+const api = (m, path, body) => fetch(`http://127.0.0.1:${FDP}/api/v10${path}`, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.status === 204 ? {} : r.json());
+const lounge = await api('POST', `/guilds/${G1}/channels`, { name: 'lounge', type: 2 });
+await page.waitForTimeout(400);
+const shutD = await dt({ action: 'voice_join', chat_id: lounge.id });
+await api('PUT', `/channels/${lounge.id}/permissions/70000000000000701`, { type: 0, allow: String(1 << 20), deny: '0' });
+await page.waitForTimeout(400);
+const inD = await dt({ action: 'voice_join', chat_id: lounge.id });
+await page.waitForTimeout(400);
+const vsD = JSON.parse(await dt({ action: 'voice_state', guild_id: G1 }));
+await dt({ action: 'voice_leave' });
+await page.waitForTimeout(400);
+const vsAfter = JSON.parse(await dt({ action: 'voice_state', guild_id: G1 }));
+ok(/can't join/.test(shutD) && /"audio": ?false/.test(inD) && vsD[0].me === lounge.id && vsAfter[0].me === null, 'voice: refused where her roles cannot connect, then present without audio, seen, and left: ' + inD.slice(0, 120));
 // ---- 14. Gateway: the bridge resumes on its own ----
 await fd('/_kill', {}); await new Promise(r => setTimeout(r, 4000));
 const st14 = await fd('/_state');

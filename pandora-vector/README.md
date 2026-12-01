@@ -6,7 +6,10 @@ folder adds:
 
 - `patch_vector_agent.py`: adds the tools Jade needs to vector-agent: `send_message` (DMs and channels,
   threaded replies), `react`, `send_typing`, `edit_message`, `delete_message`, `send_file_bytes`,
-  `download_attachment`, `get_new_events` (reactions, edits, deletes, invites).
+  `download_attachment`, `get_new_events` (reactions, edits, deletes, invites), `hide_community_message` (a
+  moderator takes down someone else's message), `create_channel_with` and `edit_channel` (voice and forum channels,
+  topics). Written against Vector v0.5.2, whose own vector-agent brings community nicknames, voice calls
+  (`voice_join`, `voice_leave`, `voice_state`) and deletes (`delete_dm`, `delete_community_message`).
 - `jade_vector_bridge.py`: runs vector-agent and serves it over HTTP with a bearer token, so the
   Jade Vault app (phone or browser) can reach it. Standard-library Python only.
 - `setup.sh` (macOS, Linux) and a `Dockerfile` / `docker-compose.yml`.

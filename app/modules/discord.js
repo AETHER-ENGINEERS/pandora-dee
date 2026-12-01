@@ -288,7 +288,8 @@ function dcWhere(to, sc, here) {
 }
 const DC_ACTIONS = {
   public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members',
+    'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state']),
 };
 async function discordTool(a) {
   const act = String(a.action || '').toLowerCase(); const sc = dcScope();
@@ -307,7 +308,22 @@ async function discordTool(a) {
     case 'react': { const w = dcWhere(a.to, sc, here); await dcCall('react', { ...w, message_id: String(a.message_id), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}.`; }
     case 'typing': { const w = dcWhere(a.to, sc, here); await dcCall('send_typing', w); return 'typing…'; }
     case 'edit': { const w = dcWhere(a.to, sc, here); await dcCall('edit_message', { ...w, message_id: String(a.message_id), content: String(a.text ?? '').slice(0, 2000) }); return 'Edited.'; }
-    case 'delete': { const w = dcWhere(a.to, sc, here); await dcCall('delete_message', { ...w, message_id: String(a.message_id) }); return 'Deleted.'; }
+    case 'delete': {
+      // hers; someone else's is moderation (hide), as on Vector
+      const w = dcWhere(a.to, sc, here);
+      try { await dcCall('delete_message', { ...w, message_id: String(a.message_id), own_only: true }); return 'Deleted.'; }
+      catch (e) {
+        if (!/not_mine/.test(String(e?.message || e))) throw e;
+        if (sc === 'public') throw new Error('that message is not yours, and taking it down is moderation: not from this chat');
+        await dcCall('delete_message', { ...w, message_id: String(a.message_id) }); return 'Not yours: taken down as a moderator.';
+      }
+    }
+    case 'hide': { const w = dcWhere(a.to, sc, here); await dcCall('delete_message', { ...w, message_id: String(a.message_id) }); return 'Taken down as a moderator.'; }
+    case 'nicknames': return truncateHead(await dcCall('list_nicknames', { guild_id: guildId() }));
+    case 'nickname': { const me = !a.user_id || /^(me|myself|self)$/i.test(String(a.user_id)); await dcCall('set_nickname', { guild_id: guildId(), ...(me ? {} : { user_id: userId() }), nick: String(a.nick ?? a.nickname ?? '') }); return 'Nickname set.'; }
+    case 'voice_join': { const t = dcTarget(a.chat_id || a.to); if (!t.chat_id) throw new Error('which voice channel? chat_id'); return await dcCall('voice_join', { chat_id: t.chat_id }); }
+    case 'voice_leave': return await dcCall('voice_leave', a.guild_id ? { guild_id: guildId() } : {});
+    case 'voice_state': return truncateHead(await dcCall('voice_state', a.guild_id ? { guild_id: guildId() } : {}));
     case 'send_file': {
       const w = dcWhere(a.to, sc, here); const p = vfs.norm(String(a.path || ''), '/'); if (!vfs.isFile(p)) throw new Error(`${p} is not a file in the vault`);
       const bytes = vfs.readBytes(p); if (bytes.length > 8 * 1048576) throw new Error('files over 8 MB are not sent (Discord bots without boosts cap there)');
@@ -362,9 +378,10 @@ const DC_TOOL_DEFS = [
       author: { type: 'string', description: 'a name or user id' }, since: { type: 'string', description: 'YYYY-MM-DD' }, until: { type: 'string', description: 'YYYY-MM-DD' },
       message_id: { type: 'string', description: 'context: the message to read around' }, before: { type: 'number' }, after: { type: 'number' },
       limit: { type: 'number' }, include_noise: { type: 'boolean' } }, required: ['action'] } },
-  { name: 'discord', description: 'Discord: you are a bot account there. Message people (DM by user id) and channels, reply, react, show typing, send or download files, read channels, look people up, list servers and channels, and (for admins) kick, ban, unban or leave servers. A plain answer in a Discord chat is already sent as a reply: use this tool for anything else, or to write somewhere other than the current chat. Messages never ping @everyone, @here or roles.',
+  { name: 'discord', description: 'Discord: you are a bot account there. Message people (DM by user id) and channels, reply, react, show typing, send or download files, read channels, look people up, list servers and channels, and (for admins) kick, ban, unban or leave servers, see and set nicknames, be present in a voice channel (voice_join, no audio; voice_leave; voice_state) and take down a message someone else sent (hide). delete deletes your own messages. A plain answer in a Discord chat is already sent as a reply: use this tool for anything else, or to write somewhere other than the current chat. Messages never ping @everyone, @here or roles.',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'profile', 'guilds', 'channels', 'members', 'leave', 'kick', 'ban', 'unban'] },
+      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'profile', 'guilds', 'channels', 'members', 'leave', 'kick', 'ban', 'unban', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state'] },
+      chat_id: { type: 'string', description: 'voice_join: the voice channel' }, nick: { type: 'string', description: 'nickname: the nickname (empty clears it); user_id empty or "me" for your own' },
       to: { type: 'string', description: 'channel id, #channel-name, user id or user:ID (DM), "partner" ({{PERSON_NAME}}) or "here"' },
       text: { type: 'string', description: 'send/reply/edit: the message (max 2000 characters per message, longer text is split)' },
       message_id: { type: 'string', description: 'reply/react/edit/delete/download: the message' },

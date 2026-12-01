@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **Her Vector bridge on the newer Vector (0.5.2), and Discord level with it** (host/PARITY.md):
+  - **Nicknames in communities:** she sees who is called what (`nicknames`), and sets hers (npub "me") or a member's
+    where her role allows (`nickname`). On Discord, `nicknames` too; the bridge remembers the nicknames it sets and
+    sees, so the list works without the Server Members Intent.
+  - **Voice channels:** she makes them (`create_channel` with `kind: voice`, and `edit_channel` for a channel's name,
+    topic or kind, leaving the rest as it is), joins one (`voice_join`), sees who is there (`voice_state`) and leaves
+    (`voice_leave`). She has no audio on either platform: she is present, muted, hearing nothing.
+  - **Deleting messages:** `delete` is for her own messages, anywhere, and in a Vector DM also her copy of one she
+    received. When the message turns out to be someone else's, that's moderation (`hide`): it is checked again under
+    the moderation rules and goes ahead only where that's allowed, and it's written to the admin log. A stranger can't
+    have her take down another person's message from a DM.
+  - Her Vector bridge builds Vector v0.5.2's vector-agent, whose own tools already cover nicknames, voice calls and
+    deletes. Her patch adds `hide_community_message`, `create_channel_with` and `edit_channel`, and checks
+    authorship in `delete_message`. The ideas line up with Lucky's Vector SDKs and Vectiq (lucky-edgelord, MIT).
 - **Her windows in other places** (host/PARITY.md, "Other places"):
   - **Linux and macOS** (`clients/desktop`): her window, a native client of her home host. It has her chats live,
     talking with her (her tool steps folded, Stop, files), editing and asking again, branching, renaming and

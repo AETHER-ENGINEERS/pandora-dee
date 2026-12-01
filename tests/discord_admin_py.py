@@ -2,7 +2,8 @@
 """Running a server through the Discord bridge, with the real discord.py against a fake Discord: what the bot may do
 (its roles, its place, its permissions), the server's structure, channels and categories made and changed, permission
 overwrites, roles made, changed, given and taken, timeouts, nicknames, pins and threads; and Discord's own refusal when a
-role sits above the bot's, said plainly. Run from tests/.work (node tests/run.mjs discord_admin_py). Needs discord.py.
+role sits above the bot's, said plainly. Level with the newer Vector: her own messages deleted (someone else's refused with
+not_mine unless asked as a moderator), nicknames listed, and a voice channel joined (muted, no audio), seen and left. Run from tests/.work (node tests/run.mjs discord_admin_py). Needs discord.py.
 """
 import json, os, pathlib, shutil, subprocess, sys, time, urllib.request
 
@@ -131,10 +132,38 @@ def main():
     a = state()['admin']
     ok(any(x['what'] == 'pin' and x['message'] == m for x in a) and th['name'] == 'Rules talk' and any(x['what'] == 'create_thread' and x['message'] == m for x in a),
        'a message pinned, and a thread started from it')
+    # ---- level with the newer Vector: deletes, nicknames, voice
+    nicks = tool(token, 'list_nicknames', {'guild_id': G})
+    ok(nicks.get(ALICE) == 'Al', 'list_nicknames: who is called what in the server' + ('' if nicks.get(ALICE) == 'Al' else f' [{nicks}]'))
+    hers = tool(token, 'send_message', {'chat_id': GEN, 'content': 'a message of hers'})['message_id']
+    tool(token, 'delete_message', {'chat_id': GEN, 'message_id': hers, 'own_only': True})
+    other = post(f'http://127.0.0.1:{FDP}/_seed', {'channel_id': GEN, 'author': ALICE, 'content': 'a message of Alice'})['id']
+    nm = refused(token, 'delete_message', {'chat_id': GEN, 'message_id': other, 'own_only': True})
+    ok(hers in state()['deleted'] and nm.startswith('not_mine') and other not in state()['deleted'], "own_only: her own message deleted, someone else's refused with not_mine")
+    tool(token, 'delete_message', {'chat_id': GEN, 'message_id': other})
+    ok(other in state()['deleted'], "and without own_only (as a moderator), someone else's is taken down")
+    vc = tool(token, 'create_channel', {'guild_id': G, 'name': 'Lounge', 'kind': 'voice'})
+    shut = refused(token, 'voice_join', {'chat_id': vc['id']})
+    ok(vc['type'] == 'voice' and "can't join" in shut, 'a voice channel her roles cannot connect to: said plainly')
+    tool(token, 'set_permissions', {'chat_id': vc['id'], 'role': 'Pandora', 'allow': ['connect']})
+    time.sleep(0.3)
+    nv = refused(token, 'voice_join', {'chat_id': GEN})
+    j = tool(token, 'voice_join', {'chat_id': vc['id']})
+    post(f'http://127.0.0.1:{FDP}/_voice', {'user_id': ALICE, 'channel_id': vc['id']})
+    time.sleep(0.5)
+    vs = tool(token, 'voice_state', {'guild_id': G})[0]
+    sent = state()['voice']
+    ok('not a voice channel' in nv and j['audio'] is False and sent and str(sent[-1]['channel_id']) == vc['id'] and sent[-1]['self_mute'] and sent[-1]['self_deaf'],
+       'voice_join: present in the voice channel, muted and deafened (no audio), and a text channel is refused')
+    ok(vs['me'] == vc['id'] and any(c['channel_id'] == vc['id'] and ALICE in c['present'] and BOTID in c['present'] for c in vs['channels']), 'voice_state: where she is, and who is there with her' + ('' if vs['me'] == vc['id'] else f' [{vs}]'))
+    left = tool(token, 'voice_leave', {})
+    time.sleep(0.3)
+    ok(left['left'] == [G] and state()['voice'][-1]['channel_id'] is None and tool(token, 'voice_state', {'guild_id': G})[0]['me'] is None, 'voice_leave: she leaves the call')
+
     tool(token, 'delete_channel', {'chat_id': ch['id']})
     ok(any(x['what'] == 'delete_channel' and x['id'] == ch['id'] for x in state()['admin']), 'a channel deleted')
     listed = post(f'http://127.0.0.1:{DBP}/mcp', {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}, {'authorization': 'Bearer ' + token})['result']['tools']
-    ok({'my_permissions', 'get_structure', 'set_permissions', 'give_role', 'timeout', 'create_thread'} <= {x['name'] for x in listed}, 'all of them are listed as the bridge\'s tools')
+    ok({'my_permissions', 'get_structure', 'set_permissions', 'give_role', 'timeout', 'create_thread', 'list_nicknames', 'voice_join', 'voice_leave', 'voice_state'} <= {x['name'] for x in listed}, 'all of them are listed as the bridge\'s tools')
 
 
 if __name__ == '__main__':

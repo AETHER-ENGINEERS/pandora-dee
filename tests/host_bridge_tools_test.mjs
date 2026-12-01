@@ -28,7 +28,10 @@ const DC_OWNER = '100', DC_ADMIN = '200', DC_STRANGER = '300', G1 = '7001', G2 =
 const calls = { vector: [], discord: [] };
 const inbox = { vector: [], discord: [] };
 const answers = {
-  list_communities: [{ community_id: C1, name: 'Atelier', channels: [{ channel_id: 'ch1', name: 'general' }, { channel_id: 'ch2', name: 'art' }] }, { community_id: C2, name: 'Elsewhere', channels: [{ channel_id: 'ch9', name: 'other' }] }],
+  list_communities: [{ community_id: C1, name: 'Atelier', channels: [{ channel_id: 'ch1', name: 'general' }, { channel_id: 'ch2', name: 'art' }, { channel_id: 'ch4', name: 'lounge', view: 'voice' }] }, { community_id: C2, name: 'Elsewhere', channels: [{ channel_id: 'ch9', name: 'other' }, { channel_id: 'ch8', name: 'far lounge', view: 'voice' }] }],
+  my_npub: 'npub1fae',
+  // her patched agent and her Discord bridge both answer not_mine for someone else's channel message (theirs…)
+  delete_message: (a) => (/^theirs/.test(a.message_id) && (a.own_only || /^ch/.test(String(a.chat_id))) ? { __error: "not_mine: that message is someone else's" } : undefined),
   get_community_capabilities: { manage_metadata: true, kick: true, ban: true, manage_roles: true },
   create_channel: { channel_id: 'ch3' },
   get_structure: (a) => ({ categories: [{ category: null, channels: a.guild_id === G1 ? [{ id: '8001', name: 'general' }, { id: '8002', name: 'rules' }] : [{ id: '8901', name: 'far' }] }], roles: [] }),
@@ -40,6 +43,7 @@ const bridge = (name) => ({
   callTool: async (tool, args) => {
     calls[name].push({ tool, args });
     const a = answers[tool]; const v = typeof a === 'function' ? a(args) : a;
+    if (v && v.__error) return { isError: true, content: [{ type: 'text', text: v.__error }] };
     return { content: [{ type: 'text', text: v === undefined ? JSON.stringify({ ok: true }) : typeof v === 'string' ? v : JSON.stringify(v) }] };
   },
 });
@@ -143,6 +147,59 @@ try {
   msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '8001', guild: G1, text: 'DO discord {"action":"timeout","user_id":"400","minutes":10,"reason":"flooding"}' });
   await turn();
   ok(calls.discord.some((c) => c.tool === 'timeout' && c.args.guild_id === G1) && adminLog().some((e) => e.action === 'timeout' && e.initiative === 'hers'), 'a light moderation move in that server is hers to judge, and logged as her own');
+
+  // ---------- the newer Vector (0.5.2), and Discord level with it: deletes, nicknames, voice ----------
+  const toolCalls = (b, t) => calls[b].filter((c) => c.tool === t);
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"delete","message_id":"mine1"}' });
+  await turn();
+  ok(toolCalls('vector', 'delete_message').some((c) => c.args.chat_id === 'ch1' && c.args.message_id === 'mine1') && !toolCalls('vector', 'hide_community_message').length, 'her own message, deleted in the chat she is in, whoever asks');
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"delete","message_id":"theirs1","reason":"spam"}' });
+  await turn();
+  ok(toolCalls('vector', 'hide_community_message').some((c) => c.args.chat_id === 'ch1' && c.args.message_id === 'theirs1') && adminLog().some((e) => e.action === 'hide' && e.initiative === 'hers'),
+    "someone else's: not_mine, so it is moderation (hide), hers to judge in the community she is in, and logged");
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"nicknames"}' });
+  await turn();
+  ok(toolCalls('vector', 'get_community_nicknames').some((c) => c.args.community_id === C1), 'the nicknames of the community she is in');
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"nickname","npub":"me","nick":"Mine"}' });
+  await turn();
+  ok(!toolCalls('vector', 'set_community_nickname').length && /Only Sam or one of your admins/.test(lastReply('vector')), 'setting a nickname is managing: not when someone else asks');
+  msg('vector', { from: 'Ada', fromId: ADMIN, chat: 'ch1', text: 'DO vector {"action":"nickname","npub":"me","nick":"Dee"}' });
+  await turn();
+  ok(toolCalls('vector', 'set_community_nickname').some((c) => c.args.community_id === C1 && c.args.npub === 'npub1fae' && c.args.nickname === 'Dee'), 'an admin: her own nickname ("me" is her npub)');
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"voice_join","channel_id":"ch4"}' });
+  await turn();
+  ok(toolCalls('vector', 'voice_join').some((c) => c.args.community_id === C1 && c.args.channel_id === 'ch4'), 'she joins a voice channel of the community she is in (its community found from the channel)');
+  msg('vector', { from: 'Ada', fromId: ADMIN, chat: 'ch1', text: 'DO vector {"action":"voice_join","channel_id":"ch8"}' });
+  await turn();
+  ok(!toolCalls('vector', 'voice_join').some((c) => c.args.channel_id === 'ch8') && /Only in the community/.test(lastReply('vector')), "but not one in another community, even for an admin");
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"voice_state"}' });
+  await turn();
+  const vsRefused = !toolCalls('vector', 'voice_state').length;
+  msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO vector {"action":"voice_leave"}' });
+  await turn();
+  ok(vsRefused && toolCalls('vector', 'voice_leave').length === 1, 'anyone may ask her to leave a call; where she is in voice is for Sam and her admins');
+  msg('vector', { from: 'Ada', fromId: ADMIN, chat: 'ch1', text: 'DO vector {"action":"create_channel","name":"stage","kind":"voice","topic":"Fridays"}' });
+  await turn();
+  msg('vector', { from: 'Ada', fromId: ADMIN, chat: 'ch1', text: 'DO vector {"action":"edit_channel","channel_id":"ch2","topic":"Sketches"}' });
+  await turn();
+  ok(toolCalls('vector', 'create_channel_with').some((c) => c.args.community_id === C1 && c.args.name === 'stage' && c.args.view === 'voice' && c.args.topic === 'Fridays')
+    && toolCalls('vector', 'edit_channel').some((c) => c.args.channel_id === 'ch2' && c.args.topic === 'Sketches' && c.args.view === undefined)
+    && adminLog().some((e) => e.action === 'create_channel' && e.tool === 'create_channel_with'), 'an admin: a voice channel made (Vector 0.5.2\'s fuller create), and a channel\'s topic changed (its view untouched)');
+  msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '8001', guild: G1, text: 'DO discord {"action":"delete","message_id":"theirs2"}' });
+  await turn();
+  const dd = toolCalls('discord', 'delete_message').filter((c) => c.args.message_id === 'theirs2');
+  ok(dd.length === 2 && dd[0].args.own_only === true && !dd[1].args.own_only && adminLog().some((e) => e.bridge === 'discord' && e.action === 'hide'), 'Discord the same: own_only first, then (allowed here) taken down as a moderator');
+  msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '9300', group: false, text: 'DO discord {"action":"delete","message_id":"theirs3"}' });
+  await turn();
+  ok(toolCalls('discord', 'delete_message').filter((c) => c.args.message_id === 'theirs3').length === 1 && /moderation/.test(lastReply('discord')), "someone else's, asked outside a server: refused, as moderation");
+  msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '8001', guild: G1, text: 'DO discord {"action":"voice_join","chat_id":"8002"}' });
+  await turn();
+  msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '8001', guild: G1, text: 'DO discord {"action":"voice_join","chat_id":"8901"}' });
+  await turn();
+  msg('discord', { from: 'Someone', fromId: DC_STRANGER, chat: '8001', guild: G1, text: 'DO discord {"action":"nicknames"}' });
+  await turn();
+  ok(toolCalls('discord', 'voice_join').some((c) => c.args.chat_id === '8002') && !toolCalls('discord', 'voice_join').some((c) => c.args.chat_id === '8901') && toolCalls('discord', 'list_nicknames').some((c) => c.args.guild_id === G1),
+    'Discord: a voice channel of the server she is in, not one of another server; and its nicknames');
 
   // ---------- notify_owner ----------
   msg('vector', { from: 'Stranger', fromId: STRANGER, chat: 'ch1', text: 'DO notify_owner {"message":"Wants to book a workshop on Friday"}' });

@@ -12,6 +12,11 @@
 // runs the stored request itself once the answer is yes. Every admin action is written to the host's admin log.
 //
 // The platforms check everything again against her roles (Vector's capabilities, Discord's permissions).
+//
+// On Vector 0.5.2 and Discord alike (the newer Vector, and Discord brought level with it): nicknames in a community,
+// voice channels (made, joined, left, and who is in them), her own messages deleted (in a DM, on Vector, her copy of one
+// she received too), and someone else's taken down as a moderator (hide). Deleting a message that turns out not to be
+// hers is gated again as moderation, and goes on only if that is allowed here.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,15 +25,19 @@ const crypto = require('node:crypto');
 const def = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 
 // ---------- each action: its bridge tool, its arguments, and what kind of action it is ----------
-// kind: msg (talking), look (reading a community), manage (changing it), mod (moderating people), heavy (needs the
-// person's go-ahead), raw (her person and her own chats only)
+// kind: msg (talking), look (reading a community), voice (being in a community's voice channel: as looking, only in
+// the community she's asked in), manage (changing it), mod (moderating people), heavy (needs the person's go-ahead),
+// raw (her person and her own chats only). anyone: whoever she talks with may ask (leaving a call).
+// Vector's channel views are chat, forum and voice; Discord's kinds text, voice, forum and stage: either word works.
+const VIEW = (k) => { const v = String(k || '').toLowerCase(); return v === 'text' ? 'chat' : v; };
 const V = {
   send: { kind: 'msg', tool: 'send_message', args: (a, t) => ({ chat_id: t, content: String(a.text ?? a.content ?? ''), ...(a.message_id || a.reply_to ? { replied_to: String(a.message_id || a.reply_to) } : {}) }) },
   reply: { kind: 'msg', alias: 'send' },
   react: { kind: 'msg', tool: 'react', args: (a, t) => ({ chat_id: t, message_id: String(a.message_id || ''), emoji: String(a.emoji || '👍') }) },
   typing: { kind: 'msg', tool: 'send_typing', args: (a, t) => ({ chat_id: t }) },
   edit: { kind: 'msg', tool: 'edit_message', args: (a, t) => ({ chat_id: t, message_id: String(a.message_id || ''), content: String(a.text ?? '') }) },
-  delete: { kind: 'mod', tool: 'delete_message', args: (a, t) => ({ chat_id: t, message_id: String(a.message_id || '') }) },
+  delete: { kind: 'msg', tool: 'delete_message', args: (a, t) => ({ chat_id: t, message_id: String(a.message_id || '') }), notMine: 'hide' },
+  hide: { kind: 'mod', tool: 'hide_community_message', args: (a, t) => ({ chat_id: t, message_id: String(a.message_id || '') }) },
   read: { kind: 'msg', tool: 'get_messages', args: (a, t, sc) => ({ chat_id: t, limit: Math.min(Number(a.limit) || 20, sc && sc.role === 'public' ? 30 : 200) }) },
   profile: { kind: 'msg', tool: 'load_profile', args: (a) => ({ npub: String(a.npub || a.to || '') }), noChat: true },
   send_file: { kind: 'msg', tool: 'send_file_bytes', file: true },
@@ -45,9 +54,17 @@ const V = {
   roles: { kind: 'look', tool: 'get_community_roles', community: true },
   channel_access: { kind: 'look', tool: 'channel_access', community: true, channel: true },
   invite_links: { kind: 'look', tool: 'list_public_invites', community: true },
+  nicknames: { kind: 'look', tool: 'get_community_nicknames', community: true },
+  voice_state: { kind: 'look', tool: 'voice_state', args: () => ({}), noChat: true, everywhere: true },
+  voice_join: { kind: 'voice', tool: 'voice_join', community: true, channel: true },
+  voice_leave: { kind: 'voice', tool: 'voice_leave', args: () => ({}), noChat: true, anyone: true },
   invites: { kind: 'manage', tool: 'list_pending_invites', args: () => ({}), noChat: true, everywhere: true },
-  create_channel: { kind: 'manage', tool: 'create_channel', community: true, args: (a) => ({ name: String(a.name || ''), private: !!a.private }) },
+  create_channel: { kind: 'manage', tool: 'create_channel', community: true, args: (a) => ({ name: String(a.name || ''), private: !!a.private }),
+    // a view (voice, forum), a topic or a category: Vector 0.5.2's fuller create (her patch's create_channel_with)
+    fuller: (a) => (a.kind || a.view || a.topic || a.category_id ? { tool: 'create_channel_with', args: { ...(a.kind || a.view ? { view: VIEW(a.kind || a.view) } : {}), ...(a.topic ? { topic: String(a.topic) } : {}), ...(a.category_id ? { category_id: String(a.category_id) } : {}) } } : null) },
   rename_channel: { kind: 'manage', tool: 'rename_channel', community: true, channel: true, args: (a) => ({ name: String(a.name || '') }) },
+  edit_channel: { kind: 'manage', tool: 'edit_channel', community: true, channel: true, args: (a) => ({ ...(a.name ? { name: String(a.name) } : {}), ...(a.topic != null ? { topic: String(a.topic) } : {}), ...(a.kind || a.view ? { view: VIEW(a.kind || a.view) } : {}) }) },
+  nickname: { kind: 'manage', tool: 'set_community_nickname', community: true, args: (a) => ({ nickname: String(a.nick ?? a.nickname ?? '') }), self: true },
   grant_channel_access: { kind: 'manage', tool: 'grant_channel_access', community: true, channel: true, npub: true },
   edit_community: { kind: 'manage', tool: 'edit_community_metadata', community: true, args: (a) => ({ ...(a.name != null ? { name: String(a.name) } : {}), ...(a.description != null ? { description: String(a.description) } : {}) }) },
   grant_admin: { kind: 'manage', tool: 'grant_community_admin', community: true, npub: true },
@@ -78,7 +95,8 @@ const D = {
   react: { kind: 'msg', tool: 'react', args: (a, t) => ({ ...t, message_id: String(a.message_id || ''), emoji: String(a.emoji || '👍') }) },
   typing: { kind: 'msg', tool: 'send_typing', args: (a, t) => ({ ...t }) },
   edit: { kind: 'msg', tool: 'edit_message', args: (a, t) => ({ ...t, message_id: String(a.message_id || ''), content: String(a.text ?? '') }) },
-  delete: { kind: 'mod', tool: 'delete_message', args: (a, t) => ({ ...t, message_id: String(a.message_id || '') }) },
+  delete: { kind: 'msg', tool: 'delete_message', args: (a, t) => ({ ...t, message_id: String(a.message_id || ''), own_only: true }), notMine: 'hide' },
+  hide: { kind: 'mod', tool: 'delete_message', args: (a, t) => ({ ...t, message_id: String(a.message_id || ''), ...(a.reason ? { reason: String(a.reason) } : {}) }) },
   read: { kind: 'msg', tool: 'get_messages', args: (a, t, sc) => ({ ...t, limit: Math.min(Number(a.limit) || 20, sc && sc.role === 'public' ? 30 : 100) }) },
   profile: { kind: 'msg', tool: 'get_user', args: (a) => ({ user_id: String(a.user_id || a.to || '') }), noChat: true },
   send_file: { kind: 'msg', tool: 'send_file_bytes', file: true },
@@ -88,6 +106,10 @@ const D = {
   members: { kind: 'look', tool: 'list_members', guild: true, args: (a) => ({ limit: Number(a.limit) || 50 }) },
   permissions: { kind: 'look', tool: 'my_permissions', guild: true, args: (a) => (a.chat_id || a.to ? { chat_id: String(a.chat_id || a.to).replace(/^#/, '') } : {}) },
   structure: { kind: 'look', tool: 'get_structure', guild: true },
+  nicknames: { kind: 'look', tool: 'list_nicknames', guild: true },
+  voice_state: { kind: 'look', tool: 'voice_state', args: (a) => pick(a, ['guild_id']), noChat: true, everywhere: true },
+  voice_join: { kind: 'voice', tool: 'voice_join', chan: true },
+  voice_leave: { kind: 'voice', tool: 'voice_leave', args: (a) => pick(a, ['guild_id']), noChat: true, anyone: true },
   create_channel: { kind: 'manage', tool: 'create_channel', guild: true, args: (a) => pick(a, ['name', 'kind', 'category', 'topic', 'private', 'reason']) },
   create_category: { kind: 'manage', tool: 'create_category', guild: true, args: (a) => pick(a, ['name', 'reason']) },
   edit_channel: { kind: 'manage', tool: 'edit_channel', chan: true, args: (a) => pick(a, ['name', 'topic', 'slowmode', 'nsfw', 'category', 'reason']) },
@@ -110,10 +132,10 @@ const D = {
 };
 function pick(a, keys) { const o = {}; for (const k of keys) if (a[k] !== undefined && a[k] !== null && a[k] !== '') o[k] = a[k]; return o; }
 // reads: the bridge tools that only look (passed straight through; anything else goes through the host's checks)
-const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members'];
+const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members', 'get_community_nicknames', 'list_nicknames', 'voice_state'];
 
 const DEFS = {
-  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete, send or download files, read chats, see profiles; see your communities, their members and roles, and what you may do in each (capabilities); manage a community where your role allows (channels, private channel access, its name and description, admins, invites, kick, unban); play Mini Apps. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
+  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, invites, kick, unban), and take down a message someone else sent, as a moderator (hide); play Mini Apps. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
     {
       action: { type: 'string', enum: Object.keys(V) },
       to: { type: 'string', description: 'npub, channel id, "partner" or "here"' },
@@ -122,12 +144,14 @@ const DEFS = {
       community_id: { type: 'string', description: 'for community actions (defaults to the community of the chat you are in)' },
       channel_id: { type: 'string' }, npub: { type: 'string', description: 'the member or person acted on' },
       name: { type: 'string' }, description: { type: 'string' }, private: { type: 'boolean' }, token: { type: 'string' }, invite_url: { type: 'string' },
+      kind: { type: 'string', enum: ['text', 'voice', 'forum'], description: 'create_channel, edit_channel: what kind of channel' }, category_id: { type: 'string' },
+      nick: { type: 'string', description: 'nickname: the nickname in that community (empty clears it); npub "me" for your own' },
       about: { type: 'string' }, avatar: { type: 'string' }, banner: { type: 'string' },
       topic: { type: 'string' }, frame: { type: 'string' }, wait_ms: { type: 'number' },
       reason: { type: 'string', description: 'why: kept in the admin log and the go-ahead request' },
       tool: { type: 'string', description: 'raw: a vector-agent tool' }, args: { type: 'object' },
     }, ['action']),
-  discord: def('discord', 'Discord: you are a bot account there, with roles in some servers. Message people (DM by user id) and channels, reply, react, show typing, edit, delete, send or download files, read channels, look people up; see servers, channels, members, the structure (categories, channels, roles), and what your roles let you do (permissions); run a server where your roles allow (channels, categories, permission overwrites, roles, nicknames, pins, threads, timeouts, kicks, unbans). Heavy actions (ban, delete_channel, delete_role) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked. A plain answer in a Discord chat is already sent as a reply.',
+  discord: def('discord', 'Discord: you are a bot account there, with roles in some servers. Message people (DM by user id) and channels, reply, react, show typing, edit, delete your own messages, send or download files, read channels, look people up; see servers, channels, members, nicknames, the structure (categories, channels, roles), and what your roles let you do (permissions); join a voice channel (voice_join, present without audio), leave it, see who is in voice (voice_state); run a server where your roles allow (channels, categories, permission overwrites, roles, nicknames, pins, threads, timeouts, kicks, unbans), and take down a message someone else sent, as a moderator (hide). Heavy actions (ban, delete_channel, delete_role) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked. A plain answer in a Discord chat is already sent as a reply.',
     {
       action: { type: 'string', enum: Object.keys(D) },
       to: { type: 'string', description: 'channel id, user:ID (a DM), "partner" or "here"' },
@@ -291,7 +315,7 @@ function createBridgeTools(opts) {
   function gate(sc, bridge, kind, spec, where) {
     const role = sc ? sc.role : 'home';
     if (kind === 'raw') { if (role === 'home' || role === 'owner') return null; return 'raw is only for {{PERSON_NAME}} and your own chats.'; }
-    if (role === 'home' || role === 'owner') return null;
+    if (role === 'home' || role === 'owner' || spec.anyone) return null;
     if (spec.home) return 'That is only done from your own chats or by {{PERSON_NAME}}.';
     const here = sc.bridge === bridge;
     if (kind === 'msg') {
@@ -337,8 +361,16 @@ function createBridgeTools(opts) {
       record({ bridge, action: 'raw', tool: String(a.tool || ''), by: sc ? sc.role : 'home', from: who(sc), ok: true });
       return show(out);
     }
+    // a Vector channel acted on: channel_id, or for a voice channel "to" (her chat's own, with "here")
+    const toChan = a.to && /^here$/i.test(String(a.to)) ? (sc && sc.bridge === 'vector' ? String(sc.chat || '') : '') : String(a.to || '');
+    const chanArg = bridge === 'vector' && spec.channel ? String(a.channel_id || (spec.kind === 'voice' ? toChan : '')).replace(/^#/, '') : '';
     if (bridge === 'vector') {
-      if (spec.community) where.community = String(a.community_id || '') || (sc && sc.bridge === 'vector' ? await vecCommunityOf(sc.chat) : null);
+      if (spec.community) {
+        // the community a named channel is in is the one acted in (so a channel elsewhere is gated as elsewhere)
+        const of = chanArg ? await vecCommunityOf(chanArg).catch(() => null) : null;
+        where.community = String(a.community_id || '') || of || (sc && sc.bridge === 'vector' ? await vecCommunityOf(sc.chat) : null);
+        if (of && String(of) !== String(where.community)) throw new Error(`channel ${chanArg} is in another community (${of})`);
+      }
       if (spec.community && !where.community) throw new Error('which community? community_id (action "communities" lists them)');
       if (!spec.noChat && !spec.community) { target = chatTarget(bridge, a, sc); where.chat = target; where.community = await vecCommunityOf(target).catch(() => null); }
     } else {
@@ -361,8 +393,9 @@ function createBridgeTools(opts) {
     if (bridge === 'vector') {
       args = spec.args ? spec.args(a, target, sc, npubOf()) : {};
       if (spec.community) args.community_id = where.community;
-      if (spec.channel) { if (!a.channel_id) throw new Error('channel_id is needed'); args.channel_id = String(a.channel_id); }
+      if (spec.channel) { if (!chanArg) throw new Error('channel_id is needed'); args.channel_id = chanArg; }
       if (spec.npub) { if (!npubOf()) throw new Error('npub is needed: the member acted on'); args.npub = npubOf(); }
+      if (spec.self) { const n = npubOf(); args.npub = !n || /^(me|myself|self|mine|her|hers)$/i.test(n) ? String(await call('vector', 'my_npub', {})).trim() : n; }
     } else {
       args = spec.args ? spec.args(a, target && dcTo(target), sc) : {};
       if (spec.guild) args.guild_id = where.community;
@@ -376,19 +409,33 @@ function createBridgeTools(opts) {
     if (spec.save) {
       args = { ...(bridge === 'discord' ? dcTo(target) : {}), message_id: String(a.message_id || ''), index: Number(a.index) || 0 };
     }
+    let tool = spec.tool;
+    const fuller = spec.fuller && spec.fuller(a);
+    if (fuller) { tool = fuller.tool; args = { ...args, ...fuller.args }; }
     const summary = `${act.replace(/_/g, ' ')} on ${bridge}${where.community ? ` in ${where.community}` : ''}${args.npub || args.user_id ? ` (${args.npub || args.user_id})` : ''}${args.channel_id ? ` channel ${args.channel_id}` : ''}${args.role ? ` role ${args.role}` : ''}${bridge === 'discord' && spec.chan ? ` channel ${where.chat}` : ''}`;
 
-    if (spec.kind === 'heavy') return ask({ bridge, action: act, tool: spec.tool, args, summary, reason: a.reason ? String(a.reason).slice(0, 300) : '', by: sc ? sc.role : 'home', from: who(sc) });
+    if (spec.kind === 'heavy') return ask({ bridge, action: act, tool, args, summary, reason: a.reason ? String(a.reason).slice(0, 300) : '', by: sc ? sc.role : 'home', from: who(sc) });
 
-    const r = await call(bridge, spec.tool, args);
-    if (spec.kind === 'manage' || spec.kind === 'mod') record({ bridge, action: act, tool: spec.tool, args, by: sc ? sc.role : 'home', from: who(sc), initiative: !sc || sc.role === 'public' ? 'hers' : 'asked', ok: true });
+    let r;
+    try {
+      r = await call(bridge, tool, args);
+    } catch (e) {
+      // her delete, of a message that isn't hers: that is moderation (hide), gated again as such, and done only if allowed
+      if (!spec.notMine || !/not_mine/i.test(String((e && e.message) || e))) throw e;
+      const alt = table[spec.notMine]; const why2 = gate(sc, bridge, alt.kind, alt, where);
+      if (why2) { log('bridge.refused', { bridge, action: spec.notMine, role: sc ? sc.role : 'home' }); throw new Error(`That message isn't yours, and taking someone else's down is moderation. ${why2}`); }
+      act = spec.notMine; spec = alt; tool = alt.tool;
+      args = alt.args(a, bridge === 'vector' ? target : dcTo(target), sc);
+      r = await call(bridge, tool, args);
+    }
+    if (spec.kind === 'manage' || spec.kind === 'mod') record({ bridge, action: act, tool, args, by: sc ? sc.role : 'home', from: who(sc), initiative: !sc || sc.role === 'public' ? 'hers' : 'asked', ok: true });
     if (spec.save) {
       if (!r || !r.base64) throw new Error('the download didn\'t come');
       const vp = a.path ? String(a.path) : `/attachments/${bridge}/${new Date(now()).toISOString().slice(0, 10)}/${String(r.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
       opts.vault.write(vp, Buffer.from(r.base64, 'base64'));
       return `Saved ${r.name} (${Math.round((r.size || 0) / 1024)} KB) to ${vp}.`;
     }
-    if (bridge === 'vector' && /community|channel|admin/.test(spec.tool)) comms.at = 0; // a change: the communities are read again
+    if (bridge === 'vector' && /community|channel|admin/.test(tool)) comms.at = 0; // a change: the communities are read again
     return show(r);
   }
 

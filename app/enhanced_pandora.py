@@ -77,6 +77,8 @@ _o = '<script type="application/json" id="png-meta">'; assert s.count(_o) == 1, 
 _a = s.index(_o) + len(_o); _z = s.index('</script>', _a)
 s = s[:_a] + open(os.path.join(D, 'assets', 'pngtuber', 'faces.json'), encoding='utf-8').read().strip() + s[_z:]
 rep("toast(k === 'png' ? 'Jade is a PNGtuber now.' : 'Jade is Live2D now.', 'ok')", "toast(k === 'png' ? 'Pandora is a PNGtuber now.' : 'Pandora is Live2D now.', 'ok')")
+# her moods: while she works she looks mischievous, not cross (her faces have a mischief row where Jade's have mad)
+rep("thinking: 'shy', working: 'mad', happy: 'happy', error: 'sad' };", "thinking: 'shy', working: 'mischief', happy: 'happy', error: 'sad' };")
 
 # ---------- the switches Jade Vault has no box for ----------
 rep("""        <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told""", """        <label class="flex items-center gap-2 text-sm" for="sLookOn"><input type="checkbox" id="sLookOn" class="accent-emerald-400 w-4 h-4"> Let Pandora look at images and videos in the Atelier (look) and run models on this device: .tflite (litert) and .onnx (onnx)</label>

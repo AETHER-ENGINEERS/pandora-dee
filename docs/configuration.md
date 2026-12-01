@@ -58,7 +58,7 @@ Model dropdowns with more than eight entries (the header, Model provider, heartb
 
 ## Her avatar: PNGtuber or Live2D
 
-Config → App → companion → Avatar chooses between **Automatic** (the PNGtuber; Live2D when you customise her colours), **PNGtuber** and **Live2D**. The PNGtuber (from Jade Vault 2.29) is Pandora as she painted herself: her portrait, with five moods (neutral, happy, sad, cross, shy) of four frames each, blinking, breathing and a mouth that follows her voice. It is light and needs no WebGL. Recoloring her parts needs the Live2D model.
+Config → App → companion → Avatar chooses between **Automatic** (the PNGtuber; Live2D when you customise her colours), **PNGtuber** and **Live2D**. The PNGtuber (from Jade Vault 2.29) is Pandora as she painted herself: her portrait, with five moods (neutral, happy, sad, mischievous while she works, shy) of four frames each, blinking, breathing and a mouth that follows her voice. It is light and needs no WebGL. Recoloring her parts needs the Live2D model.
 
 ## Gemstone themes
 

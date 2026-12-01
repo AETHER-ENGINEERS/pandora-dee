@@ -19,6 +19,8 @@ namespace PandoraDee.Desktop
   pandora-dee [--profile <name>] [--host <address>] [--resident <id>]     open her window
   pandora-dee --profile <name> --host <address> [--resident <id>] --pair <PIN> [--device <name>]
                                        pair this profile with her host (the six-digit PIN it shows), then close
+  pandora-dee --profile <name> --host <address> [--resident <id>] --remember
+                                       remember her host, to pair in the window later
   pandora-dee --profile <name> --unpair         this device unpairs itself and forgets its key
   pandora-dee --profile <name> --say <text> --check [--chat <id>]
                                        say something to her with no window, and print her answer as JSON
@@ -33,7 +35,7 @@ namespace PandoraDee.Desktop
             Args = args ?? new string[0];
             if (Flag("help") || Flag("h")) { Console.Write(Usage); return 0; }
             if (Flag("version")) { Console.WriteLine(typeof(Program).Assembly.GetName().Version?.ToString(3)); return 0; }
-            if (Flag("find") || Flag("profiles") || Opt("pair") != null || Flag("unpair") || Flag("check"))
+            if (Flag("find") || Flag("profiles") || Opt("pair") != null || Flag("unpair") || Flag("check") || Flag("remember"))
             {
                 try { return Task.Run(Headless).GetAwaiter().GetResult(); }
                 catch (HostException e) { Console.Error.WriteLine(e.Message); return 3; }
@@ -60,6 +62,14 @@ namespace PandoraDee.Desktop
                 if (string.IsNullOrEmpty(host)) { Console.Error.WriteLine("Say which host: --host http://the-host:8741"); return 2; }
                 var where = await Talk.Pair(p, host, resident, Opt("pair"), Opt("device"));
                 Console.WriteLine(Json.Write(J.O("paired", true, "profile", p.Name, "host", p.Host, "resident", p.Resident, "name", p.ResidentName, "keyIn", where)));
+                return 0;
+            }
+            if (Flag("remember"))
+            {
+                // Setup, without a PIN: the window opens at pairing with her host filled in
+                if (Opt("host") != null && Opt("host") != p.Host) { KeyStore.Forget(p); p.Host = Opt("host"); }
+                if (Opt("resident") != null) p.Resident = Opt("resident");
+                p.Save();
                 return 0;
             }
             if (Flag("unpair")) { await Talk.Unpair(p); Console.WriteLine(Json.Write(J.O("paired", false, "profile", p.Name))); return 0; }

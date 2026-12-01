@@ -116,7 +116,13 @@ anything hidden (a name starting with a dot), nor anything through a link or out
 | `PUT /host/vault/file` `{ path, text, mtime? }` | Save it: `{ path, mtime, size }`. `mtime` is the note's time when it was read: if someone changed it since, 409 with its `mtime` now, and nothing is written. Without `mtime` it's a new note, and 409 if one is there already. Folders are made as needed. |
 | `GET /host/vault/search?q=words&limit=20` | `{ results: [{ path, link, snippet }] }`: her notes, ranked as her `notes_search` ranks them (words, or a `#tag`). |
 
+| `GET /host/vault/shown?path=/a/note.md` | `{ path, markdown, scripts, off?, mtime }`: the note as Read view shows it, its live scripts (```dataviewjs, ```jade-js, inline `` `$= expr` ``) run on the host and replaced by what they gave, as Markdown. With her `tplOn` setting off, the note as it is (`off: true`). |
+| `GET /host/vault/templates` | `{ on, dir, templates: [{ path, name }] }`: her templates folder (`/Templates` unless she set another). |
+| `POST /host/vault/template` `{ path, template }` or `{ path, text }` or `{ example: true }` | A template of hers rendered for the note at `path`, or the `<% %>` tags in `text` run for it: `{ text, cursor }` (`cursor`: where `tp.file.cursor()` was, or -1). Nothing is written. `example` puts her Atelier's example template in her folder: `{ path }`. A broken template is 422 with its error. |
+| `POST /host/vault/import` `{ files: [{ name, data }] }` | Notes from other apps (`data`: base64; 32 MB in all) into `/Imported`, beside a report: `{ leaves, trashed, skipped, into, apps, report }`. PDFs are left out on the host for now. |
+
 A save waits (409, saying why) while her things are being brought in, or while an Atelier window is writing her vault.
+Scripts and templates run in her shell's sandbox: read-only, no network, her tools only with her own setting (`tplTools`).
 
 ## Her settings
 

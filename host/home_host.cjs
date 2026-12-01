@@ -41,6 +41,8 @@ const { createEngines } = require('./engines.cjs');
 const { createAtelierTools } = require('./atelier_tools.cjs');
 const { createJournal } = require('./journal.cjs');
 const { createVaultApi, TEXT_MAX } = require('./vault_api.cjs');
+const { createTemplates } = require('./templates.cjs');
+const { createNotesImport, MAX_ALL: NOTES_IMPORT_MAX } = require('./notes_import.cjs');
 const { createAttach } = require('./attach.cjs');
 const { createHerTools } = require('./her_tools.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
@@ -426,6 +428,16 @@ function createResident(opts, shared) {
         send(res, 403, { error: "Settings can only be changed from the house's own network or the tailnet. This device is connected from elsewhere, so it can look but not change.", where: where.place });
         return true;
       };
+      // her live note scripts and templates (host/templates.cjs), and notes from other apps (host/notes_import.cjs)
+      if (p === '/host/vault/templates' || p === '/host/vault/template' || p === '/host/vault/shown' || p === '/host/vault/import') {
+        const tool = p === '/host/vault/import' ? notesImport : templates;
+        if (!tool) return send(res, 503, { error: 'Her Atelier’s page isn’t built on this host, so this isn’t here yet.' });
+        const r = p === '/host/vault/import'
+          ? await notesImport.handle(p, req.method, async () => JSON.parse((await readBody(req, Math.ceil(NOTES_IMPORT_MAX * 4 / 3) + 65536)) || '{}'))
+          : await templates.handle(p, req.method, url.searchParams, async () => JSON.parse((await readBody(req, TEXT_MAX * 2 + 65536)) || '{}'));
+        if (r) return send(res, r.status, r.body);
+        return send(res, 405, { error: 'Not that way.' });
+      }
       // her vault, for her windows (host/vault_api.cjs)
       const va = await vaultApi.handle(p, req.method, url.searchParams, async () => JSON.parse((await readBody(req, TEXT_MAX * 2 + 65536)) || '{}'), dev.name);
       if (va) return send(res, va.status, va.body);
@@ -832,6 +844,21 @@ function createResident(opts, shared) {
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
   });
+  // her live note scripts and her templates, for her windows' vault view (host/templates.cjs): her Atelier's own code,
+  // from her built page, in her shell's node sandbox
+  const templates = createTemplates({
+    root, notes: loop.notes, page: pageOf || undefined, log: event,
+    settings: () => state.lsAll().values.settings || {},
+    runNode: (o) => loop.shell().runNode(o),
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+  });
+  // notes from other apps (Google Keep, Samsung Notes, Apple Notes, Word, HTML), picked on a window (host/notes_import.cjs)
+  const notesImport = createNotesImport({
+    root, page: pageOf || undefined, log: event,
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+  });
   // a message's attachments (host/attach.cjs): saved in her vault, as her Atelier saves them
   const attach = createAttach({
     root, log: event,
@@ -1199,6 +1226,8 @@ function createResident(opts, shared) {
     return {
       resident: { id, name: displayName, hostShell }, nap: nap.state(), ...st, models: models.state(), brain: runtime ? runtime.brain : null,
       bridges: bridgeInfo(), waiting: runtime ? runtime.waiting().count : 0,
+      // her requests for the go-ahead, and what she did as an admin (host/bridge_tools.cjs)
+      approvals: bridgeTools.approvals(), adminLog: bridgeTools.adminLog(40),
       devices: devices.map(({ id: did, name, created, seenAt }) => ({ id: did, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
       atelier: (() => { const ss = store.get('sessions'), c = store.get('schedules'); return { chats: Array.isArray(ss) ? ss.length : 0, schedules: Array.isArray(c) ? c.length : 0 }; })(),
       imports: imports.records().slice(0, 5).map(({ id: iid, at, by, name, kind, undone }) => ({ id: iid, at, by, name, kind, undone })),
@@ -1222,6 +1251,13 @@ function createResident(opts, shared) {
       if (op === 'modelCheck') return runtime ? runtime.checkModel(by) : { ok: null, note: 'No runtime on this host.' };
       if (op === 'bridgeKey') { setBridgeToken(String(a.bridge || ''), typeof a.key === 'string' ? a.key.trim() : ''); return { ok: true, set: !!a.key, note: 'Restart the host for a bridge to use a new key.' }; }
       if (op === 'release') return { released: !!revoke(String(a.device || '')) };
+      // her person's go-ahead for a heavy admin move: on yes the host runs the stored request itself
+      if (op === 'approval') {
+        if (a.answer !== 'yes' && a.answer !== 'no') throw Object.assign(new Error('The answer is yes or no.'), { status: 400 });
+        const r = await bridgeTools.answer(String(a.id || ''), a.answer === 'yes', String(by || 'the keeper').slice(0, 60));
+        event('approval.answered', { id: String(a.id || '').slice(0, 12), answer: a.answer, via: 'harbor' });
+        return r;
+      }
       if (op === 'backupKey') {
         const f = path.join(stateDir, 'atelier-secrets.json'); const name = String(a.name || '');
         if (!['abToken', 'abPass'].includes(name)) throw Object.assign(new Error('Her backup server\u2019s token (abToken) or passphrase (abPass).'), { status: 400 });

@@ -273,6 +273,7 @@ function vecTarget(to) {
   if (!t || /^(here|this|current)$/i.test(t)) { if (cur?.vec?.chat_id) return cur.vec.chat_id; throw new Error('say who: to = an npub, a channel id, a name, or "partner"'); }
   if (/^(partner|owner|me|boss)$/i.test(t)) { if (!S.vecOwner) throw new Error('no npub is set for the person you work with (Config → Vector messenger)'); return S.vecOwner; }
   if (/^npub1/.test(t) || /^[0-9a-f]{16,}$/i.test(t)) return t;
+  if (VEC.chans[t] || VEC.names[t]) return t; // a channel or contact she already knows, by its id
   const lc = t.toLowerCase().replace(/^#/, '');
   for (const [id, n] of Object.entries(VEC.names)) if (String(n).toLowerCase() === lc) return id;
   for (const [id, c] of Object.entries(VEC.chans)) if (c.name?.toLowerCase() === lc || c.label.toLowerCase() === lc || `${c.name} ${c.community}`.toLowerCase() === lc) return id;

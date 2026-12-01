@@ -1,0 +1,194 @@
+// The home host, as her Android window sees it (host/API.md): pairing, her chats, a turn and its steps, her vault, her
+// switches, and the live stream. Plain java.net, so it runs on old Android and on a plain JVM (its tests) alike. One
+// HostApi talks to one resident. Settings changes use PUT, which the host takes as it takes PATCH (old Android's
+// HttpURLConnection has no PATCH).
+package ae.pandoradee.window.core;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class HostApi {
+    /** What the host said no with: its status (0: it didn't answer) and its plain words. */
+    public static final class HostException extends IOException {
+        public final int status;
+        public HostException(int status, String message) { super(message); this.status = status; }
+    }
+
+    /** A turn: running, done (reply), stopped, or failed (error, in plain words). */
+    public static final class Turn {
+        public String id, chat, state, reply, error; public int steps;
+        public boolean running() { return "running".equals(state); }
+        static Turn from(Object o) {
+            Turn t = new Turn();
+            t.id = Json.str(o, "turn", null); t.chat = Json.str(o, "chat", null); t.state = Json.str(o, "state", "failed");
+            t.steps = (int) Json.num(o, "steps", 0); t.reply = Json.str(o, "reply", null); t.error = Json.str(o, "error", null);
+            return t;
+        }
+    }
+
+    /** What the stream says changed (kind db, ls, xdc, show), or a drop (live false). */
+    public interface Watcher { void change(String kind, String key, String path); void live(boolean on); }
+
+    public final String base, resident;
+    public volatile String token;
+    /** This window's own id: its own changes don't come back to it on the stream. */
+    public final String page = UUID.randomUUID().toString().replace("-", "");
+
+    public HostApi(String baseUrl, String resident, String token) throws HostException {
+        String b = baseUrl == null ? "" : baseUrl.trim();
+        while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        if (!b.startsWith("http://") && !b.startsWith("https://")) throw new HostException(0, "The host's address is an http or https one, like http://the-host:8741.");
+        this.base = b; this.resident = resident == null ? "" : resident.trim(); this.token = token;
+    }
+
+    static String enc(String s) { try { return URLEncoder.encode(s == null ? "" : s, "UTF-8").replace("+", "%20"); } catch (IOException e) { return ""; } }
+    String at(String path) { return base + (resident.length() > 0 ? "/r/" + enc(resident) : "") + path; }
+
+    HttpURLConnection open(String method, String path, int readMs) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(at(path)).openConnection();
+        c.setRequestMethod(method);
+        c.setConnectTimeout(10000); c.setReadTimeout(readMs);
+        c.setUseCaches(false);
+        if (token != null && token.length() > 0) c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("X-Page", page);
+        return c;
+    }
+
+    static String readAll(InputStream in) throws IOException {
+        if (in == null) return "";
+        ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+        try { while ((n = in.read(buf)) > 0) out.write(buf, 0, n); } finally { in.close(); }
+        return new String(out.toByteArray(), "UTF-8");
+    }
+
+    Object send(String method, String path, Object body, int readMs) throws HostException {
+        HttpURLConnection c = null;
+        int status; String text;
+        try {
+            c = open(method, path, readMs);
+            if (body != null) {
+                byte[] b = Json.write(body).getBytes("UTF-8");
+                c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                c.setFixedLengthStreamingMode(b.length);
+                OutputStream os = c.getOutputStream(); os.write(b); os.close();
+            }
+            status = c.getResponseCode();
+            text = readAll(status >= 400 ? c.getErrorStream() : c.getInputStream());
+        } catch (IOException e) {
+            throw new HostException(0, "The host didn't answer at that address.");
+        } finally { if (c != null) c.disconnect(); }
+        Object o = null; try { o = Json.parse(text); } catch (RuntimeException e) { o = null; }
+        if (status >= 400) {
+            String why = Json.str(o, "error", null);
+            throw new HostException(status, why != null ? why : status == 401 ? "This device isn't paired with her (or was released): pair it again." : "The host said no (" + status + ").");
+        }
+        return o;
+    }
+    Object send(String method, String path, Object body) throws HostException { return send(method, path, body, 60000); }
+
+    // ---- pairing ----
+    /** Who she is, and whether this device is paired: { id, name, paired }. */
+    public Map<String, Object> hello() throws HostException {
+        Object o = send("GET", "/host/hello", null);
+        if (!"pandora-dee-host".equals(Json.str(o, "app", null))) throw new HostException(0, "That address answers, but it isn't a Pandora Dee home host.");
+        Object r = Json.get(o, "resident");
+        return Json.o("id", Json.str(r, "id", ""), "name", Json.str(r, "name", ""), "paired", Json.bool(o, "paired", false));
+    }
+    /** Pair this device with the six-digit PIN the host shows; keeps the key it gets, and returns it. */
+    public String pair(String pin, String deviceName) throws HostException {
+        Object o = send("POST", "/host/pair", Json.o("pin", pin == null ? "" : pin.trim(), "name", deviceName));
+        String t = Json.str(o, "token", null);
+        if (t == null) throw new HostException(0, "The host paired nothing.");
+        token = t; return t;
+    }
+    /** This device unpairs itself: its key stops working. */
+    public void unpair() throws HostException { send("DELETE", "/host/pair", null); token = null; }
+
+    // ---- her chats ----
+    /** Her chat list, newest first: [{ id, title, updated }]. */
+    public List<Object> chats() throws HostException { return Json.list(send("GET", "/host/state/db/sessions", null), "value"); }
+    /** One chat: { id, title, messages } (null when it's gone). */
+    public Map<String, Object> chat(String id) throws HostException { return Json.obj(send("GET", "/host/state/db/session:" + enc(id), null), "value"); }
+    public Turn say(String text, String chat) throws HostException { return Turn.from(send("POST", "/host/chat", Json.o("text", text, "chat", chat))); }
+    /** The turn; with waitMs, once it has more than seenSteps steps, or ends. */
+    public Turn turn(String id, int waitMs, int seenSteps) throws HostException {
+        return Turn.from(send("GET", "/host/chat/turn/" + enc(id) + "?wait=" + waitMs + "&steps=" + seenSteps, null, waitMs + 30000));
+    }
+    public Turn stop(String id) throws HostException { return Turn.from(send("POST", "/host/chat/turn/" + enc(id) + "/stop", Json.o())); }
+    public Turn retry(String chat) throws HostException { return Turn.from(send("POST", "/host/chat/" + enc(chat) + "/retry", Json.o())); }
+    public Turn edit(String chat, int at, String text) throws HostException { return Turn.from(send("POST", "/host/chat/" + enc(chat) + "/edit", Json.o("at", at, "text", text))); }
+    public String branch(String chat, int upto) throws HostException { return Json.str(send("POST", "/host/chat/" + enc(chat) + "/branch", Json.o("upto", upto)), "chat", null); }
+    public void rename(String chat, String title) throws HostException { send("PUT", "/host/chat/" + enc(chat), Json.o("title", title)); }
+    public void delete(String chat) throws HostException { send("DELETE", "/host/chat/" + enc(chat), null); }
+
+    /** Follow a turn to its end, asking the way an old device does (a long poll). */
+    public Turn follow(Turn t) throws HostException {
+        int seen = t.steps;
+        while (t.running()) { t = turn(t.id, 25000, seen); seen = t.steps; }
+        return t;
+    }
+
+    // ---- her vault ----
+    public List<Object> vaultList(String path) throws HostException { return Json.list(send("GET", "/host/vault/list?path=" + enc(path), null), "items"); }
+    public Map<String, Object> vaultRead(String path) throws HostException { Object o = send("GET", "/host/vault/file?path=" + enc(path), null); return o instanceof Map ? Json.o("path", Json.str(o, "path", path), "text", Json.str(o, "text", ""), "mtime", Json.num(o, "mtime", 0)) : null; }
+    /** Save a note; mtime is its time when read (null: a new one). 409 when someone changed it since. Returns its new time. */
+    public double vaultWrite(String path, String text, Double mtime) throws HostException { return Json.num(send("PUT", "/host/vault/file", Json.o("path", path, "text", text, "mtime", mtime)), "mtime", 0); }
+    public List<Object> vaultSearch(String q) throws HostException { return Json.list(send("GET", "/host/vault/search?q=" + enc(q) + "&limit=20", null), "results"); }
+
+    // ---- her switches ----
+    /** How she is on the host: { switches: { id: { name, wanted, on, why } }, you: { mayChange, place }, napping, … }. */
+    public Object status() throws HostException { return send("GET", "/host/status", null); }
+    public void setSwitch(String id, boolean on) throws HostException { send("PUT", "/host/settings", Json.o("switches", Json.o(id, on))); }
+    public void resume() throws HostException { send("POST", "/host/switches/resume", Json.o()); }
+
+    // ---- the live stream ----
+    /** Watch what changes until the thread is interrupted or stop() says so; opened again whenever it drops. */
+    public void watch(Watcher w, java.util.concurrent.atomic.AtomicBoolean stop) throws HostException {
+        int wait = 1000;
+        while (!stop.get()) {
+            HttpURLConnection c = null;
+            try {
+                c = open("GET", "/host/state/stream", 60000);
+                int st = c.getResponseCode();
+                if (st == 401) throw new HostException(401, "This device isn't paired with her (or was released): pair it again.");
+                if (st >= 400) throw new IOException("no stream");
+                BufferedReader rd = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                w.live(true); wait = 1000;
+                String line;
+                while (!stop.get() && (line = rd.readLine()) != null) {
+                    if (line.length() < 3) continue; // {} heartbeats
+                    Object o; try { o = Json.parse(line); } catch (RuntimeException e) { continue; }
+                    String kind = Json.str(o, "kind", null); if (kind == null) continue;
+                    w.change(kind, Json.str(o, "key", null), Json.str(o, "path", null));
+                }
+            } catch (HostException e) {
+                w.live(false); throw e;
+            } catch (IOException e) {
+                /* dropped: open it again below */
+            } finally { if (c != null) c.disconnect(); }
+            if (stop.get()) return;
+            w.live(false);
+            try { Thread.sleep(wait); } catch (InterruptedException e) { return; }
+            wait = Math.min(wait * 2, 30000);
+            w.change("db", "sessions", null);
+        }
+    }
+
+    /** Titles from a chat list, for checks. */
+    public static List<String> titles(List<Object> chats) {
+        List<String> r = new ArrayList<String>();
+        for (Object c : chats) r.add(Json.str(c, "title", "A chat"));
+        return r;
+    }
+}

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Her window on Linux and macOS: a native client of her home host (host/API.md), drawn by Avalonia with the
+       system's own fonts, no web view. One codebase for both (and it runs on Windows too, though the WPF window is the
+       one for Windows). Its program file is "pandora-dee"; Setup (setup.sh) installs one per resident. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>PandoraDee.Desktop</RootNamespace>
+    <AssemblyName>pandora-dee</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\..\VERSION').Trim())</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PandoraDee.Desktop.Core\PandoraDee.Desktop.Core.csproj" />
+  </ItemGroup>
+</Project>

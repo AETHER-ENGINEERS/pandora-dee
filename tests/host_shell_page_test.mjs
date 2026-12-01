@@ -28,6 +28,7 @@ try {
   const small = {}; const state = { lsAll: () => ({ values: small }), lsSet: (k, v) => { small[k] = v; }, dbGet: () => ({ value: null }) };
   const asked = [];
   const loop = createLoop({
+    fetch: async () => { throw new Error('no network in this test'); }, // her Python's first fetch, offline here
     root: home, state, page: process.env.JV_WEB, isHers: (vp) => /^\/Pandora\/keys(\/|$)/i.test(vp), mayWrite: () => null,
     chat: async (role, req) => { asked.push(req); const q = String(req.messages.at(-1).content); return { content: /JSON/.test(JSON.stringify(req.messages)) ? '{"choice": "shade", "confidence": 0.9, "reason": "ferns"}' : `You asked: ${q}` }; },
   });
@@ -93,7 +94,7 @@ try {
   r = await B('crontab -l');
   ok(/your schedule tool/.test(r) && /code 1/.test(r), 'crontab says where her schedules are on the host');
   r = await B('python -c "print(1)"');
-  ok(/python: not on the host yet/.test(r) && /code 127/.test(r), 'python says plainly it isn\'t on the host yet');
+  ok(/python: could not download MicroPython 1\.27\.0/.test(r) && /needs internet once/.test(r) && /code 1\b/.test(r), 'python is there (her Atelier\'s MicroPython): offline before its first fetch, it says so plainly (host_atelier_tools_test runs it)');
 
   // ---------- without her built page ----------
   const old = createShell({ root: home, notes: createNotes({ root: home, herDir: () => 'Pandora' }), page: false, isHers: (vp) => /^\/Pandora\/keys(\/|$)/i.test(vp) });

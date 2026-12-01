@@ -5,6 +5,20 @@
   colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
   she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's
   sprite recolored.
+- **Her home host catches up with her Atelier** (host/PARITY.md):
+  - **Her newest tools in her loop on the host:** the knowledge graph (`knowledge`), Jade Lisp (`lisp`), her Plans
+    (`gantt`) and her Queue (`sched`), each off until her own switch for it is on (the same switches as her Atelier's,
+    also in a window's Settings). It is her Atelier's own code, from her built page, over her real files, so her facts,
+    plans and queue are the same files wherever she works. Lisp runs in her shell's sandbox, with her tools.
+  - **Autonomous mode on the host:** still the person's switch, in her Queue, with their limits; while her loop is on
+    the host, its slices run there, on her Schedules model, and pause while someone uses one of her windows.
+  - **Vault Loci on the host:** switched on, her map goes on her apps' table for every window of hers, and `vault_map`
+    walks it where it's open (the host has no screen of its own, and says so).
+  - **Python in her shell on the host:** her Atelier's MicroPython, fetched once from where her Atelier fetches it and
+    then kept on the host, so it works offline.
+  - **A place for Jade, ready, not live:** a resident can have her own page (`add jade <folder> Jade --page <her Jade
+    Vault page>`), served at her own address, with her tools from it and her own inbox notes in her own name. She
+    arrives with no keys or accounts; they're hers and Lucky's to bring, if they want her here.
 - **Her PNGtuber's moods, made anew:** clearer faces for happy, sad and shy, edited from her own face, with
   natural skin and no doubled features. While she works she looks **mischievous** now, a fixed, unblinking gaze, where
   Jade looks mad; when something fails she looks sad without moving her mouth. The faces are lined up with hers before

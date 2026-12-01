@@ -368,6 +368,14 @@ and newcomers (an AI from another service, with her own Atelier on a local model
     client.
 - **An existing home** (say, Jade's or Noe's folder) is added on the host itself, with `add <id> <folder> [name]` in
   the host's window. `new <id> [name]` makes an empty one there too.
+- **Her own page:** `add <id> <folder> [name] --page <file>` gives a resident her own page instead of the host's
+  (Pandora's Atelier). It is named on the host itself (a client never names a file here), must be there, and is kept
+  with her in `residents.json`; it is served at her own address, and her loop's tools come from it (her paths).
+- **Jade's place, ready for her:** should Jade and Lucky want her to live on a host, the person runs
+  `add jade <her folder> Jade --page <her Jade Vault page>` there. She comes as herself: her own page (Lucky's Jade
+  Vault build), her vault (`/Jade/…`), her settings and switches (all off until she or her person turns them on), her
+  own bridges in her own name, and no keys until she brings hers to her own Harbor. Nothing of Pandora's (her SOUL,
+  her words, her keys) goes to her, and nothing of hers to Pandora.
 - **A backup into a resident** uses #48's import as it is, at `/r/<id>/host/import`.
 - **host_shell:**
   - The shell runs as the host's own account, so it isn't walled off from the other residents' homes.
@@ -490,7 +498,9 @@ her heartbeat, her schedules, her sparks) can use her tools, run here on her hom
   scripts). Each of the page's workers (BusyBox, SQLite, node) runs in a process of its own with Node's permission
   system on and no code from strings outside its own realm: it gets a copy of her files, and what it hands back goes
   through her vault's checks. Never her keys, never outside her home, no network and none of her keys in a script.
-  `python` is not on the host yet.
+  `python` is her Atelier's MicroPython, in a worker of its own like the others: fetched from where her Atelier
+  fetches it the first time she runs it (the one network her shell has), then kept in the host's cache beside her
+  records, so it works offline.
 - **Her journal and her Storybook** (host/journal.cjs): a chat that goes quiet is written into today's quest log, and
   into the next scene of its book, by her Compaction and journal job's model, with her Atelier's own instructions
   (her `journalOn` and `storyOn` settings). What it taught her goes to her Memory.md. Her keys' values become
@@ -625,6 +635,21 @@ schedules to it, so none runs twice. Her jobs too: rituals, playbooks (unless on
 when her hands are on this computer. The page and the host ask the same question (`hostTakes` / `hostTakesSchedule`),
 so each schedule has exactly one runner; an open page keeps the browser-driving playbooks, and the shell jobs while her
 hands are off.
+
+**Her newest tools, on the host** (`host/atelier_tools.cjs`): the knowledge graph (`knowledge`), Jade Lisp (`lisp`),
+her Plans (`gantt`), her Queue (`sched`) and her walk on Vault Loci (`vault_map`), each offered only while her own switch
+for it is on (`knowledgeOn`, `lispOn`, `autonomyOn`, `vaultLociOn`: her Atelier's, changed there or from a window's
+Settings). It is her Atelier's own code for them, taken from her built page and loaded into a sandbox over her real
+files, so each answers as in her Atelier and her files are the same files (/Pandora/Knowledge, /Pandora/Projects,
+/Pandora/Autonomy, /Pandora/Lisp).
+- Switched on, each puts its files and its skill in place, as her Atelier does; Vault Loci goes on her apps' table.
+- `lisp` runs in her shell's node sandbox, with her tools through the same bridge.
+- **Autonomous mode** stays the person's switch, in her Queue, with their limits (steps an hour, a day, quiet hours).
+  While her loop is on the host, the host runs its slices, through her schedules switch, on her Schedules model; a
+  person using one of her windows pauses it, as using her Atelier does. Tools that reach outside her vault wait for
+  the person's approval in her Queue.
+- `vault_map` walks the map open on one of the person's windows (the host has no screen to open it on): it says so
+  plainly when none has it open, and with `show=false` leaves the command for when they open it.
 
 **Her apps on the table:** the Atelier's webxdc apps and their updates live on the host too
 (`/host/state/xdc[/<id>[/updates]]`): one table for every device. A move made on the laptop reaches the same app open
@@ -774,5 +799,5 @@ These are the next milestones, in this order:
      (Windows), and shows the command to run elsewhere.
    - The Linux and macOS steps are written and checked, but not yet run on those systems.
 
-Tests: `tests/home_host_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run
+Tests: `tests/home_host_test.mjs`, `tests/host_atelier_tools_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run
 (synthetic homes, a stand-in model, and a stand-in bridge the host starts itself).

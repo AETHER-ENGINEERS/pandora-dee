@@ -128,8 +128,8 @@ Read from anywhere; changed only from the house's own network or the tailnet (40
 | `PATCH /host/settings` `{ switches: { <switch>: true \| false } }` | Turn one of her switches on or off: `loop`, `heartbeat`, `schedules`, `sparks`, `receive`, `send` |
 | `POST /host/switches/resume` | Turn back on every switch the host turned off (after a nap, or her model going away) |
 | `POST /host/model/check` | Try her model again: `{ ok }` |
-| `GET /host/her/settings` | The settings of hers that the host uses, with her Atelier's defaults where she hasn't set one: `{ settings: { journalOn, storyOn, toolRouter, embedOn, embedModel, embedHost, compactAuto, compactPct, engine }, mayChange }` |
-| `PATCH /host/her/settings` `{ <key>: <value>, … }` | Change some of those. Each is checked (`toolRouter`: off, auto or on; `compactPct`: 50 to 95; `engine`: auto, js or wasm; `embedHost`: an http or https address, or empty); one bad value and nothing in that change is kept. The rest of her settings are left as they are. |
+| `GET /host/her/settings` | The settings of hers that the host uses, with her Atelier's defaults where she hasn't set one: `{ settings: { journalOn, storyOn, toolRouter, embedOn, embedModel, embedHost, compactAuto, compactPct, engine, knowledgeOn, lispOn, autonomyOn, vaultLociOn }, mayChange }`. The last four are her Atelier's switches for her newest tools (each off until switched on): the knowledge graph, Jade Lisp, the Queue and Plans, and Vault Loci |
+| `PATCH /host/her/settings` `{ <key>: <value>, … }` | Change some of those. Each is checked (`toolRouter`: off, auto or on; the switches: true or false; `compactPct`: 50 to 95; `engine`: auto, js or wasm; `embedHost`: an http or https address, or empty); one bad value and nothing in that change is kept. The rest of her settings are left as they are. |
 
 Her models, their providers and their keys are changed in the Harbor, at the host.
 

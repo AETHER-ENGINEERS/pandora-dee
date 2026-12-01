@@ -38,6 +38,7 @@ const { createLoop } = require('./loop.cjs');
 const { createSteer } = require('./steer.cjs');
 const { createMcp } = require('./mcp_client.cjs');
 const { createEngines } = require('./engines.cjs');
+const { createAtelierTools } = require('./atelier_tools.cjs');
 const { createJournal } = require('./journal.cjs');
 const { createVaultApi, TEXT_MAX } = require('./vault_api.cjs');
 const { createAttach } = require('./attach.cjs');
@@ -69,6 +70,11 @@ const HER_SETTINGS = {
   compactAuto: { dflt: true, check: bool, says: 'true or false' },
   compactPct: { dflt: 85, check: (v) => (Number.isInteger(v) && v >= 50 && v <= 95 ? v : undefined), says: 'a whole number from 50 to 95' },
   engine: { dflt: 'auto', check: (v) => (['auto', 'js', 'wasm'].includes(v) ? v : undefined), says: 'auto, js or wasm' },
+  // her Atelier's newest switches (Jade Vault 2.24 to 2.26), each off until switched on: her tools in her loop here too
+  knowledgeOn: { dflt: false, check: bool, says: 'true or false' },
+  lispOn: { dflt: false, check: bool, says: 'true or false' },
+  autonomyOn: { dflt: false, check: bool, says: 'true or false' },
+  vaultLociOn: { dflt: false, check: bool, says: 'true or false' },
 };
 const WRITES = new Set(['put', 'mkdir', 'del', 'move', 'touch', 'clear', 'useShared']);
 
@@ -132,6 +138,8 @@ function createResident(opts, shared) {
   const stateDir = path.resolve(opts.state || path.join(path.dirname(root), path.basename(root) + ' (host)'));
   fs.mkdirSync(stateDir, { recursive: true });
   const id = opts.id || 'home';
+  // her own page (a resident who isn't Pandora has her own: Jade's is her Jade Vault page), else the host's
+  const pageOf = opts.page ? path.resolve(opts.page) : shared.page ? path.resolve(shared.page) : null;
   const displayName = opts.name || id;
   let hostShell = opts.hostShell !== false;
   const devFile = path.join(stateDir, 'devices.json');
@@ -375,7 +383,7 @@ function createResident(opts, shared) {
   /** Another website asking through a visitor's browser: never. (Programs and the host's own pages are fine.) */
   const fromElsewhere = (req) => { const s = String(req.headers['sec-fetch-site'] || ''); return s && s !== 'same-origin' && s !== 'none'; };
 
-  const pageFile = shared.page ? path.resolve(shared.page) : null;
+  const pageFile = pageOf;
   function pageHtml() {
     const html = fs.readFileSync(pageFile, 'utf8');
     const tag = '<script src="/host/bridge.js"></script>';
@@ -772,11 +780,12 @@ function createResident(opts, shared) {
   // her windows watching now (the state stream): open_note shows a note on each of them
   const showers = new Set();
   const people = createPeople({ root, settings: () => state.lsAll().values.settings || {} });
+  let atelier = null; // her Atelier's newest tools (made below, once her loop is)
   const loop = createLoop({
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
     devices: () => visiting.defs().map((def) => ({ def, run: (a, ctx) => visiting.call(def.function.name, a, ctx) })),
     // names, not ranks: {{PERSON_NAME}} and the other labels filled in on the way to her model (host/people.cjs)
-    root, chat: (role, req) => models.chat(role, people.fillRequest(req)), state,
+    root, chat: (role, req) => models.chat(role, people.fillRequest(req)), state, fetch: opts.fetch,
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
       : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
@@ -792,7 +801,9 @@ function createResident(opts, shared) {
     // open_note: the note, on every window of hers that's watching → how many
     show: (s) => { for (const f of showers) { try { f({ kind: 'show', ...s }); } catch { /* that one has gone */ } } return showers.size; },
     // her Atelier's built page, where her current shell comes from (host/shell.cjs)
-    page: shared.page ? path.resolve(shared.page) : undefined,
+    page: pageOf || undefined,
+    // her verify mode's line, while her knowledge graph is on (host/atelier_tools.cjs)
+    systemExtra: () => (atelier ? atelier.promptExtra() : ''),
     // her context guard learns each model's real limit: which model a job's request goes to first
     ctxKey: (role) => { try { const ro = (models.state().roles || {})[role] || {}; return ro.provider ? `${ro.provider}:${ro.model || ''}` : role; } catch { return role; } },
     secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },
@@ -922,6 +933,7 @@ function createResident(opts, shared) {
       }
     })();
     event('chat.turn', { chat: t.chat, device: who });
+    if (atelier) atelier.touch(); // the person is using her: autonomous mode waits, as in her Atelier
     return { status: 202, body: turnView(t) };
   }
   /** A branch of a chat: a new chat with its first messages (upto of them), to go on from there another way. A tool's
@@ -1016,6 +1028,26 @@ function createResident(opts, shared) {
   visiting.local({ name: 'this host', tools: () => (browserSettings().on ? [{ type: 'function', function: hostBrowser.def() }] : []), run: (tool, a) => hostBrowser.tool(a) });
   const ENGINE_TOOLS = { playbook: (a) => engines.playbookTool(a), ritual: (a) => engines.flowTool(a), think: (a) => engines.think(a), curiosity: (a) => engines.curiosity(a), backup: (a) => engines.backup(a) };
   loop.addTools(engines.toolDefs().map((def) => ({ def, run: ENGINE_TOOLS[def.function.name] || ((a) => engines.flowTool(a)) })));
+  // her Atelier's newest tools (host/atelier_tools.cjs): the knowledge graph, Jade Lisp, her Plans and her Queue, and
+  // her walk on Vault Loci, each offered only while her own switch for it is on
+  atelier = createAtelierTools({
+    root, state, page: pageOf || undefined, name: displayName,
+    settings: () => state.lsAll().values.settings || {},
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.' : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    tools: () => loop.allToolDefs(),
+    callTool: (name, a) => loop.callTool(name, a, { why: 'autonomy', scope: { role: 'owner' } }),
+    chat: (role, req) => models.chat(role, people.fillRequest(req)),
+    runNode: (o) => loop.shell().runNode(o),
+    runShellLine: async (command, o = {}) => {
+      if (!hostShell) throw new Error('a shell task needs her hands on this computer (host_shell)');
+      const r = await runShell({ command: String(command || ''), cwd: '/', timeout: o.timeoutMs ? Math.round(o.timeoutMs / 1000) : undefined });
+      return { code: r.code, out: r.stdout || '', err: r.stderr || '' };
+    },
+    runRitual: (n, input, o) => engines.runRitual(n, input, o), runPlaybook: (n, vars, via) => engines.runPlaybook(n, vars, via),
+    log: event, trace,
+  });
+  if (atelier) loop.addTools(atelier.tools);
   // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));
   // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
@@ -1025,6 +1057,7 @@ function createResident(opts, shared) {
     call: (b, t, a) => { if (!runtime) throw new Error('Her bridges are not running yet.'); return runtime.clientCall(b, t, a); },
     has: (b) => !!(runtime && runtime.bridgeNames && runtime.bridgeNames().includes(b)),
     settings: () => state.lsAll().values.settings || {}, dir: stateDir, log: event, trace, name: displayName,
+    herDir: () => ['Pandora', 'Jade'].find((d) => fs.existsSync(path.join(root, d))) || 'Pandora',
     vault: {
       read: (vp) => fs.readFileSync(vaultFile(vp)),
       write: (vp, bytes) => { const f = vaultFile(vp); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, bytes); },
@@ -1052,6 +1085,17 @@ function createResident(opts, shared) {
   }
   /** Her scheduled backup (her Atelier's own, to her backup server), while her loop is here. */
   async function herBackup() { if (!runtime || runtime.brain !== 'host') return; try { await engines.backupTick(); } catch { event('her.backup.tick.failed', {}); } }
+  /** Her Atelier's newest switches put in place (their files and skills), and a step of autonomous mode when it's
+   *  due: the Queue switched on, the person's own autonomous-mode switch on, within their limits, through her
+   *  schedules switch, while her loop is here. */
+  let autonomyBusy = false;
+  async function herAutonomy() {
+    if (!runtime || runtime.brain !== 'host' || !atelier || autonomyBusy) return null;
+    atelier.applySwitches();
+    if (!settings.on('schedules')) return null;
+    autonomyBusy = true;
+    try { return await atelier.autonomyTick(); } catch { event('her.autonomy.failed', {}); return null; } finally { autonomyBusy = false; }
+  }
   const isJob = (x) => x && (x.kind === 'shell' || x.kind === 'flow' || x.kind === 'playbook');
   const newId = () => crypto.randomBytes(5).toString('hex');
   /** Write a schedule's run as a chat every device sees (a new one each time, or the same one with chat 'same'). */
@@ -1210,13 +1254,14 @@ function createResident(opts, shared) {
       runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
       if (runtime.brain === 'host') {
         rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
-        rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000)];
+        rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000), setInterval(herAutonomy, o.autonomyMs || 5000)];
       }
       return runtime;
     },
     /** Her own schedules, now (for tests and the host window). */
     herSchedules: () => herSchedules(),
-    herRituals: () => herRituals(), herCuriosity: (o) => herCuriosity(o), herBackup: () => herBackup(),
+    herRituals: () => herRituals(), herCuriosity: (o) => herCuriosity(o), herBackup: () => herBackup(), herAutonomy: () => herAutonomy(),
+    atelier: () => atelier,
     engines: () => engines,
     loop: () => loop,
     journal: () => journal,
@@ -1266,7 +1311,7 @@ function createHomeHost(opts) {
   const front = opts.front && opts.front.key ? opts.front : null;
   const pins = front ? separate.remotePins({ frontPort: front.port, id: opts.id || 'home', key: front.key }) : createPins((k) => first && first.event(k));
   const shared = { pins, say: opts.log || (() => {}), trustNets: Array.isArray(opts.trustNets) ? opts.trustNets.map(String) : [], page: opts.page, many: () => residents.size > 1 };
-  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs };
+  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs, fetch: opts.fetch };
   first = createResident({ ...common, root: opts.root, state: opts.state, id: opts.id || 'home', name: opts.name, hostShell: opts.hostShell }, shared);
   residents.set(first.id, first);
   const homes = opts.homes ? path.resolve(opts.homes) : null;
@@ -1287,8 +1332,9 @@ function createHomeHost(opts) {
   const stateOf = (e) => e.state || path.join(path.dirname(path.resolve(e.root)), path.basename(path.resolve(e.root)) + ' (host)');
 
   /** What her own process is told: the page, the shell, her port, and where the front is. */
+  const pageFor = (e) => (e.page ? path.resolve(e.page) : opts.page ? path.resolve(opts.page) : null); // hers, else the host's
   const configFor = (e) => separate.writeResidentConfig({ ...e, state: stateOf(e) }, {
-    page: opts.page ? path.resolve(opts.page) : null, shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs,
+    page: pageFor(e), shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs,
     trustNets: shared.trustNets, frontPort: basePort, listen: opts.listen || '127.0.0.1', brain: opts.brain,
   });
 
@@ -1321,7 +1367,7 @@ function createHomeHost(opts) {
     const dir = path.join(first.stateDir, 'services', e.id);
     return services().writePlan(dir, services().plan({
       entry: { ...e, state: stateOf(e), root: path.resolve(e.root) }, configFile: path.join(stateOf(e), 'resident.json'),
-      page: opts.page ? path.resolve(opts.page) : null, dir, access: e.access || defaultAccess,
+      page: pageFor(e), dir, access: e.access || defaultAccess,
       // kept out: the host's own records (its keys to each resident), and the homes and records of residents who
       // aren't walled services themselves (a service resident's are already hers alone)
       walls: [first.stateDir, path.resolve(first.root), ...reg.filter((x) => x.id !== e.id && x.run !== 'service' && x.root).flatMap((x) => [path.resolve(x.root), stateOf(x)])],
@@ -1356,7 +1402,7 @@ function createHomeHost(opts) {
    * run: 'inside' (in the host's own process, as before), 'process' (her own process, the host's account), or
    * 'service' (her own service under her own identity: the person installs it as admin; see services.cjs).
    */
-  function addResident({ id, name, root, hostShell, local = false, run, access } = {}, by = 'the host') {
+  function addResident({ id, name, root, hostShell, local = false, run, access, page } = {}, by = 'the host') {
     id = String(id || '').trim().toLowerCase();
     run = separate.RUNS.includes(run) ? run : defaultRun;
     let home;
@@ -1374,6 +1420,8 @@ function createHomeHost(opts) {
       hostShell: run === 'service' ? hostShell !== false : local ? hostShell !== false : false,
       run, created: new Date().toISOString(), by: cleanName(by) || 'a device',
     };
+    // her own page (Jade's Jade Vault page, say), named on the host itself: a client never names a file here
+    if (local && page) { const pf = path.resolve(String(page)); if (!fs.existsSync(pf)) throw fail(400, `There is no page at ${pf}.`); entry.page = pf; }
     if (run === 'service') entry.access = ACCESS.includes(access) ? access : defaultAccess;
     let r;
     if (run === 'inside') { r = createResident({ ...common, ...entry }, shared); entry.state = r.stateDir; }

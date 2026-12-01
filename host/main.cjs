@@ -7,7 +7,7 @@
 //                      [--run inside|process|service (where new residents run; default inside)]
 //                      [--access person|doorstep (a service resident's home: hers and yours, or hers and a doorstep)]
 // Typed into the host's window while it runs:  pin (a new PIN) · devices · revoke <name or id> · residents ·
-//   new <id> [name] (an empty home in --homes) · add <id> <folder> [name] (an existing home, with host_shell) ·
+//   new <id> [name] (an empty home in --homes) · add <id> <folder> [name] [--page <her own page>] (an existing home, with host_shell) ·
 //   shell <id> on|off (host_shell for a resident beyond the first) · run <id> inside|process|service (move her) ·
 //   service <id> (her service's install and remove steps, again) · access <id> person|doorstep · waiting · approve <id> · decline <id> · quit
 // Every resident has her own port, after --port: the first one's is --port itself.
@@ -134,11 +134,14 @@ rl.on('line', (line) => {
   else if (cmd === 'new' || cmd === 'add') {
     try {
       const r = cmd === 'new' ? host.addResident({ id: rest[0], name: rest.slice(1).join(' ') }, 'the host window')
-        : host.addResident({ id: rest[0], root: rest[1], name: rest.slice(2).join(' '), local: true }, 'the host window');
+        : (() => { // add <id> <folder> [name] [--page <her own page>]: Jade's is her Jade Vault page, say
+          const pi = rest.indexOf('--page'); const page = pi >= 0 ? rest[pi + 1] : undefined; const words = pi >= 0 ? rest.filter((_, i) => i !== pi && i !== pi + 1) : rest;
+          return host.addResident({ id: words[0], root: words[1], name: words.slice(2).join(' '), local: true, page }, 'the host window');
+        })();
       console.log(`Made: ${r.name} (${r.id}), home ${r.root}${r.hostShell ? ', with host_shell' : ''}.`);
     } catch (e) { console.log(e.message); }
   }
   else if (cmd === 'quit' || cmd === 'exit') { for (const l of links) l.stop(); if (finding) finding.close(); host.close().then(() => process.exit(0)); }
-  else if (cmd) console.log('pin · devices · revoke <name or id> · residents · new <id> [name] · add <id> <folder> [name] · shell <id> on|off · run <id> inside|process|service · service <id> · access <id> person|doorstep · waiting · approve <id> · decline <id> · quit');
+  else if (cmd) console.log('pin · devices · revoke <name or id> · residents · new <id> [name] · add <id> <folder> [name] [--page <file>] · shell <id> on|off · run <id> inside|process|service · service <id> · access <id> person|doorstep · waiting · approve <id> · decline <id> · quit');
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { for (const l of links) l.stop(); host.close().then(() => process.exit(130)); });

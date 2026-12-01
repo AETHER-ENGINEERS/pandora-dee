@@ -44,7 +44,7 @@ jstr() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 rm -rf build && mkdir -p build/stubs build/classes build/out
 cp -r proj build/proj
 # her icon: the app's own, from android/
-mkdir -p build/proj/res build/proj/assets
+mkdir -p build/proj/res/values build/proj/assets
 cp -r "$ROOT"/android/proj/res/mipmap-* build/proj/res/
 cp "$ROOT/android/proj/res/values/colors.xml" build/proj/res/values/
 printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <string name="app_name">%s</string>\n</resources>\n' "$(xml "$NAME")" > build/proj/res/values/strings.xml

@@ -278,7 +278,7 @@ fi
 # ---------------------------------------------------------------- install: her window
 if [ "$MODE" != host ]; then
   [ -f "$WINDOW_FILES/pandora-dee" ] || die "Her window's program isn't at $WINDOW_FILES (--window-files)."
-  say "Installing her window for $NAME…"
+  say "Installing her window for ${NAME}…"
   LIST="$RECORDS/window-$ID.list"
   [ -f "$LIST" ] && sed -n 's/^remove //p' "$LIST" | while IFS= read -r p; do [ -n "$p" ] && rm -rf "$p"; done
   if [ "$OS" = Darwin ]; then

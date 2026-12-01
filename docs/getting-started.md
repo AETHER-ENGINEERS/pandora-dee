@@ -31,10 +31,10 @@ Her windows don't.
 
 ### 1. The computer that keeps her home
 
-Pick a computer that's on when you want to talk with her. She always answers what you say to her from a window. Her
-work on her own (answering on Vector and Discord, her heartbeat, schedules and curiosity) is meant to happen with
-someone there, so it runs only while her Atelier is open somewhere (her host's address in a browser), and she naps a
-minute after it closes ([nap mode](../host/README.md#nap-mode-awake-only-while-a-client-is-connected)). Her bridges
+Pick a computer that's on when you want to talk with her. Her work is meant to happen with someone there, so she is
+awake while any of her windows (or her Atelier in a browser) is open, and naps a minute after the last one closes
+([nap mode](../host/README.md#nap-mode-awake-only-while-a-client-is-connected)). While she naps, her work on her own
+(answering on Vector and Discord, her heartbeat, schedules and curiosity) rests. Her bridges
 keep reading messages into her queue while she naps, so nothing is lost. Napping turns those switches off, and they
 stay off when she wakes until you turn them back on: at **the lighthouse** in the Harbor, or **Turn back on what the
 host turned off** in a window's Settings.

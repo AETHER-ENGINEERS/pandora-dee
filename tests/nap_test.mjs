@@ -195,6 +195,18 @@ ok(got.join('|') === 'first, before the restart|second|third|fourth|fifth, last'
 const replies = sent.slice(sentBefore);
 ok(replies.map(s => s.replyTo).join() === 'r1,r2,r3,r4,r5' && replies.every((s, i) => s.bridge === ['vector', 'discord', 'vector', 'discord', 'vector'][i]), 'and each reply went back once, through the bridge it came from');
 c4.close(); await sleep(650);
+
+// ---------- her windows: holding her live stream keeps her awake, as the page's presence does ----------
+ok((await presence()).awake === false, 'napping again once the last client left');
+const win = await new Promise((resolve, reject) => {
+  const req = http.get(host.base + '/host/state/stream', { headers: { Authorization: 'Bearer ' + T, 'X-Page': 'window' } }, (res) => { res.once('data', () => resolve({ close: () => req.destroy() })); });
+  req.on('error', (e) => { if (e.code !== 'ECONNRESET') reject(e); });
+});
+await sleep(150);
+ok((await presence()).awake === true && (await presence()).clients === 1, 'a window holding her live stream wakes her');
+win.close(); await sleep(650);
+ok((await presence()).awake === false, 'and when the window closes she naps after the grace period');
+ok((await fetch(host.base + '/host/state/stream')).status === 401, "an unpaired device's stream can't wake her");
 await shutdown({ host, rt });
 ({ host, rt, queue } = await boot());
 ok(queue.size() === 0, 'restarted again: nothing is handed over twice');

@@ -707,7 +707,9 @@ function createResident(opts, shared) {
         const off = state.onChange((e) => res.write(JSON.stringify(e) + '\n'));
         const shown = (e) => res.write(JSON.stringify(e) + '\n'); showers.add(shown); // a note she shows (open_note)
         const beat = setInterval(() => res.write('{}\n'), 25000);
-        const end = () => { clearInterval(beat); off(); showers.delete(shown); };
+        // a window holding her live stream (Windows, Linux, macOS, Android, or her Atelier's page) is someone there
+        const release = nap.connect({ device: dev.id, page: String(req.headers['x-page'] || 'window') });
+        const end = () => { clearInterval(beat); off(); showers.delete(shown); release(); };
         req.on('close', end); res.on('close', end);
         return;
       }

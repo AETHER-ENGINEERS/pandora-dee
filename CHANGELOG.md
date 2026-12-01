@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- **Her windows in other places** (host/PARITY.md, "Other places"):
+  - **Linux and macOS** (`clients/desktop`): her window, a native client of her home host. It has her chats live,
+    talking with her (her tool steps folded, Stop, files), editing and asking again, branching, renaming and
+    deleting, her vault, her switches and settings, and pairing with the PIN her host shows. The device's key is
+    kept in the keychain on macOS or the keyring on Linux. **Setup** (`setup.sh`) installs her home host, her window,
+    or both, for this user: page by page, or unattended. Each resident's window is its own install (on macOS, her own
+    app, named after her).
+  - **Android** (`clients/android`): her native window, one app per resident. Each build is its own package, named
+    after her, so installing one never replaces another. It pairs, shows her chats live, talks with her, and can stop,
+    ask again, rename and delete. It also has her vault and her switches. The device's key is sealed by the phone's
+    keystore.
+  - Both pair and talk with a real host in CI (`tests/clients_e2e_test.mjs`), Setup is tested in a sandbox on Linux and
+    macOS, and two residents' Android builds are checked to be two apps. The Windows window is unchanged.
 - **Her stage and her map in her own likeness:** the tag by her mood shows her name (it still opens her gemstone
   colours, named in its tooltip), and while she works it says "tinkering" instead of "jacked in". On her Vault Loci map
   she walks as herself: Pandora redrawn in pixel art (long black hair, linen shirt, tool belt, boots), no longer Jade's

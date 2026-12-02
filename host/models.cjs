@@ -192,13 +192,21 @@ function createModels({ settings, secretsFile, log = () => {}, fetchImpl = fetch
    *  rests (restMin). When every one fails, the error carries what each said (for the trace and the classifier). */
   async function chat(role, request) {
     const c = cfg();
-    const links = chain(role).filter((l) => c.providers[l.provider].enabled !== false && c.providers[l.provider].base);
+    let links = chain(role).filter((l) => c.providers[l.provider].enabled !== false && c.providers[l.provider].base);
+    // her model router's pick for this turn (host/model_router.cjs): tried first, with the job's options; her usual
+    // chain follows it, so a picked model that can't answer hands the turn to her usual one
+    const pr = request && request.prefer;
+    if (pr && pr.provider && pr.model && c.providers[pr.provider] && c.providers[pr.provider].enabled !== false && c.providers[pr.provider].base) {
+      const o = links[0] || chain(role)[0] || {};
+      links = [{ provider: pr.provider, model: pr.model, temperature: o.temperature, numCtx: o.numCtx, think: o.think }, ...links.filter((l) => !(l.provider === pr.provider && l.model === pr.model))];
+    }
     if (!links.length) throw Object.assign(new Error('No model is set up on the host for this.'), { code: 'NONE' });
     const awake = links.filter((l) => !(resting[l.provider] > Date.now()));
     const errs = []; const kinds = [];
     for (const l of awake.length ? awake : links) {
       try {
-        const r = await once(l, request || {});
+        const { prefer, ...plainReq } = request || {};
+        const r = await once(l, plainReq);
         if (errs.length) log('model.failover', { role, to: l.provider, after: errs.length });
         return r;
       } catch (e) {

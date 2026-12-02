@@ -45,11 +45,13 @@ namespace PandoraDee.Desktop
                 Opt("Show her tool steps", profile.ShowSteps, v => { profile.ShowSteps = v; RenderChat(); }),
                 Opt("Show her thinking", profile.ShowThinking, v => { profile.ShowThinking = v; RenderChat(); }),
                 Opt("Open the last chat on start", profile.ReopenLastChat, v => profile.ReopenLastChat = v),
+                Opt("Lend her this computer's tools while this window is open (notifications and the clipboard; the screen, its windows, links and files only with your yes, each time)", profile.LendDesktop, v => { profile.LendDesktop = v; if (v) StartLending(); else StopLending(); }),
                 Ui.Row(Ui.Text("Text size"), size));
 
             var unpair = Ui.Btn("Forget this device", async () =>
             {
                 if (!await Ui.Confirm(this, "Unpair this window? Its key stops working on her host, and it's forgotten here. Her chats stay on her host.", "Unpair")) return;
+                StopLending();
                 await Talk.Unpair(profile);
                 client?.Dispose(); client = null;
                 ShowPairing("Unpaired. Pair again with a new PIN from her host.");

@@ -17,7 +17,12 @@ namespace PandoraDee.Desktop
         {
             if (string.IsNullOrEmpty(p.Host)) return null;
             var token = KeyStore.Load(p);
-            return string.IsNullOrEmpty(token) ? null : NewClient(p.Host, p.Resident, token);
+            if (string.IsNullOrEmpty(token)) return null;
+            var c = NewClient(p.Host, p.Resident, token);
+            // her host's other addresses (the tailnet's, away from home): kept with the profile, and learned again on hello
+            c.AddAddresses(p.Addresses);
+            c.AddressesLearned += list => { lock (p) { p.Addresses = list; try { p.Save(); } catch { /* kept for this run */ } } };
+            return c;
         }
 
         /// <summary>

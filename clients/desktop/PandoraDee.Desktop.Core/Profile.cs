@@ -21,6 +21,8 @@ namespace PandoraDee.Desktop
         public string Host = "", Resident = "", ResidentName = "", Device = "", LastChat = "";
         /// <summary>Where the device's key is kept: keychain, secret-service, dpapi or file (see KeyStore).</summary>
         public string KeyIn = "";
+        /// <summary>Every address this window knows for her host (home, the tailnet, named, added by hand), in order.</summary>
+        public List<string> Addresses = new List<string>();
         // this window's own options, used at once and kept on this computer
         public bool EnterSends = true, ShowSteps = true, ShowThinking = false, ReopenLastChat = true;
         public double TextSize = 14;
@@ -54,6 +56,7 @@ namespace PandoraDee.Desktop
                 var o = Json.Parse(File.ReadAllText(p.FilePath, Encoding.UTF8));
                 p.Host = J.Str(o, "host", ""); p.Resident = J.Str(o, "resident", ""); p.ResidentName = J.Str(o, "residentName", "");
                 p.Device = J.Str(o, "device", ""); p.LastChat = J.Str(o, "lastChat", ""); p.KeyIn = J.Str(o, "keyIn", "");
+                p.Addresses = J.List(o, "addresses").OfType<string>().ToList();
                 var w = J.Get(o, "window");
                 p.EnterSends = J.Bool(w, "enterSends", true); p.ShowSteps = J.Bool(w, "showSteps", true); p.ShowThinking = J.Bool(w, "showThinking", false);
                 p.ReopenLastChat = J.Bool(w, "reopenLastChat", true); p.TextSize = Math.Max(9, Math.Min(32, J.Num(w, "textSize", 14)));
@@ -67,7 +70,7 @@ namespace PandoraDee.Desktop
         public void Save()
         {
             Directory.CreateDirectory(Dir);
-            var o = J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "lastChat", LastChat, "keyIn", KeyIn,
+            var o = J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "lastChat", LastChat, "keyIn", KeyIn, "addresses", Addresses.Cast<object>().ToList(),
                 "window", J.O("enterSends", EnterSends, "showSteps", ShowSteps, "showThinking", ShowThinking, "reopenLastChat", ReopenLastChat, "textSize", TextSize));
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, Json.Write(o), new UTF8Encoding(false));

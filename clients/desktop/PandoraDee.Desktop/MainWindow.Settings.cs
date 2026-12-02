@@ -54,6 +54,25 @@ namespace PandoraDee.Desktop
                 client?.Dispose(); client = null;
                 ShowPairing("Unpaired. Pair again with a new PIN from her host.");
             });
+            // her host's addresses: home first, then the tailnet; the one in use marked; one added by hand
+            var addrList = Ui.Text("", 12);
+            void FillAddrs() => addrList.Text = client == null ? "" : string.Join("\n", client.Addresses.Select(a => (a == client.BaseUrl ? "● " : "○ ") + a));
+            FillAddrs();
+            if (client != null) { client.AddressChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(FillAddrs); client.AddressesLearned += _ => Avalonia.Threading.Dispatcher.UIThread.Post(FillAddrs); }
+            var addrBox = new TextBox { Watermark = "https://the-host.tailnet-name.ts.net", MinWidth = 320 };
+            var addrAdd = Ui.Btn("Add", () =>
+            {
+                var url = HostClient.Clean(addrBox.Text);
+                if (url == null) { Say("An address is http:// or https:// and the host, with nothing after it."); return; }
+                if (client == null) return;
+                client.AddAddresses(new[] { url }); profile.Addresses = client.Addresses.ToList(); profile.Save();
+                addrBox.Text = ""; FillAddrs(); Say("Kept: tried when the others don't answer.");
+            });
+            var addresses = Ui.Column(6,
+                Ui.Text("Her host's addresses", 16, FontWeight.SemiBold),
+                Ui.Text("Home first, then the tailnet: when the one in use (●) stops answering, the next is used, and home again once it answers. Her host tells this window its own; add one by hand (Tailscale Serve's https address, say).", 12, opacity: 0.7),
+                addrList, Ui.Row(addrBox, addrAdd));
+
             var device = Ui.Column(6,
                 Ui.Text("This device", 16, FontWeight.SemiBold),
                 Ui.Text($"Paired as \"{profile.Device}\" with {profile.Host}" + (string.IsNullOrEmpty(profile.Resident) ? "" : $" (resident {profile.Resident})") + ".", opacity: 0.85),
@@ -61,7 +80,7 @@ namespace PandoraDee.Desktop
                 Ui.Text($"Profile: {profile.Name}, in {profile.Dir}", 12, opacity: 0.6),
                 unpair);
 
-            return new ScrollViewer { Content = Ui.Column(22, herPart, mine, device).With(p => p.Margin = new Thickness(16, 12)) };
+            return new ScrollViewer { Content = Ui.Column(22, herPart, mine, addresses, device).With(p => p.Margin = new Thickness(16, 12)) };
         }
 
         async Task LoadSettings()

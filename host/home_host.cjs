@@ -25,7 +25,7 @@ const { spawn } = require('node:child_process');
 const { createDiskHost } = require('../desktop/disk_host.cjs');
 const { createNap } = require('./nap.cjs');
 const { createWallet } = require('./wallet.cjs');
-const { hostFetch, tool: hostFetchTool } = require('./host_fetch.cjs');
+const { hostFetch, renderPage, looksLikeShell, tool: hostFetchTool } = require('./host_fetch.cjs');
 const { createSettings } = require('./settings.cjs');
 const { createQueue } = require('./queue.cjs');
 const { createRedactor } = require('./redact.cjs');
@@ -390,7 +390,7 @@ function createResident(opts, shared) {
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
     }
     if (name === 'host_fetch') {
-      try { const r = await hostFetch(args || {}, { fetch: opts.fetch }); event('tool', { device: dev.id, tool: name, status: r.status }); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
+      try { const r = args && args.render ? await renderPage(args, { browser: hostBrowser, on: () => browserSettings().on }) : await hostFetch(args || {}, { fetch: opts.fetch }); event('tool', { device: dev.id, tool: name, status: r.status, rendered: !!r.rendered }); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
       catch (e) { const why = String((e && e.message) || e); return { content: [{ type: 'text', text: `Not fetched: ${redact(why).text}` }], isError: true }; }
     }
     if (name === 'wallet') {
@@ -881,6 +881,8 @@ function createResident(opts, shared) {
     ollayaKey: () => models.keyOf('ollaya'), fetch: opts.fetch, log: event, trace,
   });
   const loop = createLoop({
+    // a page that needs JavaScript, read rendered in her host's browser while the keeper has it on (host/host_fetch.cjs)
+    render: (a) => renderPage(a, { browser: hostBrowser, on: () => browserSettings().on }), looksLikeShell,
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
     devices: () => visiting.defs().map((def) => ({ def, run: (a, ctx) => visiting.call(def.function.name, a, ctx) })),
     // names, not ranks: {{PERSON_NAME}} and the other labels filled in on the way to her model (host/people.cjs)

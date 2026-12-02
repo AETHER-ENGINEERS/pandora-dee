@@ -209,6 +209,11 @@ function createLoop(opts) {
       const r = how.outsideOnly ? await fetchOutside(fetchFn, u.href, init) : await fetchFn(u.href, { ...init, redirect: 'follow' });
       const buf = Buffer.from(await r.arrayBuffer()).subarray(0, FETCH_MAX).toString('utf8');
       const text = /html/i.test(r.headers.get('content-type') || '') ? buf.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim() : buf;
+      // an app shell (a page that needs JavaScript): read it rendered in her host's browser, when that's on
+      if (opts.render && opts.looksLikeShell && opts.looksLikeShell(text)) {
+        try { const p = await opts.render({ url: u.href, outside_only: !!how.outsideOnly }); return `${p.status} ${u.href} (rendered in your host's browser)\n\n${Buffer.from(p.base64, 'base64').toString('utf8').slice(0, 60000)}`; }
+        catch (e) { return `${r.status} ${u.href}\n\n${text.slice(0, 60000)}\n\n(This looks like a page that needs JavaScript. ${String(e.message || e)})`; }
+      }
       return `${r.status} ${u.href}\n\n${text.slice(0, 60000)}`;
     },
     think({ thought }) { trace('her.think', { thought: String(thought || '') }); return 'Thought noted.'; },

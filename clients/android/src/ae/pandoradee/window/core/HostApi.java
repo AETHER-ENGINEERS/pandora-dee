@@ -20,7 +20,7 @@ import java.util.UUID;
 
 public final class HostApi {
     /** What the host said no with: its status (0: it didn't answer) and its plain words. */
-    public static final class HostException extends IOException {
+    public static class HostException extends IOException {
         public final int status;
         public HostException(int status, String message) { super(message); this.status = status; }
     }
@@ -40,7 +40,22 @@ public final class HostApi {
     /** What the stream says changed (kind db, ls, xdc, show), or a drop (live false). */
     public interface Watcher { void change(String kind, String key, String path); void live(boolean on); }
 
-    public final String base, resident;
+    /** The address in use now: the first of addresses that answers (it changes when one stops answering). */
+    public volatile String base;
+    public final String resident;
+    /** Every address this window knows for her host, in the order to try them: home first, then the tailnet, then named
+     *  ones (learned from /host/hello once paired), and any the person added. When the one in use stops answering, the
+     *  next that answers is used, and the earlier ones are tried again now and then, so home is used again at home. */
+    public final List<String> addresses = new java.util.concurrent.CopyOnWriteArrayList<String>();
+    final Map<String, String> kinds = new java.util.concurrent.ConcurrentHashMap<String, String>();
+    /** Told when the address in use changes, and when the host's list is learned (to keep it). */
+    public interface Moves { void moved(String url); void learned(List<String> all); }
+    public volatile Moves moves;
+    /** How often a later address checks whether an earlier one (home) answers again (tests shorten it). */
+    public volatile long homeEveryMs = 60000;
+    volatile long nextHomeTry = 0;
+    /** A request that never reached her host (as opposed to one it answered with a no). */
+    static final class Unreached extends HostException { Unreached(String m) { super(0, m); } }
     public volatile String token;
     /** This window's own id: its own changes don't come back to it on the stream. */
     public final String page = UUID.randomUUID().toString().replace("-", "");
@@ -50,6 +65,64 @@ public final class HostApi {
         while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
         if (!b.startsWith("http://") && !b.startsWith("https://")) throw new HostException(0, "The host's address is an http or https one, like http://the-host:8741.");
         this.base = b; this.resident = resident == null ? "" : resident.trim(); this.token = token;
+        addresses.add(b);
+    }
+
+    // ---- her host's addresses: home and away ----
+    /** An http or https address with nothing after it (no path, query or credentials), or null. */
+    public static String clean(String url) {
+        try {
+            java.net.URI u = new java.net.URI(url == null ? "" : url.trim());
+            String sch = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+            if (!("http".equals(sch) || "https".equals(sch)) || u.getHost() == null || u.getRawUserInfo() != null || u.getRawQuery() != null || u.getRawFragment() != null) return null;
+            String path = u.getRawPath(); if (path != null && path.length() > 0 && !"/".equals(path)) return null;
+            return sch + "://" + (u.getHost().contains(":") && !u.getHost().startsWith("[") ? "[" + u.getHost() + "]" : u.getHost()) + (u.getPort() > 0 ? ":" + u.getPort() : "");
+        } catch (Exception e) { return null; }
+    }
+    /** More addresses for her host (kept from before, or added by hand): after those already known. */
+    public void addAddresses(List<String> urls) {
+        if (urls == null) return;
+        for (String a : urls) { String c = clean(a); if (c != null && !addresses.contains(c)) addresses.add(c); }
+    }
+    /** What kind of address the one in use is (home, tailnet, named, this machine), when the host said; else null. */
+    public String kind() { return kinds.get(base); }
+    /** The host's own list first (home, the tailnet, named, in its order), then the rest this window knew. */
+    void learn(Object hello) {
+        List<String> listed = new ArrayList<String>();
+        for (Object x : Json.list(hello, "addresses")) { String c = clean(Json.str(x, "url", null)); if (c != null) { listed.add(c); String k = Json.str(x, "kind", null); if (k != null) kinds.put(c, k); } }
+        if (listed.isEmpty()) return;
+        List<String> merged = new ArrayList<String>(listed);
+        for (String a : addresses) if (!merged.contains(a)) merged.add(a);
+        if (merged.equals(new ArrayList<String>(addresses))) return;
+        synchronized (addresses) { addresses.clear(); addresses.addAll(merged); }
+        Moves m = moves; if (m != null) m.learned(new ArrayList<String>(merged));
+    }
+    /** Whether her host answers at an address (its hello, without this device's key: just whether it's her host). */
+    boolean answers(String url, int ms) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url + (resident.length() > 0 ? "/r/" + enc(resident) : "") + "/host/hello").openConnection();
+            c.setConnectTimeout(ms); c.setReadTimeout(ms); c.setUseCaches(false);
+            return c.getResponseCode() == 200 && "pandora-dee-host".equals(Json.str(Json.parse(readAll(c.getInputStream())), "app", null));
+        } catch (Exception e) { return false; } finally { if (c != null) c.disconnect(); }
+    }
+    void use(String url) { if (url.equals(base)) return; base = url; Moves m = moves; if (m != null) m.moved(url); }
+    /** The address in use (was) stopped answering: the first other one that answers, in order. → whether one did. */
+    public synchronized boolean moveOn(String was) {
+        if (!was.equals(base)) return true; // another call moved on already
+        for (String a : new ArrayList<String>(addresses)) {
+            if (a.equals(was)) continue;
+            if (answers(a, 4000)) { use(a); nextHomeTry = System.currentTimeMillis() + homeEveryMs; return true; }
+        }
+        return false;
+    }
+    /** Using a later address: now and then, whether an earlier one (home) answers again, to go back to it. → moved */
+    boolean tryHome() {
+        List<String> all = new ArrayList<String>(addresses); int i = all.indexOf(base);
+        if (i <= 0 || System.currentTimeMillis() < nextHomeTry) return false;
+        nextHomeTry = System.currentTimeMillis() + homeEveryMs;
+        for (String a : all.subList(0, i)) if (answers(a, 1500)) { use(a); return true; }
+        return false;
     }
 
     static String enc(String s) { try { return URLEncoder.encode(s == null ? "" : s, "UTF-8").replace("+", "%20"); } catch (IOException e) { return ""; } }
@@ -72,7 +145,8 @@ public final class HostApi {
         return new String(out.toByteArray(), "UTF-8");
     }
 
-    Object send(String method, String path, Object body, int readMs) throws HostException {
+    Object send(String method, String path, Object body, int readMs) throws HostException { return sendAnywhere(method, path, body, readMs); }
+    Object sendOnce(String method, String path, Object body, int readMs) throws HostException {
         HttpURLConnection c = null;
         int status; String text;
         try {
@@ -86,7 +160,7 @@ public final class HostApi {
             status = c.getResponseCode();
             text = readAll(status >= 400 ? c.getErrorStream() : c.getInputStream());
         } catch (IOException e) {
-            throw new HostException(0, "The host didn't answer at that address.");
+            throw new Unreached("The host didn't answer at that address.");
         } finally { if (c != null) c.disconnect(); }
         Object o = null; try { o = Json.parse(text); } catch (RuntimeException e) { o = null; }
         if (status >= 400) {
@@ -96,12 +170,24 @@ public final class HostApi {
         return o;
     }
     Object send(String method, String path, Object body) throws HostException { return send(method, path, body, 60000); }
+    /** A request at the address in use; when it never reaches her host there, the same at the next address that answers. */
+    Object sendAnywhere(String method, String path, Object body, int readMs) throws HostException {
+        tryHome();
+        String was = base;
+        try { return sendOnce(method, path, body, readMs); }
+        catch (Unreached e) {
+            if (!moveOn(was)) throw new HostException(0, addresses.size() > 1 ? "Her host didn't answer at any of its addresses." : e.getMessage());
+            try { return sendOnce(method, path, body, readMs); }
+            catch (Unreached e2) { throw new HostException(0, "Her host didn't answer at any of its addresses."); }
+        }
+    }
 
     // ---- pairing ----
     /** Who she is, and whether this device is paired: { id, name, paired }. */
     public Map<String, Object> hello() throws HostException {
         Object o = send("GET", "/host/hello", null);
         if (!"pandora-dee-host".equals(Json.str(o, "app", null))) throw new HostException(0, "That address answers, but it isn't a Pandora Dee home host.");
+        if (Json.bool(o, "paired", false)) learn(o);
         Object r = Json.get(o, "resident");
         return Json.o("id", Json.str(r, "id", ""), "name", Json.str(r, "name", ""), "paired", Json.bool(o, "paired", false));
     }
@@ -180,6 +266,7 @@ public final class HostApi {
                 w.live(true); wait = 1000;
                 String line;
                 while (!stop.get() && (line = rd.readLine()) != null) {
+                    if (tryHome()) break; // on a later address and home answers again: open the stream there
                     if (line.length() < 3) continue; // {} heartbeats
                     Object o; try { o = Json.parse(line); } catch (RuntimeException e) { continue; }
                     String kind = Json.str(o, "kind", null); if (kind == null) continue;
@@ -188,7 +275,9 @@ public final class HostApi {
             } catch (HostException e) {
                 w.live(false); throw e;
             } catch (IOException e) {
-                /* dropped: open it again below */
+                // dropped: open it again below, at the next of her host's addresses if this one has stopped answering
+                String was = base;
+                if (!stop.get() && !answers(was, 3000) && moveOn(was)) wait = 250;
             } finally { if (c != null) c.disconnect(); }
             if (stop.get()) return;
             w.live(false);

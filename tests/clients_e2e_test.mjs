@@ -50,6 +50,9 @@ await new Promise((r) => model.listen(0, '127.0.0.1', r));
 const host = createHomeHost({ root: HOME, state: path.join(tmp, 'state'), id: 'fae', name: 'Fae (test)', napGraceMs: 600000 });
 await new Promise((r) => host.server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${host.server.address().port}`;
+// her host at a second address too (a second port here stands in for the tailnet's, beside home's)
+const AWAY = await new Promise((r) => { const s = host.listenAlso('fae', 0, '127.0.0.1', () => r(s)); });
+const AWAY_BASE = `http://127.0.0.1:${AWAY.address().port}`;
 const fae = host.resident('fae');
 fae.models.set({ brain: 'host', providers: { standin: { kind: 'openai', label: 'Stand-in', base: `http://127.0.0.1:${model.address().port}/v1`, enabled: true } }, roles: { chat: { provider: 'standin', model: 'stand-in' } } }, 'test');
 const release = fae.nap.connect({ device: 'test', page: 'test' });
@@ -113,6 +116,17 @@ try {
     r = await run('--profile', 'e2e', '--snapshot', snapshot);
     ok(r.code === 0 && fs.existsSync(snapshot) && fs.statSync(snapshot).size > 2000, 'the window opens paired, shows her chats, draws itself and closes: ' + (r.err || '').trim().slice(0, 300));
   }
+
+  // ---------- home and away: when one of her host's addresses stops answering, the client carries on at another ----------
+  r = await run('--profile', 'e2e', '--check');
+  ok(r.code === 0 && r.json && (r.json.addresses || []).includes(AWAY_BASE) && r.json.address === BASE, 'paired, the client learns her host\'s other address, and keeps using the first: ' + JSON.stringify(r.json && r.json.addresses));
+  const homePort = host.server.address().port;
+  await new Promise((done) => { if (host.server.closeAllConnections) host.server.closeAllConnections(); host.server.close(() => done()); });
+  r = await run('--profile', 'e2e', '--say', 'Still there?', '--check');
+  ok(r.code === 0 && r.json && r.json.reply === 'You said: Still there?' && r.json.address === AWAY_BASE, 'the first address stops answering (away from home): the client talks with her at the other one: ' + (r.err || '').trim().slice(0, 200));
+  await new Promise((done) => host.server.listen(homePort, '127.0.0.1', done));
+  r = await run('--profile', 'e2e', '--say', 'Home again', '--check');
+  ok(r.code === 0 && r.json && r.json.address === BASE, 'and at the first again once it answers (back home)');
 
   // ---------- unpairing ----------
   r = await run('--profile', 'e2e', '--unpair');

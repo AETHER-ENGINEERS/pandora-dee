@@ -103,7 +103,30 @@ public class MainActivity extends Activity {
     void connect(String token) {
         try { api = new HostApi(prefs.getString("host", ""), prefs.getString("resident", ""), token); }
         catch (HostApi.HostException e) { showPairing(e.getMessage()); return; }
+        // her host's other addresses (the tailnet's, away from home): kept, learned again on hello, and said when they change
+        api.addAddresses(savedAddresses());
+        api.moves = new HostApi.Moves() {
+            public void moved(String url) { say("Talking with her " + where() + " now."); }
+            public void learned(List<String> all) { saveAddresses(all); }
+        };
+        final HostApi a = api;
+        bg(new Job() { void work() throws Exception { a.hello(); } });
         watch();
+    }
+
+    // ---------------------------------------------------------------- her host's addresses
+    List<String> savedAddresses() {
+        List<String> out = new ArrayList<String>();
+        try { for (Object o : (List<Object>) Json.parse(prefs.getString("addresses", "[]"))) if (o instanceof String) out.add((String) o); } catch (RuntimeException e) { /* none kept */ }
+        return out;
+    }
+    void saveAddresses(List<String> all) { prefs.edit().putString("addresses", Json.write(new ArrayList<Object>(all))).apply(); }
+    /** Which of her host's addresses is in use, in words: at home, on the tailnet, … */
+    String where() {
+        if (api == null) return "";
+        String k = api.kind();
+        if ("home".equals(k)) return "at home"; if ("tailnet".equals(k)) return "on the tailnet"; if ("this machine".equals(k)) return "on this phone";
+        String b = api.base; int i = b.indexOf("://"); return "at " + (i >= 0 ? b.substring(i + 3) : b);
     }
 
     // ---------------------------------------------------------------- small helpers
@@ -539,6 +562,23 @@ public class MainActivity extends Activity {
         screen = "settings"; page.removeAllViews(); nav();
         final LinearLayout hers = column(); page.addView(hers);
         page.addView(text("This phone", 17, TEXT));
+        // her host's addresses: home first, then the tailnet; the one in use marked; one added by hand
+        page.addView(text("Her host's addresses", 15, TEXT));
+        page.addView(text("Home first, then the tailnet: when the one in use (●) stops answering, the next is used, and home again once it answers.", 13, MUTED));
+        StringBuilder al = new StringBuilder();
+        if (api != null) for (String a : api.addresses) al.append(al.length() > 0 ? "\n" : "").append(a.equals(api.base) ? "● " : "○ ").append(a);
+        page.addView(text(al.toString(), 13, TEXT));
+        final EditText addr = box("https://the-host.tailnet-name.ts.net", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout ar = row();
+        ar.addView(addr, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ar.addView(button("Add", new View.OnClickListener() { public void onClick(View v) {
+            String url = HostApi.clean(addr.getText().toString());
+            if (url == null) { say("An address is http:// or https:// and the host, with nothing after it."); return; }
+            if (api == null) return;
+            List<String> one = new ArrayList<String>(); one.add(url); api.addAddresses(one);
+            saveAddresses(new ArrayList<String>(api.addresses)); say("Kept: tried when the others don't answer."); showSettings();
+        } }));
+        page.addView(ar);
         page.addView(text("Paired as \"" + prefs.getString("device", "") + "\" with " + prefs.getString("host", "") + ". Its key is kept " + KeySeal.where(prefs) + ".", 14, MUTED));
         page.addView(button("Forget this phone (unpair)", new View.OnClickListener() { public void onClick(View v) {
             if (!"Sure?".equals(((Button) v).getText().toString())) { ((Button) v).setText("Sure?"); say("Tap again: its key stops working on her host, and it's forgotten here. Her chats stay on her host."); return; }

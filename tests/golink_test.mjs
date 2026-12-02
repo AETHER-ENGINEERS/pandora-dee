@@ -49,5 +49,5 @@ ok(q.includes(LINK) && q.endsWith('…'), 'a shortened quote keeps a link whole:
 ok(A.vecQuote('short') === 'short' && A.vecQuote('y'.repeat(200)).length === 121, 'other quotes are shortened as before');
 
 console.log(log.concat(fail).join('\n'));
-console.log(`\n${log.length} passed, ${fail.length} failed`);
+console.log(fail.length ? `\n${log.length} passed, ${fail.length} failed` : `\nALL PASS (${log.length})`);
 process.exit(fail.length ? 1 : 0);

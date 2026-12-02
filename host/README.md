@@ -23,7 +23,8 @@ node host/main.cjs --root <folder> --lan        # also other devices on the netw
 | `--id <id>` / `--name <name>` | How the host knows the first resident (`/r/<id>/`), and what clients show. Default `home` |
 | `--homes <folder>` | Where new residents' homes are made. Without it, no resident is made from a client |
 | `--run inside\|process\|service` | Where new residents run: in the host's own process (the default), each in her own process, or each as her own service under her own identity (see below) |
-| `--lan` / `--listen <address>` | Listen on every address, or on one (a tailnet address, say). Without either, this computer only |
+| `--lan` / `--listen <address>[,<address>…]` | Listen on every address, or on one or several (home's and the tailnet's, say; `address:port` gives the first resident another port there). Without either, this computer only |
+| `--address <url>[,<url>…]` | Her host's own named addresses, told to her windows after the ones it listens on: Tailscale Serve's https one, say. Home, tailnet or a house name only; an outside one is refused. (The Harbor's lighthouse adds them too) |
 | `--page <file>` | Another built page |
 | `--no-find` | Don't answer installers looking for hosts on the house's network (UDP 47741, `host/discovery.cjs`: names only, from home and the tailnet only; a host listening on this computer only answers this computer only) |
 | `--shell <program>` | The shell `host_shell` runs. Default: Git Bash on Windows (else `cmd.exe`), `bash` elsewhere |
@@ -33,6 +34,13 @@ While it runs, type into its window: `pin` (a new PIN), `devices`, `revoke <name
 `service <id>`, `waiting`, `approve <id>`, `decline <id>`, `quit`.
 
 For the tailnet, Tailscale's own HTTPS (`tailscale serve`) is better than plain HTTP on the network.
+
+**Her app away from home** (`host/addresses.cjs`): a paired window is told every address her host can be reached at,
+home first, then the tailnet, then the keeper's named ones (`/host/hello`'s `addresses`). It keeps them, uses the first
+that answers, moves to the next when it stops answering (the same key works at each), and goes back to home's once it
+answers again. The host lists only what it listens on and what the keeper named: never an outside address, never a
+guess. The Harbor's lighthouse shows them, what Tailscale says on this computer (read-only), the `tailscale serve`
+step, and takes an address by hand. Nothing is installed, and nothing goes on the open internet.
 
 ## Clients
 

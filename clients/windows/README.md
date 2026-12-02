@@ -32,6 +32,9 @@ One codebase, two builds:
   since it was opened: then nothing is written, and the window says so and keeps the text. **New note** makes one in
   the folder shown, and the box at the top searches her notes (words, or a `#tag`). Her key files are never in the list.
   When she shows a note (`open_note`), it opens here by itself, and the taskbar button glows if the window is behind.
+- **Away from home:** it keeps every address of her host's (home's, the tailnet's, and any added in Settings), uses the
+  first that answers, moves to the next when it stops answering, and goes back to home's once it answers again; Settings
+  shows which one is in use. Getting Started's "Her app away from home" says how to put her host on your tailnet.
 - **Settings:** her switches on the host (each says why it's off, and what the host turned off can be turned back on),
   her models job by job with **Try her model again** (they're changed in the Harbor, with their keys), the settings of
   hers that the host uses (her journal and Storybook, how long chats are made to fit, her tool router, search by

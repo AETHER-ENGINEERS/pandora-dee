@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- **Her app away from home.** Her host tells a paired window every address it can be reached at, home first, then the
+  tailnet, then the keeper's own named ones (Tailscale Serve's https one, say), and never an outside one
+  (`host/addresses.cjs`, `/host/hello`). Her windows on Windows, Linux, macOS and Android keep them, use the first that
+  answers, move to the next when it stops answering (a live stream too), and go back to home's once it answers again.
+  Settings shows which one is in use and takes one by hand. `--listen` takes several addresses, and `--address` names
+  more.
+- **The Harbor's lighthouse helps with the tailnet:** her host's addresses, what Tailscale says on this computer
+  (read-only), the `tailscale serve` step, and an address added or forgotten by hand. Setup says how, too. Nothing is
+  installed, and nothing goes on the open internet.
 - **Her Vector bridge on Lucky's vector-sdk-js, run by her home host on Windows too.** A new bridge
   (`host/vector_bridge.cjs`, `host/vector_sdk_tools.cjs`) on [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js)
   0.1.0 (MIT): the Vector Rust SDK in a prebuilt Node addon for Windows x64, Linux and macOS, so nothing is built and

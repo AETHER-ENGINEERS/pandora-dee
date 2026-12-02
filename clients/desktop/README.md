@@ -37,6 +37,9 @@ same `PandoraDee.Client` the Windows window uses, unchanged. It needs .NET 10. A
   - **Edit** a note as plain text. **Save** writes it back, unless someone changed the note since it was opened:
     then nothing is written, and your text is kept.
   - A note she shows (`open_note`) opens here by itself.
+- **Away from home:** it keeps every address of her host's (home's, the tailnet's, and any added in Settings), uses the
+  first that answers, moves to the next when it stops answering, and goes back to home's once it answers again; Settings
+  shows which one is in use. Getting Started's "Her app away from home" says how to put her host on your tailnet.
 - **Settings:**
   - Her switches on the host, each saying why it's off. **Turn back on what the host turned off**.
   - **Try her model again**, and her models job by job (to read: they're changed in the Harbor).

@@ -28,6 +28,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { runCodemode, codemodeDef } = require('./codemode.cjs');
+const { fetchOutside } = require('./outside_only.cjs');
 const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
 const { createNotes } = require('./notes.cjs');
 const { createLook } = require('./look.cjs');
@@ -200,10 +201,12 @@ function createLoop(opts) {
       }
       return hits.length ? hits.join('\n') : 'Nothing in your chats with those words.';
     },
-    async web_fetch({ url }) {
+    async web_fetch({ url }, how = {}) {
       let u; try { u = new URL(String(url)); } catch { throw new Error('That is not an address.'); }
       if (!/^https?:$/.test(u.protocol)) throw new Error('Only http and https pages.');
-      const r = await fetchFn(u.href, { redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'pandora-dee-host' } });
+      // in someone else's chat: the open internet only, never the house (host/outside_only.cjs)
+      const init = { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'pandora-dee-host' } };
+      const r = how.outsideOnly ? await fetchOutside(fetchFn, u.href, init) : await fetchFn(u.href, { ...init, redirect: 'follow' });
       const buf = Buffer.from(await r.arrayBuffer()).subarray(0, FETCH_MAX).toString('utf8');
       const text = /html/i.test(r.headers.get('content-type') || '') ? buf.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim() : buf;
       return `${r.status} ${u.href}\n\n${text.slice(0, 60000)}`;
@@ -255,7 +258,8 @@ function createLoop(opts) {
       const later = extra.find((t) => t.def.function.name === name) || deviceTools().find((t) => t.def.function.name === name);
       const own = later ? null : run[name], host = later || hostTools.find((t) => t.def.function.name === name);
       if (!own && !host) return `There is no tool called ${name}.`;
-      const out = own ? await own(args || {}) : await host.run(args || {}, ctx); return typeof out === 'string' ? out : JSON.stringify(out);
+      const others = !!(ctx.scope && ctx.scope.role !== 'owner');
+      const out = own ? await own(args || {}, { outsideOnly: others }) : await host.run(args || {}, ctx); return typeof out === 'string' ? out : JSON.stringify(out);
     } catch (e) { return `Not done: ${e && e.message ? e.message : e}`; }
   }
 

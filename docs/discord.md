@@ -117,10 +117,18 @@ Use the bridge computer's LAN/private-VPN address from a phone, not `localhost`.
 | Role | Implementation behavior |
 | --- | --- |
 | Partner | Full Pandora tool access, including vault and scripts |
-| Admin whitelist | Discord messaging/moderation actions, `discord_history` (public channels), `notify_owner`, and `web_search`; no vault, memory, shell, HTTP, MCP, or file tools |
-| Public | Current-chat actions such as replies, reactions, reading, editing/deleting through supported actions; `discord_history` (public channels), `notify_owner` and `web_search`; no general vault/tool access or cross-chat sends |
+| Admin whitelist | Discord messaging/moderation actions, `discord_history` (public channels), `notify_owner`, `web_search` and `web_fetch`, saving shared files; no vault, memory, shell, HTTP or MCP tools |
+| Public | Current-chat actions such as replies, reactions, reading, editing/deleting through supported actions; `discord_history` (public channels), `notify_owner`, `web_search` and `web_fetch`, saving files shared in that chat; no general vault/tool access or cross-chat sends |
 
 Tool lists are filtered and execution guards run again. Discord actions also have an action allowlist and public target restrictions; Discord itself enforces message ownership and server permissions. Non-Partner prompts omit ordinary private vault/memory context but include Pandora's SOUL persona, so do not place private facts in persona text expecting it to be Partner-only.
+
+With people other than the Partner:
+- **`web_fetch` reads the open internet only,** never the house.
+- **Files shared in that chat can be saved,** up to 8 MB each, and only into `/attachments/discord/<date>/`.
+- **Text, markdown, code, data, PDFs and Mini Apps people send come into her turn as their contents.**
+- **Each turn there tells her which tools she has,** and that she's the same her as in her Atelier.
+
+In a branch that belongs to a Discord chat, what the Partner types in the Atelier reaches her labelled as coming from her Atelier: her answer stays there unless she sends it with her `discord` tool.
 
 The `discord` tool provides send/reply, typing, reaction, edit/delete, read/profile, server/channel lists, moderation, and Partner file-transfer capabilities. Use real IDs obtained from the service, not invented examples. Numeric user targets can be expressed as `user:<id>` to disambiguate from channels. Ordinary assistant replies in a Discord session are sent back automatically; avoid sending a duplicate explicit tool reply.
 

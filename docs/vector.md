@@ -64,10 +64,18 @@ The bridge creates a bot key at `~/.pandora-vector/nsec` (Docker: `/data/nsec`, 
 | Caller | Permissions |
 | --- | --- |
 | Partner | Full Pandora tool access |
-| Whitelisted admin | Vector administrative/messaging powers and web search, no vault tools |
-| Public user | Conversation-scoped chat/reactions/Mini Apps, Partner notification, web search; no notes, memory, files, shell, HTTP, or MCP |
+| Whitelisted admin | Vector administrative/messaging powers, web search and `web_fetch`, saving shared files; no vault tools |
+| Public user | Conversation-scoped chat/reactions/Mini Apps, Partner notification, web search and `web_fetch`, saving files shared in that chat; no notes, memory, shell, HTTP, or MCP |
 
 Tools are filtered before prompting and checked again at execution. Non-Partner prompts exclude ordinary private vault/memory context, but include SOUL persona text. Keep private facts out of persona text. Still review outgoing behavior: role enforcement cannot guarantee sensible model-generated speech.
+
+With people other than the Partner:
+- **`web_fetch` reads the open internet only.** Through the reader service in the browser, or through her home host with home and tailnet addresses refused. A link from someone else can't look around the house.
+- **Files shared in that chat can be saved,** up to 8 MB each, and only into `/attachments/vector/<date>/`, never a path the other person names.
+- **Text, markdown, code, data, PDFs and Mini Apps people send come into her turn as their contents,** up to 8 MB per file and 30,000 characters each.
+- **Each turn there tells her she's the same her as in her Atelier,** and which tools she has in that chat.
+
+In a branch that belongs to a Vector chat, what the Partner types in the Atelier reaches her labelled as coming from her Atelier: her answer stays there unless she sends it with her `vector` tool. Messages from Vector keep their own header, and her answer to them goes back to that chat.
 
 ## Run alongside Discord
 

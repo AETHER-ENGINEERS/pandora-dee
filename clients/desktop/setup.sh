@@ -310,6 +310,12 @@ PLIST
   done
   [ -n "$NEWPIN" ] || die "Her new host didn't start (its log is $LOG)."
   say "Her home host runs ($HOW), at http://127.0.0.1:$PORT. The Harbor: $HARBOR_URL ($( [ "$OS" = Darwin ] && printf 'in Applications' || printf 'in the menu'))"
+  # away from home: her windows reach her host over the tailnet (the Harbor's lighthouse shows how); nothing installed here
+  if command -v tailscale > /dev/null 2>&1 || [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+    say "Away from home: Tailscale is on this computer. Run 'tailscale serve --bg $PORT' once, then add the https address it shows at the Harbor's lighthouse, and her windows reach her from anywhere."
+  else
+    say "Away from home: with Tailscale (free for a household, tailscale.com/download) her windows reach her from anywhere. The Harbor's lighthouse shows how."
+  fi
   if [ "$MODE" = both ]; then HOST_URL="http://127.0.0.1:$PORT"; RESIDENT=""; PIN=$NEWPIN; fi
 fi
 

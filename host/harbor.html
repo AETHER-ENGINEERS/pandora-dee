@@ -1055,7 +1055,10 @@
         const sw = t.switches || {}, n = t.nap || {};
         h += `<p class="note">Her tide. ${n.awake ? `Awake: ${n.clients} visitor${n.clients === 1 ? '' : 's'} here.` : 'Napping: no one has visited for a while, so the switches that need a visitor rest.'}</p>
           ${Object.entries(sw).map(([k2, v]) => `<label class="switch" style="margin-top:8px"><input type="checkbox" data-sw="${esc(k2)}"${v.wanted ? ' checked' : ''}${host ? '' : ' disabled'}><span class="track"></span><span>${esc(v.name)}${v.offBy ? ` <small class="note">· off since the ${esc(v.offBy === 'nap' ? 'nap' : 'model outage')}</small>` : v.why ? ` <small class="note">· ${esc(v.why)}</small>` : ''}</span></label>`).join('')}
-          <p class="row" style="margin-top:12px"><button class="ghost" id="resume"${host ? '' : ' disabled'}>Turn back on what the tide turned off</button></p>`;
+          <p class="row" style="margin-top:12px"><button class="ghost" id="resume"${host ? '' : ' disabled'}>Turn back on what the tide turned off</button></p>
+          <label class="small" id="awayLight">Her light, seen from away</label>
+          <p class="note">Her windows keep every address of the host's and use the first that answers: home's at home, the tailnet's away, and home's again once back. Nothing here goes on the open internet.</p>
+          <div id="awayBox"><p class="note">Looking out to sea…</p></div>`;
       } else if (pk === 'reef') {
         h += `<p class="note">Her boundary: what was turned away, and why. Another website asking through a visitor's browser, a change from outside the house, a wrong PIN.</p>
           <ul class="plain">${t.refused.length ? t.refused.map((e) => `<li><span>${esc(KIND_WORDS(e.kind))}</span><small class="note">${esc(ago(e.at))}</small></li>`).join('') : '<li>Calm water: nothing turned away lately.</li>'}</ul>`;
@@ -1090,11 +1093,30 @@
       for (const [sel, key] of [['#hbOn', 'on'], ['#hbLan', 'lan']]) if ($(sel)) $(sel).onchange = async (e) => { try { await api(`/host/harbor/islands/${i.id}/tend/hostBrowser`, 'POST', { [key]: e.target.checked }); bottle(key === 'on' ? (e.target.checked ? 'Her browser on this computer is hers to use.' : 'Her browser on this computer is put away.') : (e.target.checked ? 'Her browser may visit this house\u2019s own network.' : 'Her browser keeps to the open web.')); await loadTend(); drawPanel(i, false); } catch (er) { bottle(er.message); e.target.checked = !e.target.checked; } };
       if ($('#abNow')) $('#abNow').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/backupNow`, 'POST', {}); bottle(r2 && r2.ok ? 'Her backup went to her backup server.' : 'Not backed up: ' + ((r2 && r2.msg) || 'the host’s log says why')); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
       if ($('#mkSet')) $('#mkSet').onclick = () => { const key = $('#mkKey').value; $('#mkKey').value = ''; tendAct('modelKey', { provider: $('#mkName').value, key }, 'Hung up.'); };
+      if ($('#awayBox')) drawAway();
       if ($('#mCheck')) $('#mCheck').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/modelCheck`, 'POST', {}); bottle(r2.ok ? 'Her model answers.' : r2.ok === false ? 'Her model didn\u2019t answer: the host\u2019s trace says why.' : (r2.note || 'Nothing to try.')); } catch (e) { bottle(e.message); } };
     };
     if (!turn) return paint();
     el.classList.add('turning');
     setTimeout(() => { paint(); el.classList.remove('turning'); }, 260);
+  }
+
+  // ---- her light, seen from away: her host's addresses, and the tailnet's help (host/addresses.cjs) ----
+  const KIND_AWAY = { home: 'at home', tailnet: 'on the tailnet', named: 'named by you', 'this machine': 'this computer only' };
+  async function drawAway() {
+    const box = $('#awayBox'); if (!box) return;
+    let a; try { a = await api('/host/harbor/away'); } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    const T = a.tailnet || {}, named = a.named || [];
+    const tn = !T.installed ? `<p class="note">${esc(T.note || 'Tailscale isn’t on this computer.')} With it, her windows reach her from anywhere, on your own tailnet only.</p>`
+      : `<div class="kv"><span>Tailscale here</span><span>${T.up ? 'running' : 'installed, not running'}${T.name ? ' · ' + esc(T.name) : ''}</span><span>Its addresses</span><span>${esc((T.addresses || []).join(', ') || 'none yet')}</span><span>The host listens there</span><span>${T.listensThere ? 'yes' : 'not yet'}</span><span>Tailscale's own https</span><span>${T.serve && T.serve.on ? esc(T.serve.url) : 'not set up'}</span></div>
+        ${T.serve && T.serve.on ? '' : `<p class="note">To give her windows Tailscale's own https address (better than plain http, even on the tailnet), run this once on this computer:</p><pre>${esc((T.steps || {}).serve || 'tailscale serve --bg 8741')}</pre><p class="note">Then add the https address it shows below. Or start the host listening on the tailnet too: <code>${esc((T.steps || {}).listen || '--lan')}</code>.</p>`}`;
+    box.innerHTML = `<ul class="plain">${(a.addresses || []).length ? a.addresses.map((x) => `<li><span><b>${esc(x.url)}</b><br><small class="note">${esc(KIND_AWAY[x.kind] || x.kind)}</small></span>${named.includes(x.url) ? `<button class="ghost" data-unname="${esc(x.url)}">Forget</button>` : ''}</li>`).join('') : '<li>No address beyond this computer yet: the host listens here only (start it with --lan, or on the tailnet).</li>'}</ul>
+      ${tn}
+      <label class="small">An address of yours for the host (Tailscale Serve's https one, say)</label>
+      <div class="row"><input class="line" id="awayUrl" placeholder="https://the-host.tailnet-name.ts.net" style="flex:1" autocomplete="off" spellcheck="false"><button class="ghost" id="awayAdd">Add</button></div>`;
+    const send = async (body, said) => { try { await api('/host/harbor/away/address', 'POST', body); bottle(said); } catch (e) { bottle(e.message); } drawAway(); };
+    $('#awayAdd').onclick = () => { const url = $('#awayUrl').value.trim(); if (url) send({ url }, 'Added: her windows learn it the next time they say hello.'); };
+    box.querySelectorAll('[data-unname]').forEach((b) => (b.onclick = () => send({ url: b.dataset.unname, remove: true }, 'Forgotten.')));
   }
 
   // ---- a new island: the journey ----

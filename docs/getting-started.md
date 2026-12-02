@@ -136,6 +136,12 @@ or on `/host/` → Bridges, choose "the host runs it itself". Then restart the h
   `python -m pip install -r pandora-discord/requirements.txt` (from the folder the host was installed in; on Windows
   `py -3 -m pip …` works too). Hang her bot token up in the write-only field.
 
+**Community bots** (also at the campfire): Lucky's **Vectiq**, the all-in-one community bot with its own account
+(she, you and your admins can all use it; new members are welcomed with a ✅ reaction, no CAPTCHA, unless you choose
+one), and **vdbridge**, which copies a Discord server into Vector or keeps the two joined. The campfire says what this
+computer needs first (Python, Git, CMake, Rust, and on Windows the C++ build tools, each with its install command),
+then installs them. See host/README.md.
+
 [Vector](vector.md) and [Discord](discord.md) explain each bridge. She has her own accounts on both: her Partner,
 admins and everyone else each get what their standing allows.
 

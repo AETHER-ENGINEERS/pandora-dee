@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **A Vector channel exporter.** Her `vector` tool's `export` writes a whole channel or DM into her vault under
+  `/exports/vector/`: Markdown with a heading per day and who said what by name, JSON with every message, and its
+  attachments with `files: true`; `limit` and `since` keep it to what's wanted. Her bridge pages back through history,
+  fetching older messages from relays when its own store runs out.
+- **Lucky's Vectiq and vdbridge, kept by her home host** (`host/community.cjs`). The Harbor's campfire has a Community
+  bots section: what this computer needs first (with the command for each; the host never installs those itself), an
+  install of both at pinned commits into the host's own venv, Vectiq's own key (write-only), its owners, and how new
+  members are welcomed (a ✅ reaction by default, no CAPTCHA: many of her members are AIs). Vectiq runs as one of the
+  host's programs; she reaches it with her new `vectiq` tool, under her usual rules, heavy actions waiting for the
+  go-ahead. vdbridge clones a Discord server into Vector (once), or keeps the two joined.
 - **Her app away from home.** Her host tells a paired window every address it can be reached at, home first, then the
   tailnet, then the keeper's own named ones (Tailscale Serve's https one, say), and never an outside one
   (`host/addresses.cjs`, `/host/hello`). Her windows on Windows, Linux, macOS and Android keep them, use the first that

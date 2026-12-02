@@ -23,7 +23,7 @@ const { execFile, spawn } = require('node:child_process');
 
 const VECTOR_SDK = { name: 'vector-sdk-js', version: '0.1.0' }; // pinned: a newer SDK comes in by changing this line
 const REPO = path.join(__dirname, '..');
-const PROGRAMS = ['vector', 'discord'];
+const PROGRAMS = ['vector', 'discord', 'vectiq'];
 
 function freePort(prefer) {
   const tryPort = (p) => new Promise((res) => { const s = net.createServer(); s.once('error', () => res(null)); s.listen(p, '127.0.0.1', () => { const got = s.address().port; s.close(() => res(got)); }); });
@@ -82,7 +82,7 @@ async function findPython(want) {
 function programBridge(cfg, ctx) {
   const log = ctx.log || (() => {});
   const dir = path.join(ctx.dir, cfg.name);
-  const out = { ...cfg, url: null, command: null, args: [], env: { ...(cfg.env || {}) }, token: null, program: cfg.program };
+  const out = { ...cfg, url: null, command: null, args: [], env: { ...(cfg.env || {}) }, token: null, program: cfg.program, listens: cfg.program !== 'vectiq' };
   let port = Number(cfg.port) || null;
   out.prepare = async () => {
     fs.mkdirSync(dir, { recursive: true });
@@ -107,6 +107,16 @@ function programBridge(cfg, ctx) {
       out.command = py.cmd;
       out.args = [...py.pre, script, '--host', '127.0.0.1', '--port', String(port), ...(cfg.keyFile ? ['--bot-token-file', String(cfg.keyFile)] : []), ...(cfg.args || [])];
       out.env = { ...(cfg.env || {}), JADE_DISCORD_HOME: dir, PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', ...(cfg.key ? { DISCORD_BOT_TOKEN: cfg.key } : {}) };
+      return { ok: true };
+    }
+    if (cfg.program === 'vectiq') {
+      // Lucky's community bot (host/community.cjs): its MCP server on this port, its dashboard on another; it has no
+      // messages for her (it answers in its communities itself), so the host never reads any from it
+      if (!ctx.community) return { wait: 'Vectiq is kept by the community programs of the host, which are not here', retryMs: 60 * 60000 };
+      const dash = await freePort(Number(cfg.dashboardPort) || 8090);
+      const r = await ctx.community.vectiqStart({ mcpPort: port, dashboardPort: dash });
+      if (r.wait) return { wait: r.wait, retryMs: 5 * 60000 };
+      Object.assign(out, { command: r.command, args: r.args, env: r.env, cwd: r.cwd, url: r.url, token: r.token, dashboard: r.dashboard });
       return { ok: true };
     }
     return { wait: `no program called ${cfg.program} (one of: ${PROGRAMS.join(', ')})`, retryMs: 60 * 60000 };

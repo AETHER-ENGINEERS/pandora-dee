@@ -116,6 +116,8 @@ const V = {
   voice_listen: { kind: 'voice', tool: 'voice_listen', inCall: true, noChat: true, heard: true, args: (a) => ({ wait_ms: Math.min(Number(a.wait_ms) || 0, 30000), ...(a.stop ? { stop: true } : {}) }) },
   voice_mute: { kind: 'voice', tool: 'voice_mute', inCall: true, noChat: true, args: (a) => ({ on: a.on !== false }) },
   approvals: { kind: 'look', own: 'approvals', noChat: true, everywhere: true },
+  // a whole channel (or DM) written into her vault: Markdown to read, JSON to work with, and its files if asked
+  export: { kind: 'manage', exportChat: true },
   raw: { kind: 'raw' },
 };
 const D = {
@@ -164,8 +166,20 @@ function pick(a, keys) { const o = {}; for (const k of keys) if (a[k] !== undefi
 const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members', 'get_community_nicknames', 'list_nicknames', 'voice_state',
   'list_emojis', 'emoji_packs', 'member_roles', 'role_holders', 'get_community_categories', 'list_pins', 'list_timeouts', 'get_audit_log', 'voice_listen'];
 
+// Vectiq's MCP tools (host/community.cjs, Lucky's aio-vector-bot), by what they do: looking, running a community,
+// moderating, and heavy (they wait for her person's go-ahead, as her own heavy actions do)
+const VQ = {
+  list_communities: 'look', get_structure: 'look', list_members: 'look', read_messages: 'look', list_modules: 'look', get_settings: 'look',
+  module_format_guide: 'look', check_module_json: 'look', browse_marketplace: 'look', export_module_json: 'look',
+  create_channel: 'manage', edit_channel: 'manage', create_category: 'manage', rename_category: 'manage', set_permissions: 'manage',
+  create_role: 'manage', edit_role: 'manage', order_roles: 'manage', set_everyone_permissions: 'manage', give_role: 'manage', take_role: 'manage',
+  send_message: 'manage', set_module: 'manage', change_setting: 'manage', add_module_json: 'manage', add_module_from_marketplace: 'manage',
+  moderate: 'mod',
+  delete_channel: 'heavy', delete_category: 'heavy', delete_role: 'heavy', remove_json_module: 'heavy',
+};
+const VQ_HEAVY_MOD = /^(ban|softban|tempban|purge|unbanall)$/i;
 const DEFS = {
-  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, roles (create_role, edit_role, give_role, take_role; member_roles, role_holders), categories, invites, kick, unban), moderate (take down a message someone else sent: hide; pin or unpin; timeout and untimeout a member for some minutes; see timeouts and the audit_log); play Mini Apps. Your own status (set_status) and custom emoji: emoji lists the ones you can use (write :code: in a message, or react with it), emoji_packs, emoji_subscribe/emoji_unsubscribe a pack by its naddr. In a voice call: voice_say speaks a WAV from your vault (path), voice_listen saves what people said into your vault as WAVs (wait_ms to wait for it), voice_mute. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, delete_role, delete_category, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
+  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, roles (create_role, edit_role, give_role, take_role; member_roles, role_holders), categories, invites, kick, unban), moderate (take down a message someone else sent: hide; pin or unpin; timeout and untimeout a member for some minutes; see timeouts and the audit_log); play Mini Apps. Your own status (set_status) and custom emoji: emoji lists the ones you can use (write :code: in a message, or react with it), emoji_packs, emoji_subscribe/emoji_unsubscribe a pack by its naddr. In a voice call: voice_say speaks a WAV from your vault (path), voice_listen saves what people said into your vault as WAVs (wait_ms to wait for it), voice_mute. export writes a whole channel or DM ("to") into your vault under /exports/vector/ as Markdown and JSON, with names (limit: how many, newest first, default 5000; since: a date; files: true to keep its attachments too). "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, delete_role, delete_category, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
     {
       action: { type: 'string', enum: Object.keys(V) },
       to: { type: 'string', description: 'npub, channel id, "partner" or "here"' },
@@ -180,7 +194,7 @@ const DEFS = {
       topic: { type: 'string' }, frame: { type: 'string' }, wait_ms: { type: 'number' },
       status: { type: 'string', description: 'set_status: your status (empty clears it)' }, naddr: { type: 'string', description: 'emoji_subscribe, emoji_unsubscribe: a pack\'s naddr1…' },
       role_id: { type: 'string' }, color: { type: 'string', description: 'a role\'s color, #rrggbb' }, permissions: { type: 'number', description: 'a role\'s permissions (Vector\'s permission bits)' }, shown: { type: 'boolean' }, mentionable: { type: 'boolean' },
-      minutes: { type: 'number', description: 'timeout: how long' }, unpin: { type: 'boolean' }, wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, stop: { type: 'boolean', description: 'voice_listen: stop hearing' }, on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
+      minutes: { type: 'number', description: 'timeout: how long' }, unpin: { type: 'boolean' }, wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, since: { type: 'string', description: 'export: from this date (YYYY-MM-DD) on' }, files: { type: 'boolean', description: 'export: keep the attachments too' }, stop: { type: 'boolean', description: 'voice_listen: stop hearing' }, on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
       reason: { type: 'string', description: 'why: kept in the admin log and the go-ahead request' },
       tool: { type: 'string', description: 'raw: a bridge tool' }, args: { type: 'object' },
     }, ['action']),
@@ -202,6 +216,8 @@ const DEFS = {
     { action: { type: 'string', enum: ['search', 'context', 'timeline', 'channels', 'status'] }, query: { type: 'string' }, channel: { type: 'string' }, author: { type: 'string' }, since: { type: 'string' }, until: { type: 'string' }, message_id: { type: 'string' }, before: { type: 'number' }, after: { type: 'number' }, limit: { type: 'number' } }, ['action']),
   notify_owner: def('notify_owner', 'Pass a message on to {{PERSON_NAME}}. It goes into their inbox note, and, depending on their setting, also straight to them on Vector or Discord. Use whenever someone asks you to tell {{PERSON_NAME}} something, or something needs their attention.',
     { message: { type: 'string', description: 'Clear summary: who, what they want, any deadline or contact detail' }, urgent: { type: 'boolean', description: 'Only for things that cannot wait' } }, ['message']),
+  vectiq: def('vectiq', 'Vectiq, the community bot {{PERSON_NAME}} runs beside you on your host, with its own Vector account: moderation, verification, welcome and onboarding, levels, an economy, tickets, giveaways, events, games and its modules, in the communities it is in. action is one of its tools, args its arguments (community: the name or id of a community). Looking: list_communities, get_structure, list_members, read_messages, list_modules, get_settings, module_format_guide, check_module_json, browse_marketplace, export_module_json. Running a community: create_channel, edit_channel, create_category, rename_category, set_permissions, create_role, edit_role, order_roles, set_everyone_permissions, give_role, take_role, send_message (as the bot), set_module (turn a module on or off), change_setting, add_module_json, add_module_from_marketplace. Moderating: moderate (warn, timeout, kick and the like). Heavy ones (delete_channel, delete_category, delete_role, remove_json_module, and moderate with ban, softban, tempban or purge) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first. Use it where its tools fit better than your own vector tool (its modules and settings, its moderation history); use your own for talking as yourself.',
+    { action: { type: 'string', enum: [...Object.keys(VQ), 'approvals'] }, args: { type: 'object', description: 'the arguments of that tool (community, channel, role, member, …)' }, reason: { type: 'string', description: 'why, for a heavy one' } }, ['action']),
 };
 
 const list = (s) => String(s || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -456,6 +472,11 @@ function createBridgeTools(opts) {
       const bytes = opts.vault.read(vp); if (bytes.length > 25 * 1048576) throw new Error('files over 25 MB are not spoken');
       args = { ...args, name: path.posix.basename(vp), base64: bytes.toString('base64') };
     }
+    if (spec.exportChat) {
+      const out = await exportChat(target, a, where);
+      record({ bridge, action: act, tool: 'channel_page', args: { chat_id: target }, by: sc ? sc.role : 'home', from: who(sc), initiative: !sc || sc.role === 'public' ? 'hers' : 'asked', ok: true });
+      return out;
+    }
     let tool = spec.tool;
     const fuller = spec.fuller && spec.fuller(a);
     if (fuller) { tool = fuller.tool; args = { ...args, ...fuller.args }; }
@@ -496,6 +517,116 @@ function createBridgeTools(opts) {
     return show(r);
   }
 
+  // ---------- Vectiq, the community bot beside her (host/community.cjs) ----------
+  // Its MCP tools, through the host. Her person may ask for anything; in a Vector community, someone there may ask her
+  // to look, and one of her admins to run it, in that community only. Heavy ones wait for the go-ahead.
+  async function runVectiq(a = {}, ctx = {}) {
+    const sc = ctx.scope && ctx.scope.bridge ? ctx.scope : null;
+    if (!opts.has('vectiq')) throw new Error('Vectiq isn’t running on this host ({{PERSON_NAME}} sets it up at the Harbor’s campfire: Community bots)');
+    const act = String(a.action || '');
+    if (act === 'approvals') return JSON.stringify(approvalsView().filter((x) => x.bridge === 'vectiq'), null, 1);
+    let kind = VQ[act];
+    if (!kind) throw new Error(`unknown action ${act}. One of: ${Object.keys(VQ).join(', ')}, approvals`);
+    const args = a.args && typeof a.args === 'object' && !Array.isArray(a.args) ? { ...a.args } : {};
+    if (act === 'moderate' && VQ_HEAVY_MOD.test(String(args.action || args.what || args.kind || ''))) kind = 'heavy';
+    const role = sc ? sc.role : 'home';
+    if (role !== 'home' && role !== 'owner') {
+      const elsewhere = 'Only in the community where you are being asked (and {{PERSON_NAME}} can ask for anything).';
+      if (sc.bridge !== 'vector') throw new Error('Only {{PERSON_NAME}} can ask for that.');
+      if (act === 'list_communities') { if (role !== 'admin') throw new Error('Only {{PERSON_NAME}} or one of your admins can ask for that.'); }
+      else {
+        const here = sc.community !== undefined ? sc.community : await vecCommunityOf(sc.chat).catch(() => null);
+        const comm = here ? (await vecCommunities()).find((c) => String(c.community_id || c.id) === String(here)) : null;
+        if (!comm) throw new Error(elsewhere);
+        const named = String(args.community || '').trim();
+        if (named && named !== String(comm.community_id || comm.id) && named.toLowerCase() !== String(comm.name || '').toLowerCase()) throw new Error(elsewhere);
+        if (!named) args.community = String(comm.community_id || comm.id);
+      }
+      if (kind === 'manage' && role === 'public') throw new Error('Only {{PERSON_NAME}} or one of your admins can ask for that.');
+    }
+    const summary = `${act.replace(/_/g, ' ')} with Vectiq${args.community ? ` in ${args.community}` : ''}${act === 'moderate' && args.action ? ` (${args.action}${args.member ? ' ' + args.member : ''})` : ''}`;
+    if (kind === 'heavy') return ask({ bridge: 'vectiq', action: act, tool: act, args, summary, reason: a.reason ? String(a.reason).slice(0, 300) : '', by: role, from: who(sc) });
+    const r = await call('vectiq', act, args);
+    if (kind === 'manage' || kind === 'mod') record({ bridge: 'vectiq', action: act, tool: act, args, by: role, from: who(sc), initiative: !sc || role === 'public' ? 'hers' : 'asked', ok: true });
+    return show(r);
+  }
+
+  // ---------- a channel exported into her vault ----------
+  // Every message she can read in a chat, oldest first (as far back as `since`, `limit` at most), with who said it by
+  // name: /exports/vector/<community> - <channel>/<day>.md and .json. With files: true, its attachments too (25 MB
+  // each, 300 at most), beside them in files/. A channel she isn't in, or can't read, says so.
+  const EXPORT_MAX = 20000, EXPORT_FILES = 300, FILE_MAX = 25 * 1048576;
+  const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chat';
+  async function exportChat(chat, a, where) {
+    const max = Math.max(1, Math.min(EXPORT_MAX, Number(a.limit) || 5000));
+    const since = a.since ? Date.parse(String(a.since)) : NaN;
+    const all = []; let before = null; let complete = true;
+    for (let pages = 0; ; pages++) {
+      if (pages >= 400 || all.length >= max) { complete = false; break; }
+      const r = await call('vector', 'channel_page', { chat_id: chat, limit: 200, ...(before ? { before } : {}) });
+      const page = (r && Array.isArray(r.messages)) ? r.messages : [];
+      let stop = false;
+      for (const m of page) {
+        if (!Number.isNaN(since) && (m.at || 0) < since) { stop = true; break; }
+        all.push(m); if (all.length >= max) break;
+      }
+      if (stop || !page.length || !r.next || r.next === before) break;
+      before = r.next;
+    }
+    all.reverse();
+    // where it is, and who said what: the community's nicknames, else their profile names, else the npub
+    const comm = where.community ? (await vecCommunities()).find((c) => String(c.community_id || c.id) === String(where.community)) : null;
+    const ch = comm ? (comm.channels || []).find((x) => String(x.channel_id || x.id) === String(chat)) : null;
+    if (comm && ch && ch.readable === false) throw new Error(`#${ch.name || chat} is a private channel you can't read`);
+    const nicks = comm ? ((await call('vector', 'get_community_nicknames', { community_id: String(comm.community_id || comm.id) }).catch(() => null)) || {}) : {};
+    const names = new Map(); const me = String(await call('vector', 'my_npub', {}).catch(() => '')).trim();
+    async function nameOf(npub) {
+      if (!npub) return 'someone';
+      if (names.has(npub)) return names.get(npub);
+      let n = (nicks && typeof nicks === 'object' && !Array.isArray(nicks) ? nicks[npub] : null) || null;
+      if (!n) { const p = await call('vector', 'get_profile', { npub }).catch(() => null); n = p && typeof p === 'object' ? (p.display_name || p.name || null) : null; }
+      n = n || `${npub.slice(0, 12)}…`; names.set(npub, n); return n;
+    }
+    const title = comm ? `${safeName(comm.name)} - ${safeName(ch ? ch.name : chat)}` : `DM ${safeName(await nameOf(chat))}`;
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const dir = `/exports/vector/${title}`;
+    const rows = [];
+    let files = 0, skipped = 0;
+    for (const m of all) {
+      const who = m.mine ? (await nameOf(me)) : await nameOf(m.npub || (comm ? null : chat));
+      const at = new Date(m.at || 0).toISOString();
+      const atts = [];
+      for (const [i, f] of (Array.isArray(m.attachments) ? m.attachments : []).entries()) {
+        const att = { name: String(f.name || `file-${i}`), size: f.size || null };
+        if (a.files && files < EXPORT_FILES && !(f.size > FILE_MAX)) {
+          const d = await call('vector', 'download_attachment', { message_id: String(m.id), index: i }).catch(() => null);
+          if (d && d.base64) {
+            const vp = `${dir}/files/${String(m.id).slice(0, 12)}-${i}-${safeName(d.name || att.name).replace(/ /g, '_')}`;
+            opts.vault.write(vp, Buffer.from(d.base64, 'base64')); att.path = vp; files++;
+          } else skipped++;
+        } else if (a.files) skipped++;
+        atts.push(att);
+      }
+      rows.push({ id: m.id, at, from: m.mine ? me : (m.npub || null), name: who, text: String(m.content || ''), ...(m.replied_to ? { reply_to: m.replied_to } : {}), ...(m.edited ? { edited: true } : {}), ...(atts.length ? { attachments: atts } : {}), ...(Array.isArray(m.reactions) && m.reactions.length ? { reactions: m.reactions.map((x) => ({ emoji: x.emoji || x.reaction || x, count: x.count || (Array.isArray(x.by) ? x.by.length : 1) })) } : {}) });
+    }
+    const head = comm ? `${comm.name || 'Community'} › #${ch ? ch.name : chat}` : `A DM with ${await nameOf(chat)}`;
+    const md = [`# ${head}`, '', `Exported ${new Date(now()).toISOString().slice(0, 16).replace('T', ' ')} UTC · ${rows.length} message${rows.length === 1 ? '' : 's'}${complete ? '' : ' (the newest ones: more lie further back)'}${Number.isNaN(since) ? '' : ` since ${new Date(since).toISOString().slice(0, 10)}`}`, ''];
+    let lastDay = '';
+    for (const x of rows) {
+      const d = x.at.slice(0, 10); if (d !== lastDay) { md.push(`## ${d}`, ''); lastDay = d; }
+      md.push(`**${x.name}** · ${x.at.slice(11, 16)}${x.edited ? ' (edited)' : ''}${x.reply_to ? ' ↩' : ''}`);
+      if (x.text) md.push(x.text);
+      for (const f of x.attachments || []) md.push(f.path ? `📎 [${f.name}](${encodeURI(f.path)})` : `📎 ${f.name}`);
+      if (x.reactions) md.push(x.reactions.map((r) => `${r.emoji} ${r.count}`).join('  '));
+      md.push('');
+    }
+    const base = `${dir}/${day}`;
+    opts.vault.write(`${base}.md`, Buffer.from(md.join('\n')));
+    opts.vault.write(`${base}.json`, Buffer.from(JSON.stringify({ exported: new Date(now()).toISOString(), community: comm ? { id: comm.community_id || comm.id, name: comm.name } : null, channel: ch ? { id: ch.channel_id || ch.id, name: ch.name } : { id: chat }, complete, messages: rows }, null, 1)));
+    log('bridge.exported', { bridge: 'vector', messages: rows.length, files });
+    return `Exported ${rows.length} message${rows.length === 1 ? '' : 's'} of ${head} to ${base}.md (and .json)${a.files ? `, with ${files} file${files === 1 ? '' : 's'}${skipped ? ` (${skipped} left out: too big, too many, or not downloadable)` : ''}` : ''}.${complete ? '' : ' More lie further back: export again with a larger limit, or an earlier since.'}`;
+  }
+
   async function history(a = {}, ctx = {}) {
     if (!opts.has('discord')) throw new Error('Discord isn\'t connected on this host');
     const sc = ctx.scope && ctx.scope.bridge ? ctx.scope : null;
@@ -528,6 +659,7 @@ function createBridgeTools(opts) {
       { def: DEFS.discord, run: (a, ctx) => run('discord', a, ctx) },
       { def: DEFS.discord_history, run: (a, ctx) => history(a, ctx) },
       { def: DEFS.notify_owner, run: (a, ctx) => notifyOwner(a, ctx) },
+      { def: DEFS.vectiq, run: (a, ctx) => runVectiq(a, ctx) },
     ],
     roleOf: (bridge, fromId) => roleOf(S(), bridge, fromId),
     personSaid, answer, approvals: approvalsView, adminLog: adminLogView,
@@ -535,6 +667,6 @@ function createBridgeTools(opts) {
 }
 
 // the tools a turn for someone other than her person may use (the rest of hers stay out of reach)
-const OTHERS_TOOLS = new Set(['vector', 'discord', 'discord_history', 'notify_owner', 'web_search', 'think']);
+const OTHERS_TOOLS = new Set(['vector', 'discord', 'discord_history', 'notify_owner', 'vectiq', 'web_search', 'think']);
 
 module.exports = { createBridgeTools, roleOf, OTHERS_TOOLS, READ_TOOLS };

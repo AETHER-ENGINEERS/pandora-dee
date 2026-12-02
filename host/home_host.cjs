@@ -50,6 +50,7 @@ const { createModelRouter } = require('./model_router.cjs');
 const { createEmbeddings } = require('./embeddings.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
 const { programBridge } = require('./bridge_programs.cjs');
+const { createCommunity } = require('./community.cjs');
 const { createPeople } = require('./people.cjs');
 const { createDevices } = require('./devices.cjs');
 const { createHostBrowser } = require('./browser.cjs');
@@ -219,9 +220,12 @@ function createResident(opts, shared) {
   // A bridge set up as { program: 'vector' | 'discord' } is run by the host itself, on any of its systems
   // (host/bridge_programs.cjs): her Vector bridge on vector-sdk-js, her Discord bridge with Python from PATH. Its key here
   // is the account's own (her nsec, her bot token), handed to it in its environment; or her own key file (keyFile).
+  // Lucky's community programs, kept by the host: Vectiq (run below as a program, for her vectiq tool) and vdbridge
+  // (host/community.cjs); installed, keyed and set at the Harbor's campfire
+  const community = createCommunity({ dir: path.join(stateDir, 'community'), log: event });
   const bridgeConfigs = () => Object.entries(settings.get().bridges || {}).map(([name, c]) => {
     const token = readSecrets()[name] || '';
-    if (c && c.program) return programBridge({ name, program: String(c.program), key: token, keyFile: c.keyFile || null, python: c.python || null, port: c.port || null, args: c.args || [], env: c.env || {} }, { dir: path.join(stateDir, 'bridges'), log: event });
+    if (c && c.program) return programBridge({ name, program: String(c.program), key: token, keyFile: c.keyFile || null, python: c.python || null, port: c.port || null, args: c.args || [], env: c.env || {} }, { dir: path.join(stateDir, 'bridges'), log: event, community });
     return { name, url: c.url, command: c.command || null, args: c.args || [], env: { ...(c.env || {}), ...(c.keyEnv && token ? { [c.keyEnv]: token } : {}) }, token };
   });
   const bridgeInfo = () => { const sec = readSecrets(); return Object.entries(settings.get().bridges || {}).map(([name, c]) => ({ name, url: (c && c.url) || null, command: !!(c && (c.command || c.program)), program: (c && c.program) || null, tokenSet: !!sec[name], keyFile: !!(c && c.keyFile) })); };
@@ -1313,7 +1317,7 @@ function createResident(opts, shared) {
       // a bridge the host runs itself (host/bridge_programs.cjs): her Vector bridge on vector-sdk-js, or Discord with Python
       if (op === 'bridgeSetup') {
         const name = String(a.bridge || '');
-        if (!['vector', 'discord'].includes(name)) throw Object.assign(new Error('A bridge the host runs itself: vector or discord.'), { status: 400 });
+        if (!['vector', 'discord', 'vectiq'].includes(name)) throw Object.assign(new Error('A bridge the host runs itself: vector, discord or vectiq.'), { status: 400 });
         const bridges = { ...(settings.get().bridges || {}) };
         bridges[name] = { program: name, ...(a.keyFile ? { keyFile: String(a.keyFile) } : {}) };
         settings.set({ bridges }, by);
@@ -1322,6 +1326,13 @@ function createResident(opts, shared) {
       }
       if (op === 'bridgeKey') { setBridgeToken(String(a.bridge || ''), typeof a.key === 'string' ? a.key.trim() : ''); return { ok: true, set: !!a.key, note: 'Restart the host for a bridge to use a new key.' }; }
       if (op === 'release') return { released: !!revoke(String(a.device || '')) };
+      // the community programs (host/community.cjs): what's here, installing, keys (write-only), settings, vdbridge
+      if (op === 'community') return community.status();
+      if (op === 'communityInstall') return { install: await community.install() };
+      if (op === 'communityKey') { const k = String(a.key || ''); return community.setKey(k, typeof a.value === 'string' ? a.value.trim() : ''); }
+      if (op === 'communitySettings') { const s = community.setSettings(a.patch || {}); return { settings: { verification: s.verification, owners: s.owners, invites: s.invites.length, dashboard: s.dashboard, vdbridge: s.vdbridge }, note: 'Vectiq uses them the next time it starts.' }; }
+      if (op === 'vdbridgeClone') return { clone: community.clone() };
+      if (op === 'vdbridgeBridging') return community.setBridging(!!a.on);
       // her person's go-ahead for a heavy admin move: on yes the host runs the stored request itself
       if (op === 'approval') {
         if (a.answer !== 'yes' && a.answer !== 'no') throw Object.assign(new Error('The answer is yes or no.'), { status: 400 });
@@ -1359,6 +1370,7 @@ function createResident(opts, shared) {
       // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
       const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
       runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
+      community.start(); // vdbridge's two-way bridge, when it was left running
       if (runtime.brain === 'host') {
         rhythms = setInterval(herSchedules, o.schedulesMs || 10000);
         rhythms2 = [setInterval(herRituals, o.ritualsMs || 15000), setInterval(herCuriosity, o.curiosityMs || 30000), setInterval(herBackup, o.backupMs || 60000), setInterval(herAutonomy, o.autonomyMs || 5000)];
@@ -1377,7 +1389,7 @@ function createResident(opts, shared) {
     devices: () => devices.map(({ id, name, created, seenAt }) => ({ id, name, created, seen: seenAt ? new Date(seenAt).toISOString() : null })),
     visiting,
     hostBrowser: () => hostBrowser,
-    close: () => { journal.close(); hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
+    close: () => { community.stop(); journal.close(); hostBrowser.close('closing'); visiting.close(); if (runtime) runtime.stop(); if (rhythms) clearInterval(rhythms); for (const t of rhythms2) clearInterval(t); if (mcpClient) mcpClient.close(); nap.close(); },
   };
 }
 

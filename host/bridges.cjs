@@ -86,7 +86,7 @@ function createBridgeLink(cfg, { log = () => {} } = {}) {
       ready = null; sid = null;
     }
     if (!cfg.command || child) return;
-    const c = spawn(cfg.command, cfg.args || [], { env: { ...process.env, ...(cfg.env || {}) }, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    const c = spawn(cfg.command, cfg.args || [], { env: { ...process.env, ...(cfg.env || {}) }, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], ...(cfg.cwd ? { cwd: cfg.cwd } : {}) });
     child = c; const began = Date.now();
     log('bridge.started', { bridge: name, ...(cfg.program ? { program: cfg.program } : {}) });
     c.stderr.on('data', () => { /* its own log; not kept here */ });
@@ -107,7 +107,7 @@ function createBridgeLink(cfg, { log = () => {} } = {}) {
     stop() { stopping = true; if (waitTimer) clearTimeout(waitTimer); if (child) child.kill(); child = null; },
     /** New messages since the last read (the bridge forgets them once read: they're the host's to keep now). */
     async poll() {
-      if (!cfg.url) return []; // a program bridge that hasn't started yet
+      if (!cfg.url || cfg.listens === false) return []; // a program bridge that hasn't started yet, or one with no messages for her (Vectiq)
       const res = await callTool('get_new_messages');
       const t = textOf(res);
       const list = /^\s*\[/.test(t) ? JSON.parse(t) : [];

@@ -137,6 +137,9 @@ from this list is missing now:
 - [x] Her requests for the go-ahead, and the admin log, in the Harbor: at the campfire, answered at the host itself (host/harbor.html, tend `approval`; host/bridge_tools.cjs).
 - [x] Her Vector bridge on Lucky's vector-sdk-js, run by the host on Windows, Linux and macOS with Node only (host/vector_bridge.cjs, host/vector_sdk_tools.cjs, host/bridge_programs.cjs): every tool of the patched vector-agent, with the same answers, so the relay of channel messages into her chats and her rules carry on; and new in her `vector` tool: status, custom emoji, roles, categories, pins, timeouts, the audit log, voice said and heard (WAVs in her vault). The Rust vector-agent path stays.
 - [x] Her Discord bridge started by the host on Windows too, with Python from PATH (discord.py installed once by hand).
+- [x] A Vector channel exporter: her `vector` tool's `export` writes a whole channel or DM into her vault as Markdown and JSON, with its files if asked (host/bridge_tools.cjs, host/vector_sdk_tools.cjs `channel_page`).
+- [x] Lucky's Vectiq (the community bot, with its own key; no CAPTCHA by default) and vdbridge (Discord → Vector clone and bridge), installed and kept by the host, set at the Harbor's campfire, Vectiq reached with her `vectiq` tool (host/community.cjs).
+- [ ] Vectiq and vdbridge on a real Windows host: built and run there (this needs CMake and the C++ build tools installed first).
 - [ ] Her Atelier's own `vector` tool (app/modules/vector.js) has the newest actions only through the host for now: status, emoji, roles, categories, pins, timeouts, the audit log and voice are the host's.
 - [ ] Hearing in a call is WAVs in her vault; what they say becomes words when the host can transcribe (the SDK's whisper feature isn't in its prebuilt addon).
 

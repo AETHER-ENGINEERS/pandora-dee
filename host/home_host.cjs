@@ -149,7 +149,7 @@ function createPins(event) {
  * One resident: her home folder, her own state folder (devices, log, settings, switches, keys, queue, models, the
  * Atelier's things), her own writer, nap and runtime. Nothing here reaches another resident's.
  *
- * opts: { root, state?, id?, name?, shell?, hostShell?, napGraceMs?, writerMs? }
+ * opts: { root, state?, id?, name?, shell?, hostShell?, napGraceMs?, bridgeLeaseMs?, writerMs? }
  *   root       the home folder: the vault's "/"
  *   state      where the host keeps her records; default "<root> (host)", beside the home, not in it
  *   id, name   how the host knows her (`/r/<id>/…`), and what clients show
@@ -205,6 +205,19 @@ function createResident(opts, shared) {
     event(kind, f);
     if (kind === 'wake' || kind === 'nap') { settings.setNapping(kind === 'nap'); say(kind === 'wake' ? 'Awake: a client is connected.' : 'Napping: no client connected; her switches are off.'); }
   } });
+  // an Atelier the host doesn't serve (her browser Atelier, pointed at /bridges/<name>/mcp) holds no presence stream:
+  // while it keeps reaching her bridges it counts as a connected client, so she's awake and answers herself instead of
+  // the host napping and queueing her messages. Its lease ends after a quiet spell (it polls every few seconds while
+  // open), then the usual grace period passes before the host naps.
+  const bridgeLeaseMs = opts.bridgeLeaseMs ?? 90 * 1000;
+  const bridgeLeases = new Map(); // device id → { release, timer }
+  function bridgePresence(device) {
+    let l = bridgeLeases.get(device);
+    if (!l) { l = { release: nap.connect({ device, page: 'bridges' }), timer: null }; bridgeLeases.set(device, l); }
+    if (l.timer) clearTimeout(l.timer);
+    l.timer = setTimeout(() => { bridgeLeases.delete(device); l.release(); }, bridgeLeaseMs);
+    if (l.timer.unref) l.timer.unref();
+  }
   // the bridges' keys: the person types them into the settings page; they're kept here, owner-only, and never shown
   // back (sealing them as SEASIDE's resident vault does is a next step)
   const secretsFile = path.join(stateDir, 'bridge-secrets.json');
@@ -659,6 +672,7 @@ function createResident(opts, shared) {
       const bm = /^\/bridges\/([a-z0-9_-]+)\/mcp$/.exec(p);
       if (bm) {
         if (req.method === 'DELETE') return send(res, 200, {});
+        bridgePresence(dev.id);
         if (req.method !== 'POST') return send(res, 405, { error: 'POST JSON-RPC here.' });
         let msg; try { msg = JSON.parse(await readBody(req, 50 * 1048576)); } catch { return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'not JSON' } }); }
         const one = async (m) => {
@@ -1430,7 +1444,7 @@ function createHomeHost(opts) {
   const front = opts.front && opts.front.key ? opts.front : null;
   const pins = front ? separate.remotePins({ frontPort: front.port, id: opts.id || 'home', key: front.key }) : createPins((k) => first && first.event(k));
   const shared = { pins, say: opts.log || (() => {}), trustNets: Array.isArray(opts.trustNets) ? opts.trustNets.map(String) : [], page: opts.page, many: () => residents.size > 1 };
-  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, writerMs: opts.writerMs, fetch: opts.fetch };
+  const common = { shell: opts.shell, napGraceMs: opts.napGraceMs, bridgeLeaseMs: opts.bridgeLeaseMs, writerMs: opts.writerMs, fetch: opts.fetch };
   first = createResident({ ...common, root: opts.root, state: opts.state, id: opts.id || 'home', name: opts.name, hostShell: opts.hostShell }, shared);
   residents.set(first.id, first);
   const homes = opts.homes ? path.resolve(opts.homes) : null;

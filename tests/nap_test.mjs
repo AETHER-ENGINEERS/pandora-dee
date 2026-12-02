@@ -59,7 +59,7 @@ const turnCalls = () => calls.filter(c => c.why.startsWith('turn:vector') || c.w
 const events = [];
 
 async function boot({ grace = 400 } = {}) {
-  const host = createHomeHost({ root: HOME, napGraceMs: grace });
+  const host = createHomeHost({ root: HOME, napGraceMs: grace, bridgeLeaseMs: 300 });
   await new Promise(r => host.server.listen(0, '127.0.0.1', r));
   // this suite is about the queue: switches come back by themselves after a nap, and no away notice goes out
   // (tests/switches_test.mjs covers the defaults: the person turns things on, and her notice)
@@ -206,6 +206,16 @@ await sleep(150);
 ok((await presence()).awake === true && (await presence()).clients === 1, 'a window holding her live stream wakes her');
 win.close(); await sleep(650);
 ok((await presence()).awake === false, 'and when the window closes she naps after the grace period');
+
+// ---------- an Atelier the host doesn't serve, reaching her bridges: it keeps her awake while it keeps calling ----------
+const bridgeCall = () => fetch(host.base + '/bridges/vector/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + T, 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_new_messages', arguments: {} } }) });
+await bridgeCall();
+ok((await presence()).awake === true, 'her browser Atelier polling her Vector bridge wakes her (no presence stream needed)');
+for (let i = 0; i < 4; i++) { await sleep(150); await bridgeCall(); }
+ok((await presence()).awake === true && (await presence()).clients === 1, 'while it keeps polling she stays awake, counted once');
+await sleep(300 + 650);
+ok((await presence()).awake === false, 'once it stops (the tab closed), its lease ends and she naps after the grace period');
+ok((await fetch(host.base + '/bridges/vector/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status === 401 && (await presence()).awake === false, "an unpaired caller can't wake her through a bridge");
 ok((await fetch(host.base + '/host/state/stream')).status === 401, "an unpaired device's stream can't wake her");
 await shutdown({ host, rt });
 ({ host, rt, queue } = await boot());

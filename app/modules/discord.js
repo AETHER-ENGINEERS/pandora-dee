@@ -287,8 +287,8 @@ function dcWhere(to, sc, here) {
   return out;
 }
 const DC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state']),
 };
 async function discordTool(a) {
@@ -333,9 +333,9 @@ async function discordTool(a) {
     }
     case 'download': {
       const w = dcWhere(a.to, sc, here);
-      const d = dcJson(await dcCall('download_attachment', { ...w, message_id: String(a.message_id), index: +a.index || 0, max_mb: 25 }, { timeoutMs: 240000 }), null); if (!d?.base64) throw new Error('that message has no such attachment');
+      const d = dcJson(await dcCall('download_attachment', { ...w, message_id: String(a.message_id), index: +a.index || 0, max_mb: sc ? 8 : 25 }, { timeoutMs: 240000 }), null); if (!d?.base64) throw new Error('that message has no such attachment');
       const bytes = dcB64(d.base64);
-      const p = a.path ? vfs.norm(String(a.path), '/') : `/attachments/discord/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
+      const p = a.path && !sc ? vfs.norm(String(a.path), '/') : `/attachments/discord/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
       vfs.write(p, bytes, { mkdirs: true });
       return `Saved ${d.name} (${fmtKB(bytes.length)}) to ${p}.${isImagePath(p) ? ` Show it with ![[${p}]].` : ''}`;
     }

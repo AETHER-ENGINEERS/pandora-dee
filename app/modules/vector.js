@@ -307,8 +307,8 @@ function vecTarget(to) {
   throw new Error(`no Vector contact or channel called "${t}" (use an npub or channel id; vector action=chats or communities lists them)`);
 }
 const VEC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel']),
 };
 // Vector 0.5.2: channel views are chat, forum and voice (Discord's word "text" means chat)
@@ -371,9 +371,10 @@ async function vectorTool(a) {
       return `Sent ${vfs.base(p)} (${fmtKB(bytes.length)}) to ${vecName(to)} (message id ${r?.message_id || '?'}).`;
     }
     case 'download': {
-      const d = vjson(await vcall('download_attachment', { message_id: String(a.message_id), index: +a.index || 0 }, { timeoutMs: 240000 }));
-      if (!d?.base64) throw new Error('download failed');
-      const p = a.path ? vfs.norm(String(a.path), '/') : `/attachments/vector/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
+      // in someone else's chat: up to 8 MB, and only into her attachments folder (never a path they name)
+      const d = vjson(await vcall('download_attachment', { message_id: String(a.message_id), index: +a.index || 0, ...(sc ? { max_mb: 8 } : {}) }, { timeoutMs: 240000 }));
+      if (!d?.base64) throw new Error('the bridge sent no file back (it may be too large to pass through, or the message is too old for the bridge to find)');
+      const p = a.path && !sc ? vfs.norm(String(a.path), '/') : `/attachments/vector/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
       vfs.write(p, Uint8Array.from(atob(d.base64), c => c.charCodeAt(0)), { mkdirs: true });
       return `Saved ${d.name} (${fmtKB(d.size)}) to ${p}.${isImagePath(p) ? ` Show it with ![[${p}]].` : ''}`;
     }

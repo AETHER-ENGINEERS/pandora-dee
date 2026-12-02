@@ -22,6 +22,7 @@ const argv = process.argv.slice(2);
 const dash = argv.indexOf('--');
 if (dash < 0 || dash === argv.length - 1) { console.error('Usage: node tests/clients_e2e_test.mjs [--snapshot <file.png>] -- <client command…>'); process.exit(2); }
 const own = argv.slice(0, dash); const cmd = argv.slice(dash + 1);
+const more = own.includes('--more'); // a client with files, editing, branching and her settings from its command line
 const snapshot = own.includes('--snapshot') ? path.resolve(own[own.indexOf('--snapshot') + 1]) : null;
 
 const log = []; const fail = [];
@@ -86,6 +87,26 @@ try {
   ok(sess && sess.messages[0].via === 'Client (test)' && sess.messages.length === 4, 'the chat is kept on her host, in her Atelier\'s own shape, saying which device it came from');
   r = await run('--profile', 'e2e', '--say', 'Thank you', '--check', '--chat', chat);
   ok(r.code === 0 && r.json && r.json.chat === chat && r.json.reply === 'You said: Thank you' && r.json.messages === 6, 'the same chat goes on from the client');
+
+  // ---------- files, editing, branching and her settings (a client that has them on its command line) ----------
+  if (more) {
+    const note = path.join(tmp, 'ferns.txt'); fs.writeFileSync(note, 'The ferns want water on Sundays.\n');
+    r = await run('--profile', 'e2e', '--say', 'Here is a note', '--file', note, '--check', '--chat', chat);
+    const s2 = fae.state.dbGet('session:' + chat).value; const um = s2 && s2.messages[6];
+    ok(r.code === 0 && um && um.display === 'Here is a note' && (um.attachments || [])[0]?.name === 'ferns.txt' && /water on Sundays/.test(um.content), 'a file goes with a message: kept with it, and its words given to her: ' + (r.err || '').trim().slice(0, 200));
+    const kept = String((um && (um.attachments || [])[0]?.path) || '');
+    ok(/^\/attachments\/\d{4}-\d{2}-\d{2}\/ferns\.txt$/.test(kept) && fs.existsSync(path.join(HOME, ...kept.split('/').filter(Boolean))), 'and the file is saved in her vault, under /attachments/<day>/: ' + kept);
+    r = await run('--profile', 'e2e', '--chat', chat, '--branch', '2');
+    const branched = r.json && r.json.chat;
+    ok(r.code === 0 && branched && branched !== chat && r.json.messages >= 2 && fae.state.dbGet('session:' + chat).value.messages.length === 8, 'a chat branches from a message: a new chat up to it, the first as it was');
+    r = await run('--profile', 'e2e', '--chat', branched, '--edit', '0', '--say', 'What else is in my inbox?', '--check');
+    const s3 = fae.state.dbGet('session:' + branched).value;
+    ok(r.code === 0 && r.json.state === 'done' && s3.messages[0].content === 'What else is in my inbox?' && s3.messages.length === 4, 'a message is edited and she is asked again from there');
+    r = await run('--profile', 'e2e', '--settings');
+    ok(r.code === 0 && r.json && r.json.settings && typeof r.json.settings.journalOn === 'boolean', 'her settings the host uses can be read');
+    r = await run('--profile', 'e2e', '--settings', '--set', 'knowledgeOn=true');
+    ok(r.code === 0 && r.json && r.json.settings.knowledgeOn === true, 'and changed, from home');
+  }
 
   // ---------- a picture of the window, where there's a screen (or a virtual one) ----------
   if (snapshot) {

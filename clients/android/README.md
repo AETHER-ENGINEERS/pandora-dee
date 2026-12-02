@@ -36,23 +36,27 @@ app can share one release key: different packages never replace each other.
   - Her tool steps are folded: tap one to see what she asked and what came back.
   - **Stop** stops her between steps.
   - **Ask again**, **Rename** and **Delete** (tap twice) are at the top of the chat.
+  - **Long-press a message** to edit yours and ask her again from there, to branch the chat from it, or to copy it.
+  - **📎** beside Send picks files to go with your message (10 at most, 25 MB each): they're saved in her vault, a text
+    file's words go in the message, and pictures are shown to her.
 - **Her vault:** browse, read and search her notes, make new ones, and edit them as plain text. Save never writes
   over someone else's change. A note she shows (`open_note`) opens by itself.
-- **Settings:** her switches on the host (each saying why it's off), turning back on what the host turned off, and
-  unpairing.
+- **Settings:** her switches on the host (each saying why it's off), turning back on what the host turned off, her
+  models job by job (changed in the Harbor), trying her model again, her settings the host uses (her journal,
+  Storybook, search by meaning, making long chats fit, her newest tools, the tool router), and unpairing.
 
-Not yet here: editing and branching from a message, attachments, her models and her settings, and the phone's own
-tools for her loop.
+Not yet here: the phone's own tools for her loop.
 
 ## The core, on a plain JVM
 
 `src/ae/pandoradee/window/core` (`HostApi`, `Json`, `Discovery`) is plain Java with no Android in it. Its `Check`
-takes the same options as the Linux and macOS window (`--pair`, `--say … --check`, `--unpair`), so the same
-end-to-end test runs it against a real host:
+takes the same options as the Linux and macOS window (`--pair`, `--say … --check`, `--unpair`), and more (`--file`,
+`--edit <at>`, `--branch <upto>`, `--settings [--set key=value]`), so the same end-to-end test runs it against a real
+host:
 
 ```sh
 javac -encoding UTF-8 --release 8 -d build/core $(find clients/android/src/ae/pandoradee/window/core -name '*.java')
-node tests/clients_e2e_test.mjs -- java -cp build/core ae.pandoradee.window.core.Check
+node tests/clients_e2e_test.mjs --more -- java -cp build/core ae.pandoradee.window.core.Check
 node tests/android_window_test.mjs     # two residents' builds are two apps, each named after her
 ```
 

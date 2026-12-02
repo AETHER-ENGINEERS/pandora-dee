@@ -94,7 +94,7 @@ jetty in the Harbor (or type `pin` in the host's window). A PIN works once, for 
 
 Every window shows her chats live as she works, her tool steps (folded), her vault and her switches, and can Stop her
 between steps, ask her again, and rename or delete a chat. On Windows, Linux and macOS a window also sends files, edits
-a message and asks again from there, and branches a chat; on Android those are still to come. The device keeps its key the
+a message and asks again from there, and branches a chat (on Android, long-press a message). The device keeps its key the
 way the system keeps such things (the keychain, the keyring, Windows' DPAPI, Android's keystore), and the host keeps
 only a hash of it. Removing a device is one click at her jetty, or `revoke <name>` in the host's window.
 

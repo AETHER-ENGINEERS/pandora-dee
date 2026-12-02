@@ -120,7 +120,13 @@ public final class HostApi {
     public List<Object> chats() throws HostException { return Json.list(send("GET", "/host/state/db/sessions", null), "value"); }
     /** One chat: { id, title, messages } (null when it's gone). */
     public Map<String, Object> chat(String id) throws HostException { return Json.obj(send("GET", "/host/state/db/session:" + enc(id), null), "value"); }
-    public Turn say(String text, String chat) throws HostException { return Turn.from(send("POST", "/host/chat", Json.o("text", text, "chat", chat))); }
+    public Turn say(String text, String chat) throws HostException { return say(text, chat, null); }
+    /** With files: [{ name, type, data (base64) }], 10 at most, 25 MB each, 64 MB in all (they're saved in her vault). */
+    public Turn say(String text, String chat, List<Object> files) throws HostException {
+        Map<String, Object> b = Json.o("text", text, "chat", chat);
+        if (files != null && !files.isEmpty()) b.put("files", files);
+        return Turn.from(send("POST", "/host/chat", b, 180000));
+    }
     /** The turn; with waitMs, once it has more than seenSteps steps, or ends. */
     public Turn turn(String id, int waitMs, int seenSteps) throws HostException {
         return Turn.from(send("GET", "/host/chat/turn/" + enc(id) + "?wait=" + waitMs + "&steps=" + seenSteps, null, waitMs + 30000));
@@ -151,6 +157,13 @@ public final class HostApi {
     public Object status() throws HostException { return send("GET", "/host/status", null); }
     public void setSwitch(String id, boolean on) throws HostException { send("PUT", "/host/settings", Json.o("switches", Json.o(id, on))); }
     public void resume() throws HostException { send("POST", "/host/switches/resume", Json.o()); }
+    /** Try her model again: whether it answered. */
+    public boolean checkModel() throws HostException { return Json.bool(send("POST", "/host/model/check", Json.o(), 120000), "ok", false); }
+
+    // ---- her settings the host uses (her journal, Storybook, tool router, search by meaning, making chats fit, …) ----
+    /** { settings: { journalOn, storyOn, toolRouter, embedOn, compactAuto, compactPct, engine, knowledgeOn, … }, mayChange }. */
+    public Object herSettings() throws HostException { return send("GET", "/host/her/settings", null); }
+    public void setHerSetting(String key, Object value) throws HostException { send("PUT", "/host/her/settings", Json.o(key, value)); }
 
     // ---- the live stream ----
     /** Watch what changes until the thread is interrupted or stop() says so; opened again whenever it drops. */

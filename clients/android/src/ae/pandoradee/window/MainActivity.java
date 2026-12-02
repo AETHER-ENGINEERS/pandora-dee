@@ -1,10 +1,20 @@
 // Her window on Android: a native client of her home host (host/API.md), drawn with Android's own views and fonts, no
 // web view. Each install is made for one resident (build-apk.sh --resident): its own app, its own name, its own key,
 // so installing one never replaces another. Pairing, her chats live, talking with her (her tool steps folded, Stop),
-// retry, rename and delete, her vault (read, edit, new note, search), her switches, and unpairing.
+// retry, rename and delete, editing a message and branching a chat, files with a message, her vault (read, edit, new
+// note, search), her switches, her models and her settings, and unpairing.
 package ae.pandoradee.window;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Base64;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -26,6 +36,7 @@ import ae.pandoradee.window.core.HostApi;
 import ae.pandoradee.window.core.Json;
 
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -226,6 +237,13 @@ public class MainActivity extends Activity {
     }
 
     LinearLayout messages; EditText input; Button sendBtn, stopBtn; TextView chatTitle;
+    /** Files waiting to go with the next message: { name, type, data (base64) }. */
+    final List<Object> pending = new ArrayList<Object>();
+    LinearLayout pendingRow; TextView editingNote;
+    /** The message being edited (its place in the chat), or -1. */
+    int editingAt = -1;
+    static final int PICK_FILES = 41;
+    static final long FILE_MAX = 25L * 1024 * 1024;
 
     void openChat(String id) {
         screen = "chat"; chatId = id; page.removeAllViews(); nav();
@@ -243,20 +261,32 @@ public class MainActivity extends Activity {
             page.addView(acts);
         }
         messages = column(); page.addView(messages);
+        editingAt = -1; pending.clear();
+        editingNote = text("", 13, VIOLET); editingNote.setVisibility(View.GONE);
+        editingNote.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stopEditing(); } });
+        page.addView(editingNote);
+        pendingRow = column(); page.addView(pendingRow);
         input = box("Say something to her", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTILINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setMinLines(2);
         page.addView(input);
         LinearLayout r = row();
         sendBtn = button("Send", new View.OnClickListener() { public void onClick(View v) {
             String t = input.getText().toString().trim();
-            if (t.length() > 0 && running == null) begin("say", t);
+            if (running != null) return;
+            if (editingAt >= 0) { if (t.length() > 0) begin("edit", t); }
+            else if (t.length() > 0 || !pending.isEmpty()) begin("say", t);
+        } });
+        Button attach = button("📎", new View.OnClickListener() { public void onClick(View v) {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+            if (Build.VERSION.SDK_INT >= 18) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            try { startActivityForResult(i, PICK_FILES); } catch (Exception e) { say("This phone has nothing to pick files with."); }
         } });
         stopBtn = button("Stop", new View.OnClickListener() { public void onClick(View v) {
             final HostApi.Turn t = running; if (t == null) return;
             bg(new Job() { void work() throws Exception { api.stop(t.id); } });
         } });
         stopBtn.setVisibility(View.GONE);
-        r.addView(sendBtn); r.addView(stopBtn);
+        r.addView(attach); r.addView(sendBtn); r.addView(stopBtn);
         page.addView(r);
         if (id != null) { prefs.edit().putString("lastChat", id).commit(); loadChat(id); }
     }
@@ -285,12 +315,17 @@ public class MainActivity extends Activity {
         List<Object> ms = Json.list(c, "messages");
         Set<String> calls = new HashSet<String>();
         for (Object m : ms) for (Object tc : Json.list(m, "tool_calls")) { String i = Json.str(tc, "_id", null); if (i != null) calls.add(i); }
-        for (Object m : ms) {
+        for (int i = 0; i < ms.size(); i++) {
+            Object m = ms.get(i);
             String role = Json.str(m, "role", "");
-            if ("user".equals(role)) messages.addView(card(Json.str(m, "display", Json.str(m, "content", "")), MINE, true));
-            else if ("assistant".equals(role)) {
+            if ("user".equals(role)) {
+                String said = Json.str(m, "display", Json.str(m, "content", ""));
+                StringBuilder files = new StringBuilder();
+                for (Object a : Json.list(m, "attachments")) files.append("\n📎 ").append(Json.str(a, "name", "a file"));
+                TextView t = card(said + files, MINE, true); messageActions(t, i, said, true); messages.addView(t);
+            } else if ("assistant".equals(role)) {
                 String content = Json.str(m, "content", ""), err = Json.str(m, "_error", null);
-                if (content.length() > 0) messages.addView(card(content, CARD, false));
+                if (content.length() > 0) { TextView t = card(content, CARD, false); messageActions(t, i, content, false); messages.addView(t); }
                 if (err != null) messages.addView(text(err, 14, MUTED));
                 for (Object tc : Json.list(m, "tool_calls")) {
                     Object fn = Json.get(tc, "function");
@@ -321,7 +356,10 @@ public class MainActivity extends Activity {
         sendBtn.setEnabled(false); stopBtn.setVisibility(View.VISIBLE); say("");
         bg(new Job() { void work() throws Exception {
             try {
-                HostApi.Turn t = "retry".equals(how) ? api.retry(chat) : api.say(text, chat);
+                final List<Object> files = new ArrayList<Object>(pending);
+                final int at = editingAt;
+                HostApi.Turn t = "retry".equals(how) ? api.retry(chat) : "edit".equals(how) ? api.edit(chat, at, text) : api.say(text, chat, files);
+                ui(new Runnable() { public void run() { pending.clear(); showPending(); stopEditing(); } });
                 running = t;
                 final String id = t.chat;
                 ui(new Runnable() { public void run() { if ("say".equals(how)) input.setText(""); if (chatId == null) { chatId = id; prefs.edit().putString("lastChat", id).commit(); } loadChat(id); } });
@@ -332,6 +370,82 @@ public class MainActivity extends Activity {
                 running = null;
                 ui(new Runnable() { public void run() { sendBtn.setEnabled(true); stopBtn.setVisibility(View.GONE); if (chatId != null && "chat".equals(screen)) loadChat(chatId); } });
             }
+        } });
+    }
+
+    /** Long-press a message: edit yours and ask her again from there, branch the chat from it, or copy it. */
+    void messageActions(TextView t, final int at, final String words, final boolean mine) {
+        t.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            final String[] items = mine ? new String[] { "Edit, and ask her again from here", "Branch from here", "Copy" } : new String[] { "Branch from here", "Copy" };
+            new AlertDialog.Builder(this_()).setItems(items, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) {
+                String pick = items[which];
+                if (pick.startsWith("Edit")) {
+                    if (running != null) return;
+                    editingAt = at; input.setText(words); pending.clear(); showPending();
+                    editingNote.setText("Editing a message: Send asks her again from there, and what came after it goes from this chat (branch first to keep it). Tap here to stop editing.");
+                    editingNote.setVisibility(View.VISIBLE);
+                } else if (pick.startsWith("Branch")) {
+                    final String c = chatId;
+                    bg(new Job() { void work() throws Exception {
+                        final String id = api.branch(c, at + 1);
+                        if (id != null) ui(new Runnable() { public void run() { openChat(id); say("A new chat, from that message on: the first is as it was."); } });
+                    } });
+                } else {
+                    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("her chat", words));
+                    say("Copied.");
+                }
+            } }).show();
+            return true;
+        } });
+    }
+    void stopEditing() { editingAt = -1; if (editingNote != null) editingNote.setVisibility(View.GONE); }
+
+    /** The files waiting to go: each with ✕ to take it away. */
+    void showPending() {
+        if (pendingRow == null) return;
+        pendingRow.removeAllViews();
+        for (final Object f : new ArrayList<Object>(pending)) {
+            TextView t = text("📎 " + Json.str(f, "name", "a file") + "   ✕", 14, MUTED);
+            t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pending.remove(f); showPending(); } });
+            pendingRow.addView(t);
+        }
+    }
+
+    @Override protected void onActivityResult(int code, int result, final Intent data) {
+        if (code != PICK_FILES || result != RESULT_OK || data == null) return;
+        final List<Uri> uris = new ArrayList<Uri>();
+        ClipData many = data.getClipData();
+        if (many != null) for (int i = 0; i < many.getItemCount(); i++) uris.add(many.getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        say("Reading " + uris.size() + (uris.size() == 1 ? " file…" : " files…"));
+        bg(new Job() { void work() throws Exception {
+            final List<Object> got = new ArrayList<Object>(); String skipped = "";
+            for (Uri u : uris) {
+                String name = u.getLastPathSegment() != null ? u.getLastPathSegment() : "a file"; long size = -1;
+                Cursor c = getContentResolver().query(u, null, null, null, null);
+                if (c != null) {
+                    try {
+                        if (c.moveToFirst()) {
+                            int n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME), z = c.getColumnIndex(OpenableColumns.SIZE);
+                            if (n >= 0 && !c.isNull(n)) name = c.getString(n);
+                            if (z >= 0 && !c.isNull(z)) size = c.getLong(z);
+                        }
+                    } finally { c.close(); }
+                }
+                if (size > FILE_MAX) { skipped += " " + name + " (over 25 MB)"; continue; }
+                InputStream in = getContentResolver().openInputStream(u);
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; long total = 0;
+                try { while ((n = in.read(b)) > 0) { total += n; if (total > FILE_MAX) break; out.write(b, 0, n); } } finally { in.close(); }
+                if (total > FILE_MAX) { skipped += " " + name + " (over 25 MB)"; continue; }
+                String type = getContentResolver().getType(u);
+                got.add(Json.o("name", name, "type", type == null ? "application/octet-stream" : type, "data", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)));
+            }
+            final String left = skipped;
+            ui(new Runnable() { public void run() {
+                for (Object f : got) if (pending.size() < 10) pending.add(f);
+                showPending();
+                say(left.length() > 0 ? "Left out:" + left : got.size() > 0 ? "They'll go with your next message." : "");
+            } });
         } });
     }
 
@@ -456,8 +570,60 @@ public class MainActivity extends Activity {
                 if (may) hers.addView(button("Turn back on what the host turned off", new View.OnClickListener() { public void onClick(View v) {
                     bg(new Job() { void work() throws Exception { api.resume(); ui(new Runnable() { public void run() { showSettings(); } }); } });
                 } }));
+                showModels(hers, st);
             } });
         } });
+        final LinearLayout herOwn = column(); page.addView(herOwn, 1);
+        bg(new Job() { void work() throws Exception {
+            final Object hs = api.herSettings();
+            ui(new Runnable() { public void run() { if ("settings".equals(screen)) showHerSettings(herOwn, hs); } });
+        } });
+    }
+
+    /** Her models, job by job (they're changed in the Harbor, at the well of her voice), and trying her model again. */
+    void showModels(LinearLayout into, Object st) {
+        into.addView(text("Her models", 17, TEXT));
+        Object model = Json.get(st, "model"), models = Json.get(st, "models");
+        into.addView(text(Json.bool(model, "attached", false) ? "Her model answers." : "Her model isn't answering (" + Json.str(model, "kind", "gone") + ").", 13, MUTED));
+        Map<String, Object> roles = Json.obj(models, "roles"), names = Json.obj(models, "roleNames"), provs = Json.obj(models, "providers");
+        if (roles != null) for (Map.Entry<String, Object> e : roles.entrySet()) {
+            String prov = Json.str(e.getValue(), "provider", ""), m = Json.str(e.getValue(), "model", "");
+            String label = prov.length() == 0 ? "as her turns" : Json.str(provs != null ? provs.get(prov) : null, "label", prov) + " · " + (m.length() > 0 ? m : "its best model");
+            Object nm = names != null ? names.get(e.getKey()) : null;
+            into.addView(text((nm instanceof String ? (String) nm : e.getKey()) + ": " + label, 13, TEXT));
+        }
+        into.addView(text("They're changed in the Harbor, at the well of her voice.", 12, MUTED));
+        into.addView(button("Try her model again", new View.OnClickListener() { public void onClick(View v) {
+            say("Asking her model…");
+            bg(new Job() { void work() throws Exception { say(api.checkModel() ? "Her model answered." : "Her model didn't answer."); } });
+        } }));
+    }
+
+    static final String[][] HER_SWITCHES = {
+        { "journalOn", "Her journal (a quiet chat is written into today's)" }, { "storyOn", "Her Storybook" },
+        { "embedOn", "Search by meaning" }, { "compactAuto", "Making long chats fit" },
+        { "knowledgeOn", "The knowledge graph" }, { "lispOn", "Jade Lisp" }, { "autonomyOn", "Her Queue and Plans" }, { "vaultLociOn", "Vault Loci" },
+    };
+    /** The settings of hers the host uses: each switch, and the tool router (off, auto, on). */
+    void showHerSettings(LinearLayout into, Object hs) {
+        into.addView(text("Her settings", 17, TEXT));
+        final boolean may = Json.bool(hs, "mayChange", false);
+        Object set = Json.get(hs, "settings");
+        for (final String[] k : HER_SWITCHES) {
+            Switch s = new Switch(this_()); s.setText(k[1]); s.setTextColor(TEXT);
+            s.setChecked(Json.bool(set, k[0], false)); s.setEnabled(may);
+            s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, final boolean on) {
+                bg(new Job() { void work() throws Exception { api.setHerSetting(k[0], on); } });
+            } });
+            into.addView(s);
+        }
+        final String[] router = { Json.str(set, "toolRouter", "auto") };
+        final Button rb = button("Her tool router: " + router[0], null); rb.setEnabled(may);
+        rb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            final String next = "off".equals(router[0]) ? "auto" : "auto".equals(router[0]) ? "on" : "off";
+            bg(new Job() { void work() throws Exception { api.setHerSetting("toolRouter", next); router[0] = next; ui(new Runnable() { public void run() { rb.setText("Her tool router: " + next); } }); } });
+        } });
+        into.addView(rb);
     }
     MainActivity this_() { return this; }
 }

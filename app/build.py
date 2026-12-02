@@ -2532,6 +2532,7 @@ exec(open(os.path.join(D, 'tool_names.py'), encoding='utf-8').read())     # ever
 exec(open(os.path.join(D, 'send_button.py'), encoding='utf-8').read())    # Send / Queue / Abort by what's in the box
 exec(open(os.path.join(D, 'second_ollama.py'), encoding='utf-8').read())  # a second Ollama address, as its own provider
 exec(open(os.path.join(D, 'model_fallbacks.py'), encoding='utf-8').read()) # fallback models on the same provider, before another provider
+exec(open(os.path.join(D, 'conn_redact.py'), encoding='utf-8').read())    # home addresses, URL logins and user folders out of sight
 for bad in ['showPreview', 'schedulePreview', 'prevFrame', 'btnPrevBack', 'btnFilePreview', 'btnFileSave', 'inlineAssets']:
     if bad in s: print('WARN leftover', bad, s.count(bad))
 open(os.path.join(DIST, 'pandora-dee.html'), 'w', encoding='utf-8').write(s)

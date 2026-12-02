@@ -64,6 +64,7 @@ Silkscreen and JetBrains Mono (latin subsets, from `@fontsource` 5.3.0), SIL OFL
 | Component | License | Notes |
 | --- | --- | --- |
 | Vector, vector-agent, vector-core | MIT | https://github.com/VectorPrivacy/Vector — fetched and built by `jade-vector/setup.sh` or the Dockerfile, with a small patch (`jade-vector/patch_vector_agent.py`). |
+| vector-sdk-js (and its prebuilt addon packages `vector-sdk-js-<platform>`, which carry the Vector Rust SDK `vector_sdk`) | MIT | https://github.com/lucky-edgelord/vector-sdk-js — version 0.1.0, installed with npm by her home host at runtime (host/bridge_programs.cjs) for her Vector bridge (host/vector_bridge.cjs); not shipped in a release. |
 
 ## Her windows (`clients/`)
 

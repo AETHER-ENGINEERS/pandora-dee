@@ -286,12 +286,17 @@ ok(/address, a key/.test(await page.textContent('#note')) && (await api('/host/s
 await page.evaluate(() => { const i = document.querySelector('[data-colour="accent"]'); i.value = '#336699'; i.dispatchEvent(new Event('change', { bubbles: true })); });
 await sleep(500);
 ok((await api('/host/settings')).json.colors.accent === '#336699' && (await api('/host/settings')).json.colors.background === '#0b0912', 'colours can be changed; the others keep their defaults');
+ok(await page.isVisible('#bridgeForm [name="keyFile"]') && !(await page.isVisible('#bridgeForm [name="url"]')), 'a new bridge is the host’s own to run by default (no address asked for)');
 await page.selectOption('#bridgeForm [name="name"]', 'vector');
+await page.selectOption('#bridgeForm [name="how"]', 'own');
 await page.fill('#bridgeForm [name="url"]', 'http://127.0.0.1:9/mcp');
 await page.fill('#bridgeForm [name="key"]', 'typed-vector-key');
 await page.click('#bridgeForm button'); await sleep(500);
 const st2 = (await api('/host/status')).json;
 ok(st2.bridges.some(b => b.name === 'vector' && b.tokenSet) && st2.bridges.some(b => b.name === 'discord'), 'a bridge set up on the page is saved, with its key, beside the others');
+await page.selectOption('#bridgeForm [name="name"]', 'discord');
+await page.click('#bridgeForm button'); await sleep(500);
+ok((await api('/host/status')).json.bridges.some(b => b.name === 'discord' && b.program === 'discord' && b.command), 'chosen as the host’s own, the Discord bridge is its program');
 ok(!JSON.stringify(st2).includes('typed-vector-key') && !fs.readFileSync(path.join(host.stateDir, 'settings.json'), 'utf8').includes('typed-vector-key'), 'and its key is never shown or kept in the settings');
 ok(await page.locator('#traceList details').count() > 3, 'the page lists what happened (the trace)');
 await browser.close();

@@ -2,6 +2,8 @@
 
 **Pandora Dee 2.30.1** · [Documentation index](README-docs.md)
 
+With a home host, the host runs her Vector bridge itself, on Windows, Linux or macOS, with nothing but Node: the bridge is built on Lucky's [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js), whose prebuilt addon carries the Vector Rust SDK. Light it at the Harbor's campfire, or on `/host/` → Bridges ("the host runs it itself"); [Getting started](getting-started.md#5-her-messengers) and the [host's README](../host/README.md#the-host-is-her-bridge) say more. The rest of this page is the older way, still there for her Atelier on its own and anyone using it.
+
 Pandora's model and permissions remain in the app. A separate always-on computer runs a Python HTTP bridge and Vector's patched `vector-agent`, which maintains the messenger identity and receives events. The bridge does not independently run Pandora's brain.
 
 ```text

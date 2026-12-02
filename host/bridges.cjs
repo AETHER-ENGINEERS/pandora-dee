@@ -15,9 +15,15 @@ const { spawn } = require('node:child_process');
 const READS = new Set(['get_new_messages', 'get_new_events', 'status', 'list_guilds', 'list_channels', 'list_chats', 'list_communities', 'list_pending_invites',
   'download_attachment', 'archive_query', 'history', 'get_profile', 'load_profile', 'my_npub', 'xdc_read', 'xdc_apps', 'get_messages', 'read_channel', 'search',
   // a community's own facts, for her to know her standing (host/bridge_tools.cjs)
-  'get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members']);
+  'get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members',
+  // her Vector bridge on vector-sdk-js (host/vector_sdk_tools.cjs): what she can look at, and what she hears in a call
+  'get_community_nicknames', 'list_nicknames', 'voice_state', 'list_emojis', 'emoji_packs', 'get_community_categories', 'list_pins', 'list_timeouts', 'get_audit_log',
+  'member_roles', 'role_holders', 'get_blocked_users', 'voice_listen']);
 // the arguments of a sending tool that carry words to people
-const TEXT_ARGS = ['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason'];
+const TEXT_ARGS = ['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason', 'status', 'topic', 'description', 'nickname'];
+
+// Vector's messages name their sender by npub; in a DM the chat is the sender
+const vecSender = (item) => item.npub || (!item.is_group && /^npub1/.test(String(item.chat_id || '')) ? String(item.chat_id) : null);
 
 /** A message as the bridge gives it → the queue's shape (the bridge's own object is kept whole in `raw`). */
 function normalize(item) {
@@ -25,8 +31,8 @@ function normalize(item) {
   return {
     id: item.id ?? item.message_id ?? null,
     chat: item.chat_id ?? item.channel_id ?? item.chat ?? null,
-    from: (a && typeof a === 'object' ? (a.name || a.display_name || a.username || a.id) : a) || item.sender_name || item.sender || item.from || null,
-    fromId: (a && typeof a === 'object' ? (a.id ?? a.npub ?? null) : null) ?? item.sender_id ?? item.author_id ?? item.sender ?? null,
+    from: (a && typeof a === 'object' ? (a.name || a.display_name || a.username || a.id) : a) || item.sender_name || item.sender || item.from || vecSender(item) || null,
+    fromId: (a && typeof a === 'object' ? (a.id ?? a.npub ?? null) : null) ?? item.sender_id ?? item.author_id ?? item.sender ?? vecSender(item) ?? null,
     // a shared channel (a server channel, a group, a community) rather than a DM
     group: !!(item.is_group || item.guild_id || item.community_id || item.group_id),
     text: String(item.text ?? item.content ?? ''),
@@ -63,24 +69,45 @@ function createBridgeLink(cfg, { log = () => {} } = {}) {
   async function callTool(tool, args = {}) { await init(); return rpc('tools/call', { name: tool, arguments: args }); }
   const textOf = (res) => (res?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
 
-  function startChild() {
+  // a bridge the host runs as a program of its own (host/bridge_programs.cjs) readies itself first: a free port, what
+  // it needs installed; until it can start, the host says why in its log and tries again later
+  let preparing = false, waitTimer = null;
+  async function startChild() {
+    if (child || preparing || stopping) return;
+    if (cfg.prepare) {
+      preparing = true;
+      let r; try { r = await cfg.prepare(); } catch (e) { r = { wait: String((e && e.message) || e), retryMs: 60000 }; } finally { preparing = false; }
+      if (stopping) return;
+      if (!r || !r.ok) {
+        log('bridge.waiting', { bridge: name, why: String((r && r.wait) || 'not ready').slice(0, 300) });
+        waitTimer = setTimeout(startChild, (r && r.retryMs) || 60000); if (waitTimer.unref) waitTimer.unref();
+        return;
+      }
+      ready = null; sid = null;
+    }
     if (!cfg.command || child) return;
-    child = spawn(cfg.command, cfg.args || [], { env: { ...process.env, ...(cfg.env || {}) }, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-    log('bridge.started', { bridge: name });
-    child.stderr.on('data', () => { /* its own log; not kept here */ });
-    child.on('exit', (code) => {
+    const c = spawn(cfg.command, cfg.args || [], { env: { ...process.env, ...(cfg.env || {}) }, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    child = c; const began = Date.now();
+    log('bridge.started', { bridge: name, ...(cfg.program ? { program: cfg.program } : {}) });
+    c.stderr.on('data', () => { /* its own log; not kept here */ });
+    const gone = (code) => {
+      if (child !== c) return; // told already
       child = null; ready = null; sid = null;
       log('bridge.exited', { bridge: name, code });
+      if (Date.now() - began > 300000) restarts = 0; // it ran a good while: start again soon
       if (!stopping) setTimeout(startChild, Math.min(60000, 1000 * 2 ** Math.min(6, restarts++)));
-    });
+    };
+    c.on('error', () => gone(null)); // it couldn't be started at all
+    c.on('exit', (code) => gone(code));
   }
 
   return {
     name, forClient, READS, TEXT_ARGS,
     start() { stopping = false; startChild(); return this; },
-    stop() { stopping = true; if (child) child.kill(); child = null; },
+    stop() { stopping = true; if (waitTimer) clearTimeout(waitTimer); if (child) child.kill(); child = null; },
     /** New messages since the last read (the bridge forgets them once read: they're the host's to keep now). */
     async poll() {
+      if (!cfg.url) return []; // a program bridge that hasn't started yet
       const res = await callTool('get_new_messages');
       const t = textOf(res);
       const list = /^\s*\[/.test(t) ? JSON.parse(t) : [];

@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+- **Her Vector bridge on Lucky's vector-sdk-js, run by her home host on Windows too.** A new bridge
+  (`host/vector_bridge.cjs`, `host/vector_sdk_tools.cjs`) on [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js)
+  0.1.0 (MIT): the Vector Rust SDK in a prebuilt Node addon for Windows x64, Linux and macOS, so nothing is built and
+  only Node is needed. It serves the same tools, with the same answers, as the patched vector-agent did, so her tools,
+  the relay of Vector channel messages into her chats, the moderation rules, the admin log and the go-ahead requests
+  carry on unchanged. The host installs the SDK itself the first time (npm, the pinned version), starts the bridge on
+  a free local port and starts it again if it stops. It becomes the default when a Vector bridge is set up on the
+  settings page or lit at the Harbor's campfire; the Rust vector-agent path (`pandora-vector/`) stays for anyone using it.
+- **New in her `vector` tool:** her status (`set_status`) and custom emoji (`emoji`, `emoji_packs`, `emoji_subscribe`,
+  `emoji_unsubscribe`, `emoji_refresh`; `:code:` in a message, and reactions with them); roles (`create_role`,
+  `edit_role`, `give_role`, `take_role`, `member_roles`, `role_holders`, and `delete_role`, which waits for the
+  go-ahead); categories (`categories`, `create_category`, `rename_category`, `delete_category` with the go-ahead); pins
+  (`pins`, `pin`, with `unpin`); timeouts (`timeout`, `untimeout`, `timeouts`); the community's `audit_log`; and her
+  voice in a call: `voice_say` speaks a WAV from her vault, `voice_listen` saves what people say as WAVs in her vault,
+  `voice_mute`. They follow the same who-may-ask rules as the rest (host/bridge_tools.cjs).
+- **Her Discord bridge, started by the host on Windows:** a Discord bridge set up as the host's own runs
+  `pandora-discord/jade_discord_bridge.py` with Python found on PATH (`py -3` or `python` on Windows, `python3`
+  elsewhere), no setup.sh or Docker needed. discord.py is installed once by hand (`host/README.md`); until then the
+  host's log says what to run. Releases carry the Discord bridge beside the host.
+- **Her bridges' keys stay hers:** the account's key (her nsec, her bot token) goes in the write-only field, or stays in
+  her own key file (`keyFile`), or for Vector is made by the bridge in its own folder on the first run. It's handed to
+  the bridge in its environment, never in its arguments or the host's log.
+- **Fixed:** the host now reads a Vector sender's npub from Vector's own messages (and a DM's sender from the chat), so
+  her person and her admins are recognised on Vector by the host.
+
 ## 2.30.1
 What 2.30.0 left undone, and a Vector fix:
 

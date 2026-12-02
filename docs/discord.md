@@ -41,6 +41,11 @@ Discord's server/channel permission system is additional to Pandora's app-level 
 
 ## 2. Install the bridge
 
+With a home host, the host starts her Discord bridge itself, on Windows too, with Python found on PATH: install
+discord.py once (`python -m pip install -r pandora-discord/requirements.txt`; `py -3 -m pip …` on Windows), light
+Discord at the Harbor's campfire or on `/host/` → Bridges, and hang her bot token up in the write-only field. The
+setups below are for running the bridge on its own.
+
 Run these commands on the computer hosting the bridge, from a repository checkout containing `pandora-discord/`.
 
 ### Automatic setup: macOS/Linux

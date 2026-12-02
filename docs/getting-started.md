@@ -109,9 +109,18 @@ come only if you ticked **Include keys** when exporting, and go into the host's 
 ### 5. Her messengers
 
 Her host runs her Vector and Discord bridges itself, so she keeps reading while she naps, and everything she sends
-goes through the host's checks. Set each one up in the Harbor (**the campfire** in her cove) or on `/host/`:
-[Vector](vector.md) and [Discord](discord.md) explain each bridge, and the bridge's own key goes in a write-only field.
-She has her own accounts on both: her Partner, admins and everyone else each get what their standing allows.
+goes through the host's checks. At the Harbor's **campfire** (in her cove), **Light Vector** and **Light Discord**;
+or on `/host/` → Bridges, choose "the host runs it itself". Then restart the host.
+
+- **Vector** needs nothing more than Node: the host installs her bridge's SDK (vector-sdk-js) the first time it starts
+  it. Her key: hang her nsec up in the write-only field, or name her own key file on `/host/`, or leave both empty and
+  the bridge makes her a new Vector identity on its first run (kept in her bridge's folder in the host's records).
+- **Discord** needs Python 3.9 or newer and discord.py, installed once:
+  `python -m pip install -r pandora-discord/requirements.txt` (from the folder the host was installed in; on Windows
+  `py -3 -m pip …` works too). Hang her bot token up in the write-only field.
+
+[Vector](vector.md) and [Discord](discord.md) explain each bridge. She has her own accounts on both: her Partner,
+admins and everyone else each get what their standing allows.
 
 ### More than one resident
 

@@ -81,6 +81,11 @@ namespace PandoraDee.Setup
                 using (var hc = new HostClient(c.HostUrl, c.ResidentId, c.Token)) { try { await hc.Unpair(ct); } catch { /* the keeper can release it at her jetty */ } }
                 c.Token = null;
             }
+            // away from home: her windows reach her host over the tailnet (the Harbor's lighthouse shows how); nothing installed here
+            if (c.WantsHost)
+                Say(0.99, File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe"))
+                    ? "Away from home: Tailscale is on this computer. The Harbor's lighthouse shows how her windows reach her through it."
+                    : "Away from home: with Tailscale (free for a household, tailscale.com/download) her windows reach her from anywhere. The Harbor's lighthouse shows how.");
             Say(1.0, "Done.");
             var logDir = c.WantsClient ? c.InstallDir : c.HostDirOrDefault;
             try { File.WriteAllLines(Path.Combine(logDir, "install.log"), log); } catch { }

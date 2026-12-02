@@ -6,6 +6,7 @@
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --chat <id> --edit <at> --say <text> --check
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --chat <id> --branch <upto>
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --settings [--set <key>=<true|false|text>]
+//   … --address <url> adds an address of her host by hand (kept once learned); the output says which one was used
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --lend [--yes] [--give <path>] --say <text> --check
 //       (lends her the phone's desktop tool while the turn runs, with stand-in hands: --yes says yes when asked, --give
 //       is the file the person "picks"; what the hands did is printed as "lent": [...])
@@ -68,7 +69,19 @@ public final class Check {
         }
         String token = kf.exists() ? read(kf).trim() : null;
         if (token == null || token.length() == 0) { System.err.println("This profile isn't paired: --pair <PIN> first."); return 2; }
-        HostApi api = new HostApi(Json.str(p, "host", ""), Json.str(p, "resident", ""), token);
+        final HostApi api = new HostApi(Json.str(p, "host", ""), Json.str(p, "resident", ""), token);
+        // her host's other addresses, kept with the profile (learned on hello), and any given with --address
+        java.util.List<String> kept = new java.util.ArrayList<String>(); for (Object a : Json.list(p, "addresses")) if (a instanceof String) kept.add((String) a);
+        if (opt("address") != null) kept.add(opt("address"));
+        api.addAddresses(kept);
+        final Object prof = p; final File pfile = pf;
+        api.moves = new HostApi.Moves() {
+            public void moved(String url) { System.err.println("now at " + url); }
+            public void learned(java.util.List<String> all) {
+                try { Map<String, Object> o = new java.util.LinkedHashMap<String, Object>((Map<String, Object>) prof); o.put("addresses", new java.util.ArrayList<Object>(all)); write(pfile, Json.write(o), false); } catch (Exception e) { /* kept for this run */ }
+            }
+        };
+        if (opt("home-every") != null) api.homeEveryMs = Long.parseLong(opt("home-every"));
         if (flag("unpair")) {
             try { api.unpair(); } catch (HostApi.HostException e) { if (e.status != 401 && e.status != 0) throw e; }
             kf.delete();
@@ -89,7 +102,7 @@ public final class Check {
             return 0;
         }
         String text = opt("say");
-        if (text == null) { System.out.println(Json.write(Json.o("resident", hello.get("id"), "name", hello.get("name"), "chats", api.chats().size()))); return 0; }
+        if (text == null) { int n = api.chats().size(); System.out.println(Json.write(Json.o("resident", hello.get("id"), "name", hello.get("name"), "chats", n, "address", api.base, "addresses", new java.util.ArrayList<Object>(api.addresses)))); return 0; }
         java.util.List<Object> files = new java.util.ArrayList<Object>();
         if (opt("file") != null) {
             File f = new File(opt("file")); FileInputStream in = new FileInputStream(f);
@@ -127,7 +140,7 @@ public final class Check {
         if (lender != null) lender.join(30000);
         Map<String, Object> chat = api.chat(t.chat);
         List<Object> msgs = Json.list(chat, "messages");
-        Map<String, Object> said = Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size());
+        Map<String, Object> said = Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size(), "address", api.base, "addresses", new java.util.ArrayList<Object>(api.addresses));
         if (flag("lend")) synchronized (lent) { said.put("lent", lent); }
         System.out.println(Json.write(said));
         return "done".equals(t.state) ? 0 : 4;

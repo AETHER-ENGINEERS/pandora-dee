@@ -283,6 +283,13 @@
             <CheckBox x:Name="LendBox" Foreground="{StaticResource Ink}" Margin="0,10,0,3" Click="WindowOption_Changed">
               <TextBlock TextWrapping="Wrap" Text="Lend her this computer while this window is open: notifications and the clipboard, and, with your yes each time, the screen, its windows, links in your browser, and files you choose"/>
             </CheckBox>
+            <TextBlock Text="Her host's addresses" Style="{StaticResource Head}" Margin="0,14,0,4"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Text="Home first, then the tailnet: when the one in use (●) stops answering, the next is used, and home again once it answers. Her host tells this window its own; add one by hand (Tailscale Serve's https address, say) below."/>
+            <TextBlock x:Name="AddressList" FontFamily="Consolas" Foreground="{StaticResource Ink}" Margin="0,4"/>
+            <DockPanel Margin="0,3">
+              <Button DockPanel.Dock="Right" Content="Add" Click="AddAddress_Click" Margin="6,0,0,0" Padding="10,2"/>
+              <TextBox x:Name="AddressBox"/>
+            </DockPanel>
             <TextBlock Text="This window's options are kept on this computer, for this window only." TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0"/>
           </StackPanel>
         </ScrollViewer>

@@ -32,6 +32,7 @@ const { requestPlace, mayChange } = require('./places.cjs');
 const { createModels } = require('./models.cjs');
 const separate = require('./separate.cjs');
 const { createHarbor } = require('./harbor.cjs');
+const { ownAddresses, namedStore, tailnetHere } = require('./addresses.cjs');
 const backup = require('./backup.cjs');
 const { createState } = require('./state.cjs');
 const { createLoop } = require('./loop.cjs');
@@ -438,7 +439,7 @@ function createResident(opts, shared) {
       if (p === '/pair' && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'pair.html'), 'utf8'), 'text/html; charset=utf-8');
       // the host's own settings and information page (it holds nothing: what it shows comes from /host/status, with a key)
       if ((p === '/host' || p === '/host/' || p === '/host/ui') && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'gui.html'), 'utf8'), 'text/html; charset=utf-8');
-      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, paired: !!d, device: d ? { id: d.id, name: d.name } : null, ...(d ? { brain: runtime ? runtime.brain : null, hostShell } : {}) }); }
+      if (p === '/host/hello' && req.method === 'GET') { const d = deviceOf(req); return send(res, 200, { ok: true, app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, paired: !!d, device: d ? { id: d.id, name: d.name } : null, ...(d ? { brain: runtime ? runtime.brain : null, hostShell } : {}), ...(d && shared.addresses ? { addresses: shared.addresses(id, req) } : {}) }); }
       if (p === '/host/pair' && req.method === 'POST') {
         let b = {}; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { b = {}; }
         const r = await pair(b.pin, b.name); return send(res, r.status, r.body);
@@ -1653,6 +1654,12 @@ function createHomeHost(opts) {
     first, stateDir: first.stateDir, pins, version: VERSION, residents: () => residentList(), resident: (rid) => residents.get(rid) || null,
     entryOf, addResident, setRun, setHostShell, setAccess, waiting, answer, servicePlan, tendOf, send, readJson, fromElsewhere,
     trustNets: shared.trustNets, elevate: opts.elevate,
+    // her host's addresses at home and on the tailnet, and the tailnet's own help (addresses.cjs)
+    away: {
+      list: (req) => shared.addresses(first.id, req),
+      named: () => named,
+      tailnet: () => tailnetHere({ port: basePort || (boundOf(first.id)[0] || {}).port, listening: boundOf(first.id), ...(opts.tailscaleCli !== undefined ? { cli: opts.tailscaleCli } : {}) }),
+    },
   });
 
   async function route(defaultId, req, res) {
@@ -1735,6 +1742,7 @@ function createHomeHost(opts) {
         const r = residents.get(m[1]);
         if (!r) return send(res, 404, { error: 'No resident by that name on this host.' });
         const rest = m[2] || '/';
+        req.viaFront = true;
         // her pages belong at her own address, so a browser keeps her key and storage apart from everyone else's
         if (req.method === 'GET' && PAGE_PATHS.has(rest)) {
           const port = residentList().find((x) => x.id === r.id).port;
@@ -1743,6 +1751,7 @@ function createHomeHost(opts) {
           return send(res, 302, '', { Location: `http://${hostName}:${port}${rest}${url.search}` });
         }
         // in her own process or service: passed on to her, at her port on this machine
+        if (r.remote && rest === '/host/hello' && req.method === 'GET') return helloOf(r, req, res);
         if (r.remote) return separate.proxy(req, res, entryOf(r.id).port, rest + url.search);
         req.url = rest + url.search;
         return r.handle(req, res);
@@ -1753,7 +1762,41 @@ function createHomeHost(opts) {
     }
   }
 
+  /** A resident in her own process says hello herself; to a paired device the front adds its own addresses after hers. */
+  function helloOf(r, req, res) {
+    const headers = { accept: 'application/json' };
+    if (req.headers.authorization) headers.authorization = req.headers.authorization;
+    const out = http.request({ host: '127.0.0.1', port: entryOf(r.id).port, path: '/host/hello', method: 'GET', headers, timeout: 5000 }, (her) => {
+      const parts = []; her.on('data', (d) => parts.push(d)); her.on('end', () => {
+        let b = null; try { b = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { b = null; }
+        if (!b || her.statusCode !== 200) return send(res, her.statusCode || 502, b || { error: 'She didn’t answer.' });
+        if (b.paired) {
+          const front = ownAddresses({ listening: boundOf(first.id), named: named.list(), extra: shared.trustNets, from: requestPlace(req, shared.trustNets).place });
+          const seen = new Set((b.addresses || []).map((a) => a.url));
+          b.addresses = [...(b.addresses || []), ...front.filter((a) => !seen.has(a.url))];
+        }
+        send(res, 200, b);
+      });
+    });
+    out.on('timeout', () => out.destroy());
+    out.on('error', () => { if (!res.headersSent) send(res, 502, { error: 'She isn’t running right now. The host will reach her again when she is.' }); });
+    out.end();
+  }
+
   const servers = new Map();
+  // every server listening for a resident (her own address, and any more the host also listens on), for her addresses
+  const bound = new Map(); // rid → Set<http.Server>
+  const extras = [];
+  const track = (rid, s) => { if (!bound.has(rid)) bound.set(rid, new Set()); bound.get(rid).add(s); };
+  const boundOf = (rid) => [...(bound.get(rid) || [])].filter((s) => s.listening).map((s) => s.address()).filter((a) => a && typeof a === 'object').map((a) => ({ address: a.address, port: a.port }));
+  // the person's own addresses for the host (Tailscale Serve's HTTPS one, say): the front's, kept in its state folder
+  const named = front ? { list: () => [], add: () => { throw fail(409, 'Named addresses are kept by the host’s front.'); }, remove: () => false } : namedStore(first.stateDir, shared.trustNets);
+  /** Her host's addresses for a paired device: where her servers listen, and (reached through the front) the front's too. */
+  shared.addresses = (rid, req) => {
+    const viaFront = rid === first.id || !!(req && req.viaFront);
+    const listening = [...boundOf(rid), ...(viaFront && rid !== first.id ? boundOf(first.id) : [])];
+    return ownAddresses({ listening, named: viaFront ? named.list() : [], extra: shared.trustNets, from: req ? requestPlace(req, shared.trustNets).place : 'elsewhere' });
+  };
   const closeServer = (s) => new Promise((ok) => { if (!s.listening) return ok(); if (s.closeAllConnections) s.closeAllConnections(); s.close(() => ok()); });
   /** The server for one resident's own address: everything there is hers, without the /r/<id> prefix. */
   function serverFor(rid) {
@@ -1762,11 +1805,20 @@ function createHomeHost(opts) {
     if (!servers.has(rid)) {
       const s = http.createServer((q, w) => { route(rid, q, w); });
       s.on('listening', () => { const a = s.address(); if (a && typeof a === 'object' && residents.get(rid)) residents.get(rid).livePort = a.port; });
-      servers.set(rid, s);
+      servers.set(rid, s); track(rid, s);
     }
     return servers.get(rid);
   }
   const server = serverFor(first.id);
+  /** One more address for a resident's server (the tailnet's, beside home's, say): the same routes, on another socket. */
+  function listenAlso(rid, port, address, cb) {
+    if (!residents.has(rid)) throw new Error(`No resident ${rid}.`);
+    if (residents.get(rid).remote) throw new Error(`${rid} runs in her own process, which opens her own address.`);
+    const s = http.createServer((q, w) => { route(rid, q, w); });
+    track(rid, s); extras.push(s);
+    s.listen(port, address, cb);
+    return s;
+  }
 
   const { id: _id, name: _name, handle: _h, deviceOf: _d, pairNow: _p, livePort: _l, close: _c, hostShell: _s, setHostShell: _ss, ...firstApi } = first;
   return {
@@ -1785,11 +1837,16 @@ function createHomeHost(opts) {
     /** Her service's install and remove steps, written again (the person runs them as admin). */
     servicePlan,
     serverFor,
+    listenAlso,
+    /** Her host's addresses as a paired device from `from` (a place) sees them; and the person's own named ones. */
+    addresses: (rid = first.id, from = 'this machine') => shared.addresses(rid, { viaFront: true, socket: { remoteAddress: from === 'this machine' ? '127.0.0.1' : '203.0.113.1' }, headers: {} }),
+    named,
+    tailnet: (o = {}) => tailnetHere({ port: basePort || (boundOf(first.id)[0] || {}).port, listening: boundOf(first.id), ...(opts.tailscaleCli !== undefined ? { cli: opts.tailscaleCli } : {}), ...o }),
     /** Called with (resident, entry, 'new' | 'moved') for each resident made or moved while the host runs. */
     onResident: (f) => listeners.push(f),
     close: async () => {
       await Promise.all([...residents.values()].map((r) => r.close()));
-      await Promise.all([...servers.values()].map(closeServer));
+      await Promise.all([...servers.values(), ...extras].map(closeServer));
     },
   };
 }

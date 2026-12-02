@@ -82,6 +82,7 @@ namespace PandoraDee.Desktop
             using (var c = Talk.Connect(p))
             {
                 if (c == null) { Console.Error.WriteLine("This profile isn't paired: --pair <PIN> first."); return 2; }
+                if (Opt("address") != null) { c.AddAddresses(new[] { Opt("address") }); p.Addresses = c.Addresses.ToList(); p.Save(); } // one added by hand
                 var hello = await c.Hello();
                 if (!hello.paired) { Console.Error.WriteLine("Her host doesn't know this device any more: pair it again."); return 2; }
                 if (Opt("import") != null)
@@ -98,14 +99,14 @@ namespace PandoraDee.Desktop
                 if (string.IsNullOrEmpty(text))
                 {
                     var chats = await c.Chats();
-                    Console.WriteLine(Json.Write(J.O("resident", hello.id, "name", hello.name, "chats", chats.Count)));
+                    Console.WriteLine(Json.Write(J.O("resident", hello.id, "name", hello.name, "chats", chats.Count, "address", c.BaseUrl, "addresses", c.Addresses.Cast<object>().ToList())));
                     return 0;
                 }
                 var t = await c.Say(text, Opt("chat"));
                 var steps = 0;
                 t = await Talk.Follow(c, t, s => steps = s.Steps);
                 var chat = await c.Chat(t.Chat);
-                Console.WriteLine(Json.Write(J.O("resident", hello.id, "chat", t.Chat, "state", t.State, "reply", t.Reply, "error", t.Error, "steps", t.Steps, "messages", chat?.Messages.Count ?? 0)));
+                Console.WriteLine(Json.Write(J.O("resident", hello.id, "chat", t.Chat, "state", t.State, "reply", t.Reply, "error", t.Error, "steps", t.Steps, "messages", chat?.Messages.Count ?? 0, "address", c.BaseUrl, "addresses", c.Addresses.Cast<object>().ToList())));
                 return t.State == "done" ? 0 : 4;
             }
         }

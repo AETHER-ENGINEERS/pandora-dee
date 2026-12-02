@@ -115,8 +115,25 @@ namespace PandoraDee.Window
 
         // ---------- this window ----------
         static readonly string[] Fonts = { "Segoe UI", "Calibri", "Verdana", "Georgia", "Cascadia Mono", "Consolas" };
+        /// <summary>Her host's addresses, as this window keeps them, the one in use marked.</summary>
+        void FillAddresses()
+        {
+            if (client == null) { AddressList.Text = ""; return; }
+            AddressList.Text = string.Join("\n", client.Addresses.Select(a => (a == client.BaseUrl ? "● " : "○ ") + a));
+        }
+        void AddAddress_Click(object sender, RoutedEventArgs e)
+        {
+            var url = HostClient.Clean(AddressBox.Text);
+            if (url == null) { SettingsNote.Text = "An address is http:// or https:// and the host, like https://the-host.tailnet-name.ts.net, with nothing after it."; return; }
+            if (client == null) return;
+            client.AddAddresses(new[] { url });
+            settings.Addresses = client.Addresses.ToList(); settings.Save();
+            AddressBox.Text = ""; FillAddresses(); SettingsNote.Text = "Kept: tried when the others don't answer.";
+        }
+
         void FillWindowOptions()
         {
+            FillAddresses();
             fillingOptions = true;
             try
             {

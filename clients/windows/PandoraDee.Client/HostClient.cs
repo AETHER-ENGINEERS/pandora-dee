@@ -178,7 +178,24 @@ namespace PandoraDee.Client
     public sealed class HostClient : IDisposable
     {
         readonly HttpClient http, longHttp;
-        public string BaseUrl { get; }
+        /// <summary>The address in use now: the first of Addresses that answers (it changes when one stops answering).</summary>
+        public string BaseUrl { get; private set; }
+        /// <summary>Every address this window knows for her host, in the order to try them: home first, then the tailnet,
+        /// then named ones (learned from /host/hello once paired), and any the person added by hand. Talking with her
+        /// works the same at home and away: when the one in use stops answering, the next that answers is used, and the
+        /// first is tried again now and then, so home is used again once back home.</summary>
+        public List<string> Addresses { get; } = new List<string>();
+        /// <summary>The address in use changed (to save the list, and show which one): (address, kind: home, tailnet, …).</summary>
+        public event Action<string> AddressChanged;
+        /// <summary>The host's list changed (learned on hello): to keep it with the window's settings.</summary>
+        public event Action<List<string>> AddressesLearned;
+        readonly Dictionary<string, string> kinds = new Dictionary<string, string>();
+        /// <summary>What kind of address the one in use is (home, tailnet, named, this machine), when the host said.</summary>
+        public string Kind => kinds.TryGetValue(BaseUrl, out var k) ? k : null;
+        DateTime nextHomeTry = DateTime.MinValue;
+        /// <summary>How often a later address checks whether an earlier one (home) answers again (tests shorten it).</summary>
+        public TimeSpan HomeEvery { get; set; } = TimeSpan.FromSeconds(60);
+        readonly SemaphoreSlim moving = new SemaphoreSlim(1, 1);
         public string Resident { get; }
         public string Token { get; set; }
         /// <summary>This window's own id: its own changes don't come back to it on the stream.</summary>
@@ -196,14 +213,84 @@ namespace PandoraDee.Client
         /// <param name="resident">her id on the host (her address is /r/&lt;id&gt;/…); empty for the host's first resident</param>
         public HostClient(string baseUrl, string resident, string token = null, HttpMessageHandler handler = null)
         {
-            BaseUrl = (baseUrl ?? "").Trim().TrimEnd('/');
-            if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) throw new ArgumentException("The host's address is an http or https one, like http://the-host:8741.");
+            BaseUrl = Clean(baseUrl) ?? throw new ArgumentException("The host's address is an http or https one, like http://the-host:8741.");
+            Addresses.Add(BaseUrl);
             Resident = (resident ?? "").Trim();
             Token = token;
             http = handler != null ? new HttpClient(handler, false) : new HttpClient();
             http.Timeout = TimeSpan.FromSeconds(60);
             longHttp = handler != null ? new HttpClient(handler, false) : new HttpClient();
             longHttp.Timeout = Timeout.InfiniteTimeSpan;
+        }
+
+        /// <summary>An http or https address with nothing after it (no path, query or credentials), or null.</summary>
+        public static string Clean(string url)
+        {
+            var b = (url ?? "").Trim().TrimEnd('/');
+            if (!Uri.TryCreate(b, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") || u.UserInfo.Length > 0 || u.Query.Length > 0 || u.Fragment.Length > 0) return null;
+            return u.AbsolutePath.Length > 1 ? null : u.GetLeftPart(UriPartial.Authority);
+        }
+        /// <summary>More addresses for her host (kept from before, or added by hand): after those already known.</summary>
+        public void AddAddresses(IEnumerable<string> urls)
+        {
+            lock (Addresses) foreach (var a in urls ?? Enumerable.Empty<string>()) { var c = Clean(a); if (c != null && !Addresses.Contains(c)) Addresses.Add(c); }
+        }
+        /// <summary>The host's own list (home, tailnet, named, in its order) first, then the rest this window knew.</summary>
+        void Learn(object hello)
+        {
+            var listed = J.List(hello, "addresses").Select(x => (url: Clean(J.Str(x, "url")), kind: J.Str(x, "kind"))).Where(x => x.url != null).ToList();
+            if (listed.Count == 0) return;
+            List<string> now;
+            lock (Addresses)
+            {
+                foreach (var x in listed) kinds[x.url] = x.kind;
+                var merged = listed.Select(x => x.url).Concat(Addresses).Distinct().ToList();
+                if (merged.SequenceEqual(Addresses)) return;
+                Addresses.Clear(); Addresses.AddRange(merged); now = Addresses.ToList();
+            }
+            AddressesLearned?.Invoke(now);
+        }
+        /// <summary>Whether her host answers at an address (its hello, without this device's key: just whether it's her host).</summary>
+        async Task<bool> Answers(string url, int ms, CancellationToken ct)
+        {
+            try
+            {
+                using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    cts.CancelAfter(ms);
+                    using (var r = new HttpRequestMessage(HttpMethod.Get, url + (Resident.Length > 0 ? "/r/" + Uri.EscapeDataString(Resident) : "") + "/host/hello"))
+                    using (var res = await http.SendAsync(r, cts.Token).ConfigureAwait(false))
+                        return res.IsSuccessStatusCode && J.Str(Json.Parse(await res.Content.ReadAsStringAsync().ConfigureAwait(false)), "app") == "pandora-dee-host";
+                }
+            }
+            catch { return false; }
+        }
+        void Use(string url) { if (url == BaseUrl) return; BaseUrl = url; AddressChanged?.Invoke(url); }
+        /// <summary>The address in use stopped answering: the first other one that answers, in order. → whether one did.</summary>
+        public async Task<bool> MoveOn(CancellationToken ct = default)
+        {
+            var was = BaseUrl;
+            await moving.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (BaseUrl != was) return true; // another call moved on already
+                List<string> all; lock (Addresses) all = Addresses.ToList();
+                foreach (var a in all.Where(a => a != was))
+                    if (await Answers(a, 4000, ct).ConfigureAwait(false)) { Use(a); nextHomeTry = DateTime.UtcNow + HomeEvery; return true; }
+                return false;
+            }
+            finally { moving.Release(); }
+        }
+        /// <summary>Using a later address: now and then, whether an earlier one (home) answers again, to go back to it.</summary>
+        async Task TryHome(CancellationToken ct)
+        {
+            List<string> all; lock (Addresses) all = Addresses.ToList();
+            var i = all.IndexOf(BaseUrl);
+            if (i <= 0 || DateTime.UtcNow < nextHomeTry) return;
+            nextHomeTry = DateTime.UtcNow + HomeEvery;
+            if (!await moving.WaitAsync(0).ConfigureAwait(false)) return;
+            try { foreach (var a in all.Take(i)) if (await Answers(a, 1500, ct).ConfigureAwait(false)) { Use(a); return; } }
+            finally { moving.Release(); }
         }
 
         string At(string path) => BaseUrl + (Resident.Length > 0 ? "/r/" + Uri.EscapeDataString(Resident) : "") + path;
@@ -219,10 +306,18 @@ namespace PandoraDee.Client
 
         async Task<object> Send(HttpMethod m, string path, object body = null, HttpClient via = null, CancellationToken ct = default)
         {
+            await TryHome(ct).ConfigureAwait(false);
             HttpResponseMessage res;
             try { res = await (via ?? http).SendAsync(Req(m, path, body), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception) { throw new HostException(0, "The host didn't answer at that address."); }
+            catch (Exception)
+            {
+                // the address in use stopped answering: the next of her host's addresses that does, and the same request there
+                if (!await MoveOn(ct).ConfigureAwait(false)) throw new HostException(0, Addresses.Count > 1 ? "Her host didn't answer at any of its addresses." : "The host didn't answer at that address.");
+                try { res = await (via ?? http).SendAsync(Req(m, path, body), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception) { throw new HostException(0, "Her host didn't answer at any of its addresses."); }
+            }
             using (res)
             {
                 var text = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -242,6 +337,7 @@ namespace PandoraDee.Client
         {
             var o = await Send(HttpMethod.Get, "/host/hello", ct: ct).ConfigureAwait(false);
             if (J.Str(o, "app") != "pandora-dee-host") throw new HostException(0, "That address answers, but it isn't a Pandora Dee home host.");
+            if (J.Bool(o, "paired")) Learn(o);
             var r = J.Get(o, "resident");
             return (J.Str(r, "id"), J.Str(r, "name"), J.Bool(o, "paired"), J.Str(o, "brain"));
         }
@@ -467,9 +563,14 @@ namespace PandoraDee.Client
             var wait = 1000;
             while (!ct.IsCancellationRequested)
             {
+                // on a later address (the tailnet, say), now and then whether home answers again: then this stream ends, and
+                // the next one opens there
+                using (var conn = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 try
                 {
-                    using (var res = await longHttp.SendAsync(Req(HttpMethod.Get, "/host/state/stream"), HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+                    _ = BackHome(conn);
+                    using (var res = await longHttp.SendAsync(Req(HttpMethod.Get, "/host/state/stream"), HttpCompletionOption.ResponseHeadersRead, conn.Token).ConfigureAwait(false))
+                    using (conn.Token.Register(() => { try { res.Dispose(); } catch { } }))
                     {
                         if (res.StatusCode == HttpStatusCode.Unauthorized) throw new HostException(401, "This device isn't paired with her (or was released): pair it again.");
                         if (!res.IsSuccessStatusCode) throw new IOException("no stream");
@@ -491,13 +592,35 @@ namespace PandoraDee.Client
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                 catch (HostException e) when (e.Status == 401) { onState?.Invoke(false); throw; }
-                catch (Exception) { /* dropped: open it again below */ }
+                catch (Exception)
+                {
+                    // dropped: open it again below, at the next of her host's addresses if this one has stopped answering
+                    if (!ct.IsCancellationRequested && !await Answers(BaseUrl, 3000, ct).ConfigureAwait(false) && await MoveOn(ct).ConfigureAwait(false)) wait = 250;
+                }
                 if (ct.IsCancellationRequested) return;
                 onState?.Invoke(false);
                 try { await Task.Delay(wait, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
                 wait = Math.Min(wait * 2, 30000);
                 onChange(new Change { Kind = "db", Key = "sessions" });
             }
+        }
+
+        /// <summary>While a stream is open on a later address: every minute, whether an earlier one (home) answers again;
+        /// when one does, it's used, and the stream ends (to open again there).</summary>
+        async Task BackHome(CancellationTokenSource conn)
+        {
+            try
+            {
+                while (!conn.IsCancellationRequested)
+                {
+                    await Task.Delay(HomeEvery, conn.Token).ConfigureAwait(false);
+                    List<string> all; lock (Addresses) all = Addresses.ToList();
+                    var i = all.IndexOf(BaseUrl); if (i <= 0) continue;
+                    foreach (var a in all.Take(i))
+                        if (await Answers(a, 1500, conn.Token).ConfigureAwait(false)) { Use(a); conn.Cancel(); return; }
+                }
+            }
+            catch { /* the stream ended first */ }
         }
 
         public void Dispose() { http.Dispose(); longHttp.Dispose(); }

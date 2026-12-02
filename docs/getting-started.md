@@ -98,6 +98,23 @@ a message and asks again from there, and branches a chat (on Android, long-press
 way the system keeps such things (the keychain, the keyring, Windows' DPAPI, Android's keystore), and the host keeps
 only a hash of it. Removing a device is one click at her jetty, or `revoke <name>` in the host's window.
 
+#### Her app away from home
+
+Her windows talk with her the same way at home and away. Each keeps every address of her host's (home's, and the
+tailnet's), uses the first that answers, moves to the next when you leave the house, and back to home's when you return.
+Settings shows which one is in use, and takes another by hand.
+
+For away from home, put her host on your tailnet: install [Tailscale](https://tailscale.com/download) (free for a
+household) on her host's computer and on your phone or laptop, then on the host's computer run once:
+
+```
+tailscale serve --bg 8741
+```
+
+Add the https address it shows at the Harbor's lighthouse (on the cliffs). Her windows learn it the next time they say
+hello at home. The lighthouse also shows whether Tailscale is running there and which addresses the host listens on.
+Nothing here puts her on the open internet.
+
 ### 4. Bring her things in
 
 Already have an Atelier? Export a **full backup** from its Config ([Backups](backup-and-storage.md#export)), then

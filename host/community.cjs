@@ -30,7 +30,9 @@ const MAC = process.platform === 'darwin';
 // how to get each, said to the person (never run from here)
 const HOW = WIN ? {
   python: 'winget install -e --id Python.Python.3.12', git: 'winget install -e --id Git.Git', cmake: 'winget install -e --id Kitware.CMake',
-  rust: 'winget install -e --id Rustlang.Rustup', msvc: 'winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"',
+  rust: 'winget install -e --id Rustlang.Rustup', // the installer opens, so the person picks the workload ("Desktop development with C++"), anything else they want,
+  // and where it goes (Installation locations): never a silent install onto C:
+  msvc: 'winget install -e --id Microsoft.VisualStudio.2022.BuildTools --interactive   (in the installer: "Desktop development with C++", and under Installation locations, the drive with room)',
 } : MAC ? {
   python: 'brew install python@3.12', git: 'xcode-select --install', cmake: 'brew install cmake', rust: 'curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs | sh',
 } : {

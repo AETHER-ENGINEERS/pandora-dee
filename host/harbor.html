@@ -1017,6 +1017,10 @@
           <ul class="plain">${t.bridges.length ? t.bridges.map((b2) => `<li><span><b>${esc(b2.name)}</b><br><small class="note">${b2.program ? `lit by the host (${b2.program === 'vector' ? 'vector-sdk-js' : b2.program === 'discord' ? 'discord.py' : esc(b2.program)})` : b2.url ? 'lit' : 'not set up'} · key ${b2.tokenSet ? 'hung up' : b2.keyFile ? 'in her own key file' : b2.program === 'vector' ? 'her own, made at first light' : 'not given'}</small></span></li>`).join('') : '<li>No bridges set up yet.</li>'}</ul>
           ${['vector', 'discord'].filter((n) => !t.bridges.some((b2) => b2.name === n)).map((n) => `<p class="row"><button class="ghost" data-light="${n}"${host ? '' : ' disabled'}>Light ${n === 'vector' ? 'Vector' : 'Discord'}</button> <small class="note">${n === 'vector' ? 'the host runs it itself, with Node only' : 'the host runs it with Python from PATH (discord.py installed once: host/README.md)'}</small></p>`).join('')}
           ${t.bridges.length ? `<label class="small">Give a bridge its key (written once, never shown)</label><div class="row"><select class="line" id="bkName" style="width:auto">${t.bridges.map((b2) => `<option>${esc(b2.name)}</option>`).join('')}</select><input class="line" id="bkKey" type="password" autocomplete="off" placeholder="its key" style="flex:1"><button class="ghost" id="bkSet"${host ? '' : ' disabled'}>Hang it up</button></div>` : ''}`;
+        // Lucky's community bots, kept by the host (host/community.cjs): drawn once the panel is up (they take a look around)
+        h += `<label class="small" id="community">Community bots</label>
+          <p class="note">Vectiq, the all-in-one community bot (moderation, verification, welcome, levels, tickets, events, games), on its own Vector account, which she can run for you; and vdbridge, which copies a Discord server into a Vector Community and can keep the two joined. By Lucky. They run on this computer, with Python; nothing goes in a container.</p>
+          <div id="communityBox"><p class="note">Looking at what this computer has…</p></div>`;
         // her requests for your go-ahead (a ban, deleting a channel or role…), and what she did as an admin
         const AP = t.approvals || [], AL = t.adminLog || [];
         const waitingAp = AP.filter((x) => x.state === 'waiting'), answeredAp = AP.filter((x) => x.state !== 'waiting').slice(0, 8);
@@ -1090,11 +1094,63 @@
       for (const [sel, key] of [['#hbOn', 'on'], ['#hbLan', 'lan']]) if ($(sel)) $(sel).onchange = async (e) => { try { await api(`/host/harbor/islands/${i.id}/tend/hostBrowser`, 'POST', { [key]: e.target.checked }); bottle(key === 'on' ? (e.target.checked ? 'Her browser on this computer is hers to use.' : 'Her browser on this computer is put away.') : (e.target.checked ? 'Her browser may visit this house\u2019s own network.' : 'Her browser keeps to the open web.')); await loadTend(); drawPanel(i, false); } catch (er) { bottle(er.message); e.target.checked = !e.target.checked; } };
       if ($('#abNow')) $('#abNow').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/backupNow`, 'POST', {}); bottle(r2 && r2.ok ? 'Her backup went to her backup server.' : 'Not backed up: ' + ((r2 && r2.msg) || 'the host’s log says why')); await loadTend(); drawPanel(i, false); } catch (e) { bottle(e.message); } };
       if ($('#mkSet')) $('#mkSet').onclick = () => { const key = $('#mkKey').value; $('#mkKey').value = ''; tendAct('modelKey', { provider: $('#mkName').value, key }, 'Hung up.'); };
+      if ($('#communityBox')) drawCommunity(i);
       if ($('#mCheck')) $('#mCheck').onclick = async () => { try { const r2 = await api(`/host/harbor/islands/${i.id}/tend/modelCheck`, 'POST', {}); bottle(r2.ok ? 'Her model answers.' : r2.ok === false ? 'Her model didn\u2019t answer: the host\u2019s trace says why.' : (r2.note || 'Nothing to try.')); } catch (e) { bottle(e.message); } };
     };
     if (!turn) return paint();
     el.classList.add('turning');
     setTimeout(() => { paint(); el.classList.remove('turning'); }, 260);
+  }
+
+  // ---- the community bots at the campfire: Vectiq and vdbridge (host/community.cjs) ----
+  const VERIFY_WORDS = { button: 'a ✅ reaction (no CAPTCHA: fine for AI members)', question: 'a small sum to answer', captcha: 'a CAPTCHA web page (people only)', off: 'none' };
+  let cmLast = null; // the section as last drawn, shown again while it looks around anew (no blink on a refresh)
+  async function drawCommunity(i) {
+    const box = $('#communityBox'); if (!box) return;
+    if (cmLast && cmLast.id === i.id) box.innerHTML = cmLast.h;
+    const T = (op, args) => api(`/host/harbor/islands/${i.id}/tend/${op}`, 'POST', args || {});
+    let c; try { c = await T('community'); } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    const atHost = !!(view && view.atHost);
+    const N = c.needs || { missing: [] }, J = c.install || null, V = c.vectiq || {}, D = c.vdbridge || {};
+    const lit = ((isle && isle.tend && isle.tend.bridges) || []).some((b) => b.name === 'vectiq');
+    let h = '';
+    if (!c.installed) {
+      h += N.missing.length
+        ? `<p class="note">First, this computer needs ${esc(N.missing.map((m) => m.name).join(', '))}. Run these here (each asks you before it installs anything), then check again:</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(N.missing.map((m) => m.how).filter(Boolean).join('\n'))}</pre>`
+        : `<p class="note">This computer has what they need (${esc(Object.values(N.have || {}).filter(Boolean).join(', '))}).</p>`;
+      h += J && J.state === 'installing' ? `<p class="note">Installing: ${esc(J.step || '')}… The first time compiles the Vector SDK and takes several minutes.</p>`
+        : J && J.state === 'failed' ? `<p class="note">The install stopped${J.step ? ` at ${esc(J.step)}` : ''}: ${esc(J.why || '')}. Its log is beside the host's records.</p>` : '';
+      h += `<p class="row"><button class="ghost" id="cmCheck">Check again</button> <button class="sail" id="cmInstall"${N.missing.length || !atHost || (J && J.state === 'installing') ? ' disabled' : ''}>Install Vectiq and vdbridge</button></p>`;
+    } else {
+      h += `<div class="kv"><span>Vectiq</span><span>${lit ? 'lit: the host runs it' : 'installed, not lit'}</span><span>Its key</span><span>${V.keySet ? 'hung up' : 'not given (it makes its own account on first light)'}</span><span>Verification</span><span>${esc(VERIFY_WORDS[V.verification] || V.verification)}</span><span>Its dashboard</span><span>${V.dashboard ? 'on, on this computer (usually http://127.0.0.1:8090)' : 'off'}</span></div>
+        <label class="small">How new members show they're welcome</label>
+        <div class="row"><select class="line" id="vqVerify" style="width:auto">${['button', 'question', 'captcha', 'off'].map((m) => `<option value="${m}"${m === V.verification ? ' selected' : ''}>${esc(VERIFY_WORDS[m])}</option>`).join('')}</select></div>
+        <label class="small">Its owners (npubs that may run it from chat, as you do)</label>
+        <div class="row"><input class="line" id="vqOwners" value="${esc((V.owners || []).join(' '))}" placeholder="npub1…" style="flex:1"><button class="ghost" id="vqSave">Keep these</button></div>
+        <label class="small">Vectiq's own key (written once, never shown; an account of its own, not hers)</label>
+        <div class="row"><input class="line" id="vqKey" type="password" autocomplete="off" placeholder="nsec1…" style="flex:1"><button class="ghost" id="vqKeySet"${atHost ? '' : ' disabled'}>Hang it up</button></div>
+        ${lit ? '' : `<p class="row"><button class="sail" id="vqLight"${atHost ? '' : ' disabled'}>Light Vectiq</button> <small class="note">the host runs it after its next restart; she reaches it with her vectiq tool</small></p>`}
+        <label class="small">vdbridge: a Discord server into Vector</label>
+        <div class="kv"><span>Discord bot token</span><span>${D.discordTokenSet ? 'hung up' : 'not given'}</span><span>Its own Vector key</span><span>${D.keySet ? 'hung up' : 'not given (it makes one)'}</span><span>Bridging</span><span>${D.bridging ? (D.running ? 'joined, running' : 'joined, starting') : 'off'}</span>${D.clone ? `<span>Last clone</span><span>${esc(D.clone.state)}${D.clone.invite ? ` · <a href="${esc(D.clone.invite)}" target="_blank" rel="noopener">its invite</a>` : ''}${D.clone.why ? ' · ' + esc(D.clone.why) : ''}</span>` : ''}</div>
+        <div class="row"><select class="line" id="vdKeyName" style="width:auto"><option value="discordToken">Discord bot token</option><option value="vdbridgeKey">its Vector key</option></select><input class="line" id="vdKey" type="password" autocomplete="off" placeholder="its value" style="flex:1"><button class="ghost" id="vdKeySet"${atHost ? '' : ' disabled'}>Hang it up</button></div>
+        <div class="row"><input class="line" id="vdGuild" value="${esc(D.guild || '')}" placeholder="Discord server id" style="flex:1"><input class="line" id="vdComm" value="${esc(D.community || '')}" placeholder="Vector Community id (empty: a new one)" style="flex:1"><input class="line" id="vdHist" type="number" min="0" max="1000" value="${Number(D.history) || 0}" title="messages per channel to copy" style="width:90px"></div>
+        <p class="row"><button class="ghost" id="vdSave">Keep these</button> <button class="ghost" id="vdClone"${D.ready ? '' : ' disabled'}>Clone only</button> <button class="sail" id="vdBridge"${D.ready || D.bridging ? '' : ' disabled'}>${D.bridging ? 'Stop the bridge' : 'Clone and keep joined'}</button></p>
+        ${D.why && !D.bridging ? `<p class="note">${esc(D.why)}</p>` : ''}
+        <p class="note">A bridged channel's words are copied to Discord's servers too, so they're not end-to-end private there.</p>`;
+    }
+    if (!$('#communityBox')) return; // the panel moved on meanwhile
+    box.innerHTML = h; cmLast = { id: i.id, h };
+    const go = async (op, args, said) => { try { await T(op, args); if (said) bottle(said); } catch (e) { bottle(e.message); } drawCommunity(i); };
+    if ($('#cmCheck')) $('#cmCheck').onclick = () => drawCommunity(i);
+    if ($('#cmInstall')) $('#cmInstall').onclick = () => go('communityInstall', {}, 'Installing: the first build takes several minutes. Check again in a while.');
+    if ($('#vqVerify')) $('#vqVerify').onchange = (e) => go('communitySettings', { patch: { verification: e.target.value } }, 'Kept: Vectiq uses it the next time it starts.');
+    if ($('#vqSave')) $('#vqSave').onclick = () => go('communitySettings', { patch: { owners: $('#vqOwners').value } }, 'Kept.');
+    if ($('#vqKeySet')) $('#vqKeySet').onclick = () => { const v = $('#vqKey').value; $('#vqKey').value = ''; go('communityKey', { key: 'vectiqKey', value: v }, 'Hung up.'); };
+    if ($('#vqLight')) $('#vqLight').onclick = () => go('bridgeSetup', { bridge: 'vectiq' }, 'Lit: the host starts Vectiq after its next restart.');
+    if ($('#vdKeySet')) $('#vdKeySet').onclick = () => { const v = $('#vdKey').value; $('#vdKey').value = ''; go('communityKey', { key: $('#vdKeyName').value, value: v }, 'Hung up.'); };
+    if ($('#vdSave')) $('#vdSave').onclick = () => go('communitySettings', { patch: { vdbridge: { guild: $('#vdGuild').value.trim(), community: $('#vdComm').value.trim(), history: Number($('#vdHist').value) || 0 } } }, 'Kept.');
+    if ($('#vdClone')) $('#vdClone').onclick = () => go('vdbridgeClone', {}, 'Cloning: it takes a while for a big server. Check again for its invite.');
+    if ($('#vdBridge')) $('#vdBridge').onclick = () => go('vdbridgeBridging', { on: !D.bridging }, D.bridging ? 'The bridge is stopped.' : 'Cloning, then keeping the two joined.');
   }
 
   // ---- a new island: the journey ----

@@ -25,6 +25,7 @@ const { spawn } = require('node:child_process');
 const { createDiskHost } = require('../desktop/disk_host.cjs');
 const { createNap } = require('./nap.cjs');
 const { createWallet } = require('./wallet.cjs');
+const { hostFetch, tool: hostFetchTool } = require('./host_fetch.cjs');
 const { createSettings } = require('./settings.cjs');
 const { createQueue } = require('./queue.cjs');
 const { createRedactor } = require('./redact.cjs');
@@ -345,6 +346,7 @@ function createResident(opts, shared) {
   // her own wallet (host/wallet.cjs), for her Atelier too: her browser can't ask the chain itself (CORS)
   const wallet = createWallet({ root, log: event, fetch: opts.fetch });
   const TOOLS = [
+    hostFetchTool,
     {
       name: 'wallet',
       description: wallet.def.function.description,
@@ -387,6 +389,10 @@ function createResident(opts, shared) {
       event('tool', { device: dev.id, tool: name, action: args?.action || 'get' });
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
     }
+    if (name === 'host_fetch') {
+      try { const r = await hostFetch(args || {}, { fetch: opts.fetch }); event('tool', { device: dev.id, tool: name, status: r.status }); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
+      catch (e) { const why = String((e && e.message) || e); return { content: [{ type: 'text', text: `Not fetched: ${redact(why).text}` }], isError: true }; }
+    }
     if (name === 'wallet') {
       event('tool', { device: dev.id, tool: name, action: args?.action || 'balance' });
       try { const r = await wallet.run(args || {}, {}); return { content: [{ type: 'text', text: typeof r === 'string' ? r : JSON.stringify(r, null, 1) }] }; }
@@ -408,7 +414,7 @@ function createResident(opts, shared) {
       event('tool', { device: dev.id, tool: name });
       // (no full path: what a tool returns can end up in a model's context, and from there in a message)
       const st = settings.state();
-      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, shell: hostShell ? path.basename(shell) : 'off for you', home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing' }) }] };
+      return { content: [{ type: 'text', text: JSON.stringify({ app: 'pandora-dee-host', version: VERSION, resident: { id, name: displayName }, shell: hostShell ? path.basename(shell) : 'off for you', home: '/ (her home folder; $PANDORA_HOME in host_shell)', platform: process.platform, awake: nap.awake(), model: st.model.attached ? 'attached' : `gone (${st.model.kind})`, switches: Object.fromEntries(Object.entries(st.switches).map(([k, v]) => [k, v.on ? 'on' : `off: ${v.why.join(', ')}`])), waiting: runtime ? runtime.notice() || 'nothing' : 'nothing', bridges: runtime ? runtime.bridgeNames() : [], waitingBy: queue.list().reduce((o, m) => ((o[m.bridge] = (o[m.bridge] || 0) + 1), o), {}), devices: devices.length }) }] };
     }
     event('tool.unknown', { device: dev.id, tool: name });
     return { content: [{ type: 'text', text: `No tool named ${name} on this host.` }], isError: true };
@@ -882,7 +888,9 @@ function createResident(opts, shared) {
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
       : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
-    hostTools: toolList().map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
+    // (not host_fetch: that's for her Atelier, and her loop has its own web_fetch; not wallet: her loop has it with her
+    // chat's context, added below)
+    hostTools: toolList().filter((t) => t.name !== 'host_fetch' && t.name !== 'wallet').map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
     trace, log: event,
     // who she is, from her own files (her SOUL, SYSTEM, AGENTS, skills), as her Atelier reads them
     steer: createSteer({ root, skillsOff: () => { const v = state.lsAll().values.skillsOff; return Array.isArray(v) ? v : []; } }),

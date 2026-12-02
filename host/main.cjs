@@ -20,6 +20,9 @@ const { createHomeHost } = require('./home_host.cjs');
 const { createBridgeLink } = require('./bridges.cjs');
 
 const args = process.argv.slice(2);
+// a path under the user's own folder is shown as ~/…, so a screenshot or a stream of this window doesn't carry their
+// account name (her brief, 2026-12-02); --show-paths prints them in full
+const shown = (p) => (process.argv.includes('--show-paths') ? String(p) : String(p ?? '').split(require('node:os').homedir()).join('~'));
 const opt = (name) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : undefined; };
 const flag = (name) => args.includes('--' + name);
 const root = opt('root') || process.env.PANDORA_HOME;
@@ -78,7 +81,7 @@ function tellService(r) {
   console.log(`  ${r.name} (${r.id}) will run as her own service, ${p.identity}, at port ${e.port}.`);
   console.log(e.access === 'doorstep' ? `  Her home will be hers alone; the two of you leave things for each other in "${r.root} (doorstep)".` : '  Her home will be hers and yours (no other resident gets in); her records, hers alone.');
   if (!p.written) return console.log('  ' + p.why);
-  console.log(`  Her steps are in ${p.dir}: read them, then ${p.how} (and ${p.remove} undoes it).`);
+  console.log(`  Her steps are in ${shown(p.dir)}: read them, then ${p.how} (and ${p.remove} undoes it).`);
   for (const d of p.open || []) console.log(`  Note: ${d} stays open to her for reading, because her own home is inside it.`);
 }
 for (const r of host.residents().filter((x) => !x.first)) {
@@ -116,8 +119,8 @@ for (const l of listens.slice(1)) {
 
 host.server.listen(listens[0].port || port, listen, () => {
   console.log(`Pandora Dee's home host ${host.VERSION}`);
-  console.log(`  home:   ${host.root}`);
-  console.log(`  shell:  ${host.shell}`);
+  console.log(`  home:   ${shown(host.root)}`);
+  console.log(`  shell:  ${shown(host.shell)}`);
   console.log(`  her loop: ${brain === 'host' ? 'on the host, with the models set up on its settings page' : 'in the connected Atelier, with its own models'}`);
   console.log('  settings change only from this machine, the LAN or the tailnet');
   console.log(`  naps:   when no client has been connected for ${host.nap.graceMs / 1000} s: her switches turn off`);

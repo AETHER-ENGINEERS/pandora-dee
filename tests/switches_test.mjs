@@ -51,7 +51,7 @@ const model = async (m) => { calls.push(m); return `answer to: ${m.messages[m.me
 const events = [];
 let host, rt, link;
 async function boot({ brain = 'host' } = {}) {
-  host = createHomeHost({ root: HOME, napGraceMs: 300 });
+  host = createHomeHost({ root: HOME, napGraceMs: 300, bridgeLeaseMs: 100 });
   await new Promise(r => host.server.listen(0, '127.0.0.1', r));
   host.base = `http://127.0.0.1:${host.server.address().port}`;
   if (!host.settings.get().bridges) host.settings.set({ bridges: { discord: { url: `http://127.0.0.1:${FAKE_PORT}/mcp`, command: process.execPath, args: [path.join(ROOT, 'tests', 'fixtures', 'fake_bridge.mjs')], env: { FAKE_PORT: String(FAKE_PORT) }, keyEnv: 'FAKE_TOKEN' } } }, 'test');

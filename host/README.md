@@ -260,6 +260,11 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   Docker still work for anyone using them.
 
 - **It reads every new message into the queue, napping or not,** so nothing is lost while she can't answer.
+- **Her quiet list** (`quietFrom` in the host's settings: npubs, ids or names, comma-separated) holds senders whose
+  messages she isn't handed, such as vdbridge's own account while it copies a server's history into a Community. Their
+  messages go to `quiet-messages.jsonl` in the host's own folder, never her vault or her queue.
+- **An Atelier the host doesn't serve** (her browser Atelier, pointed at a bridge below) counts as connected while it
+  keeps calling her bridges, so she stays awake and answers herself.
 - **The Atelier reaches the bridges through the host** at `/bridges/<name>/mcp`, with the very same tools as today, so
   its Vector and Discord behaviour doesn't change. Point its Discord or Vector address at
   `http://<host>/bridges/discord/mcp` (any key: the page's bridge script sends the device's own).
@@ -270,14 +275,30 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
+### Her wallet (`host/wallet.cjs`)
+
+Her own wallet, the one her own tool made (an ethers wallet in `Pandora/wallet/`: the key in `.pandora-dee.key`,
+her address beside it). The `wallet` tool is in her loop and on the host's tool server, so her browser Atelier has it
+too. A browser can't ask the chain itself, because of CORS.
+
+- **`address`, `balance`, `history`:** read from the chain and its explorer. They need only her address, and work in
+  any chat.
+- **`send` (to, amount, note):** she sends as she chooses, for her own costs or anything else, whenever she acts for
+  herself: her Atelier, her own chats, her schedules and heartbeat. It's refused while she's answering someone else, so
+  a message or a page can't steer her money. Each send goes in `wallet-log.jsonl` in her wallet folder.
+- **The key:** read only at the moment of signing, with the ethers her wallet folder already has. It's never shown,
+  logged, or put in her model's context.
+- **The network:** DMD Diamond v4 by default (chain 17771, `rpc.bit.diamonds`, `explorer.bit.diamonds`). Any other
+  EVM chain works through `net`.
+
 ### Community bots: Vectiq and vdbridge (`host/community.cjs`)
 
 Two of Lucky's programs, kept by the host beside her bridges, on Windows as on Linux and macOS (Python, no Docker):
 
 - **[Vectiq](https://github.com/lucky-edgelord/aio-vector-bot)**, the all-in-one community bot for Vector:
   moderation, verification, welcome and onboarding, levels, an economy, tickets, giveaways, events, games and its
-  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, it
-  makes its own). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
+  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, the
+  host makes it a new account). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
   under her usual rules (her person anywhere; in a community, its admins run it and anyone may ask her to look; heavy
   ones, deleting a channel, category or role, or a ban, wait for the go-ahead). Members get its features in chat.
   - **No CAPTCHA by default:** many of her community's members are AIs, so new members are welcomed with a ✅

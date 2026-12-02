@@ -31,6 +31,7 @@ const run = async (cmd, args, o = {}) => {
   if (b === 'git') return have.git ? { ok: true, out: 'git version 2.41.0' } : { ok: false, out: '' };
   if (b === 'cmake') return have.cmake ? { ok: true, out: 'cmake version 3.31.0' } : { ok: false, out: '' };
   if (b === 'cargo') return have.cargo ? { ok: true, out: 'cargo 1.99.1' } : { ok: false, out: '' };
+  if (b === 'rustup') return have.cargo ? { ok: true, out: 'stable-x86_64-pc-windows-gnu (default)\nstable-x86_64-pc-windows-msvc\n' } : { ok: false, out: '' };
   if (b === 'vswhere') return have.msvc ? { ok: true, out: 'C:\\BuildTools' } : { ok: true, out: '' };
   if (b === 'vectiq' && args[0] === '--init') { fs.mkdirSync(args[1], { recursive: true }); fs.writeFileSync(path.join(args[1], 'config.yaml'), '# made-up config\nverification:\n  mode: question\n'); return { ok: true, out: '' }; }
   if (/python/.test(b) && args[0] === '-c' && /set_value/.test(args[1])) { fs.appendFileSync(args[2], `# set: ${args[3]}\n`); return { ok: true, out: '' }; }

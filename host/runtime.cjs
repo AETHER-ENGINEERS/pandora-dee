@@ -25,6 +25,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { classifyModelError, looksLikeProviderError } = require('./errors.cjs');
 const { goNote } = require('./golink.cjs');
+const { cleanLeaks } = require('./leaks.cjs');
 
 class Off extends Error {
   constructor(what, why) { super(`${what}: off right now (${why.join(', ')}).`); this.code = why.includes('napping') ? 'NAPPING' : 'OFF'; this.why = why; }
@@ -127,6 +128,15 @@ ${links}` : '');
       return false;
     }
     const out = { ...args }; const hits = {};
+    // tool-call text her model left in what she says never goes out (host/leaks.cjs); she's told it was taken out
+    let leaks = 0;
+    for (const k of Object.keys(out)) if (typeof out[k] === 'string' && TEXT_KEYS.has(k)) { const c = cleanLeaks(out[k]); if (c.cut) { leaks += c.cut; out[k] = c.text; } }
+    if (leaks) {
+      log('bridge.leak-cut', { bridge: bridge.name, tool, chat: out.chat_id ?? null, pieces: leaks });
+      if (typeof args.content === 'string' && args.content.trim() && !String(out.content || '').trim()) {
+        return { isError: true, content: [{ type: 'text', text: 'Not sent: the message was only tool-call text (your own call syntax, written out instead of called), so nothing was left to send. Make the call itself, then say what you meant.' }] };
+      }
+    }
     for (const k of Object.keys(out)) if (typeof out[k] === 'string' && TEXT_KEYS.has(k)) { const r = redact(out[k]); out[k] = r.text; for (const [h, n] of Object.entries(r.hits)) hits[h] = (hits[h] || 0) + n; }
     if (Object.keys(hits).length) log('redacted', { bridge: bridge.name, chat: out.chat_id ?? null, hits });
     let res;
@@ -135,7 +145,10 @@ ${links}` : '');
     log('bridge.sent', { bridge: bridge.name, tool, chat: out.chat_id ?? null });
     trace('bridge.out', { bridge: bridge.name, tool, args: out, hidden: hits });
     // the bridge's own answer (a new channel's id, a message's id), when it gave one; true otherwise
-    return res && typeof res === 'object' && Array.isArray(res.content) ? res : true;
+    const answer = res && typeof res === 'object' && Array.isArray(res.content) ? res : true;
+    if (!leaks) return answer;
+    const note = `Sent, with ${leaks === 1 ? 'a piece' : leaks + ' pieces'} of tool-call text taken out: your own call syntax had slipped into the message as words. The people there saw only the rest.`;
+    return { content: [...(answer === true ? [{ type: 'text', text: JSON.stringify({ ok: true }) }] : answer.content), { type: 'text', text: note }] };
   }
   const TEXT_KEYS = new Set(['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason', 'status', 'topic', 'description', 'nickname']);
   const TEXT_ARGS_OF = (a) => Object.entries(a || {}).filter(([k, v]) => TEXT_KEYS.has(k) && typeof v === 'string').map(([, v]) => v);
@@ -199,13 +212,23 @@ ${m.chat}`;
     queue.done(m.seq);
     return true;
   }
+  // messages from her quiet list: one line each in the host's own folder (never her vault), counted in the log now and then
+  let quietCount = 0;
+  function keepQuiet(bridge, m) {
+    quietCount++;
+    if (opts.quietFile) { try { fs.appendFileSync(opts.quietFile, JSON.stringify({ at: Date.now(), bridge, id: m.id, chat: m.chat, from: m.from, fromId: m.fromId, text: m.text, sent: m.at }) + '\n'); } catch { /* the count still goes up */ } }
+    if (quietCount === 1 || quietCount % 500 === 0) log('bridge.quiet', { bridge, kept: quietCount });
+  }
   async function pollOnce() {
     // receiving is its own switch: on through naps and outages, so messages keep landing in the queue
     if (!settings.on('receive')) return;
     for (const b of bridges) {
       let got = [];
       try { got = (await b.poll()) || []; } catch { log('bridge.poll.failed', { bridge: b.name }); continue; }
+      const quiet = new Set((settings.get().quietFrom || []).map((x) => String(x).toLowerCase()));
       for (const m of got) {
+        // a sender on her quiet list (a bridge copying a server's history, say): never handed to her, kept on file
+        if (quiet.size && [m.fromId, m.from].some((x) => x != null && quiet.has(String(x).toLowerCase()))) { keepQuiet(b.name, m); continue; }
         // answered now only while she's there and may send; otherwise it waits, and the sender gets her notice once
         const now = settings.on('send') && settings.on('loop');
         const rec = queue.add(b.name, { ...m, live: now });

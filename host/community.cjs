@@ -30,7 +30,7 @@ const MAC = process.platform === 'darwin';
 // how to get each, said to the person (never run from here)
 const HOW = WIN ? {
   python: 'winget install -e --id Python.Python.3.12', git: 'winget install -e --id Git.Git', cmake: 'winget install -e --id Kitware.CMake',
-  rust: 'winget install -e --id Rustlang.Rustup', // the installer opens, so the person picks the workload ("Desktop development with C++"), anything else they want,
+  rust: 'winget install -e --id Rustlang.Rustup', rustMsvc: 'rustup toolchain install stable-x86_64-pc-windows-msvc', // the installer opens, so the person picks the workload ("Desktop development with C++"), anything else they want,
   // and where it goes (Installation locations): never a silent install onto C:
   msvc: 'winget install -e --id Microsoft.VisualStudio.2022.BuildTools --interactive   (in the installer: "Desktop development with C++", and under Installation locations, the drive with room)',
 } : MAC ? {
@@ -38,7 +38,8 @@ const HOW = WIN ? {
 } : {
   python: 'sudo apt install python3 python3-venv python3-pip', git: 'sudo apt install git', cmake: 'sudo apt install cmake build-essential', rust: 'curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs | sh',
 };
-const NAMES = { python: 'Python 3.10 or newer', git: 'Git', cmake: 'CMake', rust: 'Rust (cargo)', msvc: 'the Visual Studio C++ build tools' };
+const MSVC_RUST = 'stable-x86_64-pc-windows-msvc';
+const NAMES = { python: 'Python 3.10 or newer', git: 'Git', cmake: 'CMake', rust: 'Rust (cargo)', msvc: 'the Visual Studio C++ build tools', rustMsvc: 'the Microsoft toolchain for Rust (stable-x86_64-pc-windows-msvc)' };
 
 const runReal = (cmd, args, o = {}) => new Promise((res) => {
   try { execFile(cmd, args, { windowsHide: true, timeout: o.timeout || 20000, cwd: o.cwd, env: o.env, maxBuffer: 8 << 20 }, (err, stdout, stderr) => res({ ok: !err, out: String(stdout || ''), err: String(stderr || '') })); }
@@ -60,10 +61,15 @@ function createCommunity(opts) {
   const venv = path.join(dir, 'venv');
   const bin = (n) => path.join(venv, WIN ? 'Scripts' : 'bin', WIN ? `${n}.exe` : n);
   const vpy = bin('python');
-  const env = () => ({ ...process.env, PATH: pathWith([path.dirname(vpy), cargoBin()]), PYTHONUTF8: '1', PYTHONUNBUFFERED: '1' });
+  // (CMake's usual folder too: an install made after the host started isn't on its PATH yet)
+  const cmakeBin = () => (WIN ? path.join(process.env.ProgramFiles || 'C:\\Program Files', 'CMake', 'bin') : MAC ? '/Applications/CMake.app/Contents/bin' : '');
+  // on Windows the Vector SDK builds with Microsoft's Rust toolchain: asked for here, for this build only (the
+  // computer's own default, GNU or not, stays as the person set it)
+  const env = () => ({ ...process.env, PATH: pathWith([path.dirname(vpy), cargoBin(), cmakeBin()]), PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', ...(WIN ? { RUSTUP_TOOLCHAIN: MSVC_RUST } : {}) });
   const secretsFile = path.join(dir, 'secrets.json');
   const settingsFile = path.join(dir, 'settings.json');
-  const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+  // (a byte-order mark first, as Windows PowerShell and Notepad write one, is skipped)
+  const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } };
   const writeJson = (f, o, mode) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 1), mode ? { mode } : undefined); fs.renameSync(f + '.tmp', f); };
 
   // ---------- what this computer needs ----------
@@ -90,6 +96,7 @@ function createCommunity(opts) {
       const vswhere = path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
       const r = fs.existsSync(vswhere) || opts.run ? await run(vswhere, ['-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath']) : { ok: false, out: '' };
       have.msvc = r.ok && r.out.trim() ? 'installed' : null;
+      if (have.rust) { const t = await run('rustup', ['toolchain', 'list'], { env: env() }); have.rustMsvc = t.ok && t.out.includes(MSVC_RUST) ? MSVC_RUST : null; }
     }
     const missing = Object.entries(have).filter(([, v]) => !v).map(([id]) => ({ id, name: NAMES[id], how: HOW[id] }));
     return { ok: !missing.length, have, missing };
@@ -127,7 +134,8 @@ function createCommunity(opts) {
         ...(fs.existsSync(vpy) ? [] : [[py.cmd, [...py.pre, '-m', 'venv', venv], 'a virtual environment', 300000]]),
         [vpy, ['-m', 'pip', 'install', '--upgrade', 'pip', 'wheel'], 'pip', 600000],
         [vpy, ['-m', 'pip', 'install', `${PINS.sdk.pkg} @ ${PINS.sdk.url}`], 'the Vector SDK (compiling its Rust core: several minutes)', 3600000],
-        [vpy, ['-m', 'pip', 'install', `${PINS.vectiq.pkg} @ ${PINS.vectiq.url}`, `${PINS.vdbridge.pkg} @ ${PINS.vdbridge.url}`], 'Vectiq and vdbridge', 3600000],
+        // (tzdata: Python on Windows has no time-zone database of its own, and Vectiq reads its events' zones)
+        [vpy, ['-m', 'pip', 'install', `${PINS.vectiq.pkg} @ ${PINS.vectiq.url}`, `${PINS.vdbridge.pkg} @ ${PINS.vdbridge.url}`, 'tzdata'], 'Vectiq and vdbridge', 3600000],
       ];
       for (const [cmd, args, label, timeout] of steps) {
         job = { ...job, step: label };
@@ -173,7 +181,7 @@ function createCommunity(opts) {
       const v = { ...cur.vdbridge };
       if (patch.vdbridge.guild !== undefined) { if (patch.vdbridge.guild && !/^\d{5,25}$/.test(String(patch.vdbridge.guild))) throw new Error('the Discord server id is a number'); v.guild = String(patch.vdbridge.guild || ''); }
       if (patch.vdbridge.community !== undefined) { if (patch.vdbridge.community && !/^[0-9a-f]{64}$/i.test(String(patch.vdbridge.community))) throw new Error('a Vector Community id is 64 hex characters'); v.community = String(patch.vdbridge.community || '').toLowerCase(); }
-      if (patch.vdbridge.history !== undefined) { const h = Number(patch.vdbridge.history); if (!Number.isInteger(h) || h < 0 || h > 1000) throw new Error('history is 0 to 1000 messages per channel'); v.history = h; }
+      if (patch.vdbridge.history !== undefined) { const h = Number(patch.vdbridge.history); if (!Number.isInteger(h) || h < 0 || h > 100000) throw new Error('history is 0 to 100000 messages per channel'); v.history = h; }
       next.vdbridge = v;
     }
     writeJson(settingsFile, next);
@@ -213,6 +221,15 @@ function createCommunity(opts) {
     await writeConfig({ mcp: mcpPort, dashboard: dashboardPort });
     const token = mcpToken();
     const s = settings();
+    // no key given: the host makes Vectiq a new account of its own (a fresh secret key, kept in its key file, never shown)
+    // (minted by the Vector SDK itself, in Vectiq's own Python; it goes straight into the key file)
+    if (!keySet('vectiqKey')) {
+      const g = await run(vpy, ['-c', 'import sys, vector; sys.stdout.write(vector.generate_nsec())'], { env: env(), timeout: 60000 });
+      const nsec = g.ok ? g.out.trim() : '';
+      if (!/^nsec1[0-9a-z]{50,}$/.test(nsec)) return { wait: 'Vectiq has no key, and a new one could not be made (give it one at the campfire)' };
+      const sec = readJson(secretsFile, {}); sec.vectiqKey = nsec; writeJson(secretsFile, sec, 0o600);
+      log('community.key.made', { key: 'vectiqKey' });
+    }
     const key = keyOf('vectiqKey');
     return {
       command: bin('vectiq'), args: ['--config', vqConfig], cwd: vq,

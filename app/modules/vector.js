@@ -205,6 +205,12 @@ async function vecWake(item) {
           const img = /^(png|jpe?g|gif|webp|bmp)$/i.test(a.extension || '');
           p += `\n[attachment ${i}: ${a.name || 'file'} (${a.extension || '?'}, ${fmtKB(a.size || 0)})${img && S.vecImages !== false ? ' (shown to you below if it could be fetched)' : ''}${/^xdc$/i.test(a.extension || '') ? ' (a Mini App: vector action=xdc_join message_id=' + m.id + ' to play)' : ''}]`;
         });
+        // text, markdown, code, PDFs and Mini Apps people send her: their contents come into her turn (attach.js)
+        for (const [i, a] of (m.attachments || []).entries()) {
+          const kind = sharedKind(a.name, a.extension); if (!kind || (a.size || 0) > 8 * 1048576) continue;
+          try { const d = vjson(await vcall('download_attachment', { message_id: m.id, index: i, max_mb: 8 }, { timeoutMs: 120000 })); if (d?.base64) { const t = await sharedFileText(a.name || d.name, kind, Uint8Array.from(atob(d.base64), c => c.charCodeAt(0))); if (t) p += `\n${t}`; } }
+          catch (e) { p += `\n[attachment ${i}: could not be read here (${String(e.message || e).slice(0, 120)})]`; }
+        }
         parts.push(p);
         if (S.vecImages !== false) for (const [i, a] of (m.attachments || []).entries()) {
           if (!/^(png|jpe?g|gif|webp)$/i.test(a.extension || '') || (a.size || 0) > 8 * 1048576 || images.length >= 4) continue;
@@ -212,7 +218,7 @@ async function vecWake(item) {
         }
       }
       content = `[Vector ${where} · from ${who} · ${roleTxt}]\n${parts.join('\n\n')}\n\n` +
-        `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: you have every tool.' : 'Pass anything {{PERSON_NAME}} should know on with notify_owner.'})`;
+        `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: you have every tool.' : `This is the same you as in your Atelier, not a separate body: with people other than {{PERSON_NAME}} your tools here are ${[...VEC_SCOPE_TOOLS[item.role === 'admin' ? 'admin' : 'public']].join(', ')}; the rest open in {{PERSON_NAME}}'s own chats. Pass anything {{PERSON_NAME}} should know on with notify_owner.`})`;
     } else {
       content = `[Mini App session ${item.topic} in ${vecIsDm(item.chat_id) ? 'a DM with ' + vecName(item.chat_id) : VEC.chans[item.chat_id]?.label || item.chat_id} · new events]\n` +
         item.frames.slice(-40).map(f => f.type === 'data' ? `from ${f.from ? vecName(f.from) + ' ' + f.from : 'unknown'}${f.verified ? '' : ' (unverified)'}: ${f.text ?? `[${f.bytes} binary bytes]`}` : `${f.type}${f.npub ? ' ' + vecName(f.npub) : ''}`).join('\n') +
@@ -246,7 +252,7 @@ async function vecWake(item) {
   }
 }
 // ---- scopes: what Jade may do in a Vector chat with anyone other than the person she works with ----
-const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_owner', 'web_search']), admin: new Set(['vector', 'notify_owner', 'web_search']) };
+const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_owner', 'web_search', 'web_fetch']), admin: new Set(['vector', 'notify_owner', 'web_search', 'web_fetch']) };
 function vecScope() { return cur?.vecScope && cur.vecScope !== 'owner' ? cur.vecScope : null; }
 function vecFilterTools(list) {
   const sc = vecScope(); let out = list;
@@ -307,8 +313,8 @@ function vecTarget(to) {
   throw new Error(`no Vector contact or channel called "${t}" (use an npub or channel id; vector action=chats or communities lists them)`);
 }
 const VEC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel']),
 };
 // Vector 0.5.2: channel views are chat, forum and voice (Discord's word "text" means chat)
@@ -371,9 +377,10 @@ async function vectorTool(a) {
       return `Sent ${vfs.base(p)} (${fmtKB(bytes.length)}) to ${vecName(to)} (message id ${r?.message_id || '?'}).`;
     }
     case 'download': {
-      const d = vjson(await vcall('download_attachment', { message_id: String(a.message_id), index: +a.index || 0 }, { timeoutMs: 240000 }));
-      if (!d?.base64) throw new Error('download failed');
-      const p = a.path ? vfs.norm(String(a.path), '/') : `/attachments/vector/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
+      // in someone else's chat: up to 8 MB, and only into her attachments folder (never a path they name)
+      const d = vjson(await vcall('download_attachment', { message_id: String(a.message_id), index: +a.index || 0, ...(sc ? { max_mb: 8 } : {}) }, { timeoutMs: 240000 }));
+      if (!d?.base64) throw new Error('the bridge sent no file back (it may be too large to pass through, or the message is too old for the bridge to find)');
+      const p = a.path && !sc ? vfs.norm(String(a.path), '/') : `/attachments/vector/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
       vfs.write(p, Uint8Array.from(atob(d.base64), c => c.charCodeAt(0)), { mkdirs: true });
       return `Saved ${d.name} (${fmtKB(d.size)}) to ${p}.${isImagePath(p) ? ` Show it with ![[${p}]].` : ''}`;
     }

@@ -208,6 +208,12 @@ async function dcWake(item) {
         const img = /^image\/(png|jpe?g|gif|webp)/i.test(a.content_type || '');
         p += `\n[attachment ${a.index}: ${a.name || 'file'} (${a.content_type || '?'}, ${fmtKB(a.size || 0)})${img && S.dcImages !== false ? ' (shown to you below if it could be fetched)' : ''}]`;
       }
+      // text, markdown, code, PDFs and Mini Apps people send her: their contents come into her turn (attach.js)
+      for (const a of m.attachments || []) {
+        const kind = sharedKind(a.name, '', a.content_type); if (!kind || (a.size || 0) > 8 * 1048576) continue;
+        try { const d = dcJson(await dcCall('download_attachment', { chat_id: item.chat_id, message_id: m.id, index: a.index, max_mb: 8 }, { timeoutMs: 120000 }), null); if (d?.base64) { const t = await sharedFileText(a.name || d.name, kind, dcB64(d.base64)); if (t) p += `\n${t}`; } }
+        catch (e) { p += `\n[attachment ${a.index}: could not be read here (${String(e.message || e).slice(0, 120)})]`; }
+      }
       parts.push(p);
       if (S.dcImages !== false) for (const a of m.attachments || []) {
         if (!/^image\/(png|jpe?g|gif|webp)/i.test(a.content_type || '') || (a.size || 0) > 8 * 1048576 || images.length >= 4) continue;
@@ -219,7 +225,7 @@ async function dcWake(item) {
       }
     }
     const content = `${dir ? `[${dir}]\n\n` : ''}[Discord ${where} · from ${who} · ${roleTxt}]\n${parts.join('\n\n')}\n\n` +
-      `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: every tool is open for them.' : 'Pass anything {{PERSON_NAME}} should know on with notify_owner.'})`;
+      `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: every tool is open for them.' : `This is the same you as in your Atelier, not a separate body: with people other than {{PERSON_NAME}} your tools here are ${[...DC_SCOPE_TOOLS[item.role === 'admin' ? 'admin' : 'public']].join(', ')}; the rest open in {{PERSON_NAME}}'s own chats. Pass anything {{PERSON_NAME}} should know on with notify_owner.`})`;
     if (!cur.messages.length) chatEl.innerHTML = '';
     const umsg = { role: 'user', content, display: content.split('\n(Your plain-text')[0], ts: Date.now(), _dc: true };
     if (images.length) umsg.images = images;
@@ -246,7 +252,7 @@ async function dcWake(item) {
   }
 }
 // ---- scopes: what Jade may do in a Discord chat with anyone other than the person she works with ----
-const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_owner', 'web_search']), admin: new Set(['discord', 'discord_history', 'notify_owner', 'web_search']) };
+const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_owner', 'web_search', 'web_fetch']), admin: new Set(['discord', 'discord_history', 'notify_owner', 'web_search', 'web_fetch']) };
 function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' ? cur.dcScope : null; }
 function dcFilterTools(list) {
   const sc = dcScope(); let out = list;
@@ -287,8 +293,8 @@ function dcWhere(to, sc, here) {
   return out;
 }
 const DC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'edit', 'delete', 'guilds', 'channels', 'leave', 'kick', 'ban', 'unban', 'members',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state']),
 };
 async function discordTool(a) {
@@ -333,9 +339,9 @@ async function discordTool(a) {
     }
     case 'download': {
       const w = dcWhere(a.to, sc, here);
-      const d = dcJson(await dcCall('download_attachment', { ...w, message_id: String(a.message_id), index: +a.index || 0, max_mb: 25 }, { timeoutMs: 240000 }), null); if (!d?.base64) throw new Error('that message has no such attachment');
+      const d = dcJson(await dcCall('download_attachment', { ...w, message_id: String(a.message_id), index: +a.index || 0, max_mb: sc ? 8 : 25 }, { timeoutMs: 240000 }), null); if (!d?.base64) throw new Error('that message has no such attachment');
       const bytes = dcB64(d.base64);
-      const p = a.path ? vfs.norm(String(a.path), '/') : `/attachments/discord/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
+      const p = a.path && !sc ? vfs.norm(String(a.path), '/') : `/attachments/discord/${new Date().toISOString().slice(0, 10)}/${String(d.name || 'file').replace(/[^\w.\- ]+/g, '_')}`;
       vfs.write(p, bytes, { mkdirs: true });
       return `Saved ${d.name} (${fmtKB(bytes.length)}) to ${p}.${isImagePath(p) ? ` Show it with ![[${p}]].` : ''}`;
     }

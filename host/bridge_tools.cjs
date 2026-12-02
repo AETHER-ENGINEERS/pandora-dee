@@ -667,6 +667,6 @@ function createBridgeTools(opts) {
 }
 
 // the tools a turn for someone other than her person may use (the rest of hers stay out of reach)
-const OTHERS_TOOLS = new Set(['vector', 'discord', 'discord_history', 'notify_owner', 'vectiq', 'web_search', 'think']);
+const OTHERS_TOOLS = new Set(['vector', 'discord', 'discord_history', 'notify_owner', 'vectiq', 'web_search', 'web_fetch', 'wallet', 'think']); // web_fetch: the open internet only there (host/outside_only.cjs)
 
 module.exports = { createBridgeTools, roleOf, OTHERS_TOOLS, READ_TOOLS };

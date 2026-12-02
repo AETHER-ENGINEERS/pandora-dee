@@ -39,6 +39,38 @@ async function pdfText(bytes) {
   }
   return { pages: doc.numPages, text: pages.map((t, i) => `<!-- page ${i + 1} -->\n${t}`).join('\n\n') };
 }
+
+/* ---------- files people send her on Vector or Discord: what she can read of them, put into her turn ----------
+   Text and markdown (and code, data, logs) come in as their text; a PDF as its extracted text; a Mini App (.xdc) as its
+   name, its files and the start of its page, so she can look at it (and play it with xdc_join). Audio and anything
+   else are left as the [attachment] line. Capped, so one big file can't crowd out the conversation. */
+const SHARED_TEXT = /^(md|markdown|txt|text|json|jsonl|csv|tsv|log|ya?ml|toml|ini|cfg|conf|xml|html?|css|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|kt|c|h|cpp|hpp|cs|rb|php|sh|bash|ps1|bat|sql|lua|el|lisp|jl|tex|srt|vtt|org|rst|adoc|diff|patch)$/i;
+const SHARED_MAX_CHARS = 30000;
+function sharedKind(name, ext, type) {
+  const e = String(ext || String(name || '').split('.').pop() || '').toLowerCase();
+  if (SHARED_TEXT.test(e) || /^text\//i.test(type || '') || /json|xml|markdown/i.test(type || '')) return 'text';
+  if (e === 'pdf' || /pdf/i.test(type || '')) return 'pdf';
+  if (e === 'xdc') return 'xdc';
+  return null;
+}
+const sharedCap = (t) => (t.length > SHARED_MAX_CHARS ? t.slice(0, SHARED_MAX_CHARS) + `\n[… ${t.length - SHARED_MAX_CHARS} more characters not shown]` : t);
+async function sharedFileText(name, kind, bytes) {
+  const label = `--- ${name || 'file'} ---`;
+  if (kind === 'text') return `${label}\n${sharedCap(new TextDecoder().decode(bytes))}\n--- end of ${name || 'file'} ---`;
+  if (kind === 'pdf') {
+    const r = await pdfText(bytes);
+    return r.text.trim() ? `${label} (PDF, ${r.pages} pages, its text)\n${sharedCap(r.text)}\n--- end of ${name || 'file'} ---` : `${label} (PDF, ${r.pages} pages): no text layer (a scanned PDF).`;
+  }
+  if (kind === 'xdc') {
+    const files = await unzip(bytes); const names = Object.keys(files).sort();
+    const man = files['manifest.toml'] ? parseToml(new TextDecoder().decode(files['manifest.toml'])) : {};
+    const page = files['index.html'] ? new TextDecoder().decode(files['index.html']) : '';
+    return `${label} (a Mini App${man.name ? `: ${man.name}` : ''}, ${names.length} files)\nFiles: ${names.slice(0, 60).join(', ')}${names.length > 60 ? ` … and ${names.length - 60} more` : ''}` +
+      (page ? `\nindex.html (start):\n${page.slice(0, 6000)}${page.length > 6000 ? '\n[…]' : ''}` : '') + `\n--- end of ${name || 'file'} ---`;
+  }
+  return null;
+}
+Object.assign(window, { sharedKind, sharedFileText, zipStore }); // for the tests (tests/shared_files_test.mjs)
 async function addAttachments(files) {
   for (const f of files) {
     if (f.size > 25 * 1048576) { toast(`${esc(f.name)} is over 25 MB, so it was not attached.`, 'err'); continue; }

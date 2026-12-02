@@ -47,7 +47,7 @@ namespace PandoraDee.Desktop
             Content = all;
 
             Opened += async (_, __) => await Start();
-            Closing += (_, __) => { watching?.Cancel(); try { client?.ByeTools().Wait(1500); } catch { } };
+            Closing += (_, __) => { watching?.Cancel(); lending?.Cancel(); lending = null; try { client?.ByeTools().Wait(1500); } catch { } };
         }
 
         public void Say(string words) => status.Text = words ?? "";
@@ -67,6 +67,7 @@ namespace PandoraDee.Desktop
             ShowHer();
             await LoadChats(profile.ReopenLastChat ? profile.LastChat : null);
             Watch();
+            StartLending();
             await Snapshot();
         }
 

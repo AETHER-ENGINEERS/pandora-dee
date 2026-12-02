@@ -45,7 +45,12 @@ same `PandoraDee.Client` the Windows window uses, unchanged. It needs .NET 10. A
   - This device: where its key is kept, and **Forget this device** (unpair).
 - From outside the house's network or the tailnet, it shows her things and says they can't be changed from there.
 
-Not yet here (the Windows window has it): lending her this computer's tools (`desktop`).
+- **Her tools on this computer** (Settings → This window, off until turned on): while the window is open it lends her
+  `desktop`, as the Windows window does. A notification and putting text on the clipboard ask no one; seeing the screen,
+  the titles of its windows, reading the clipboard, opening a link and files they choose ask the person every time.
+  It uses what the system has: `notify-send`, `xdg-open`, `wmctrl` and a screenshot tool (`grim`, `gnome-screenshot`,
+  `spectacle`, `scrot` or ImageMagick's `import`) on Linux; `osascript`, `open` and `screencapture` on macOS (which asks
+  for Screen Recording and Accessibility permission the first time). Without one, the action says what to install.
 
 ## One window per resident
 

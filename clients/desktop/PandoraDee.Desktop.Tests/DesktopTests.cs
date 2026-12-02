@@ -48,11 +48,12 @@ public class DesktopTests : IDisposable
         Assert.Equal("fae", Profile.Clean(" Fae "));
         Assert.Equal("noe-2", Profile.Clean("noe/2"));
         Assert.Equal("default", Profile.Clean("///"));
-        var a = Profile.Load("fae"); a.Host = "http://host.test:8741"; a.ResidentName = "Fae (test)"; a.TextSize = 17; a.EnterSends = false; a.Save();
+        var a = Profile.Load("fae"); a.Host = "http://host.test:8741"; a.ResidentName = "Fae (test)"; a.TextSize = 17; a.EnterSends = false; a.LendDesktop = true; a.Save();
         var b = Profile.Load("noe"); b.Host = "http://host.test:8742"; b.Resident = "noe"; b.Save();
         var a2 = Profile.Load("fae");
         Assert.Equal(("http://host.test:8741", "Fae (test)", 17.0, false), (a2.Host, a2.ResidentName, a2.TextSize, a2.EnterSends));
         Assert.Equal("noe", Profile.Load("noe").Resident);
+        Assert.True(a2.LendDesktop); Assert.False(Profile.Load("noe").LendDesktop); // lending her this computer's tools: off until turned on, per profile
         Assert.Equal(new[] { "fae", "noe" }, Profile.All().ToArray());
         Assert.StartsWith(dir, a2.Dir);
     }

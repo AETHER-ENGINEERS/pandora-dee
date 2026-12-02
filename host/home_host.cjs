@@ -45,6 +45,8 @@ const { createTemplates } = require('./templates.cjs');
 const { createNotesImport, MAX_ALL: NOTES_IMPORT_MAX } = require('./notes_import.cjs');
 const { createAttach } = require('./attach.cjs');
 const { createHerTools } = require('./her_tools.cjs');
+const { createModelRouter } = require('./model_router.cjs');
+const { createEmbeddings } = require('./embeddings.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
 const { programBridge } = require('./bridge_programs.cjs');
 const { createPeople } = require('./people.cjs');
@@ -63,6 +65,17 @@ const IMPORT_MAX = 1024 * 1048576;   // a backup file, whole (a big vault with i
 // her Atelier's settings that the host uses, as a window may change them: each with its default (as her Atelier's) and
 // its check (→ the value to keep, or undefined)
 const bool = (v) => (typeof v === 'boolean' ? v : undefined);
+// her router's list: up to 20 entries, each { prov, model, note } of short texts (model needed)
+const routerList = (v) => {
+  if (!Array.isArray(v) || v.length > 20) return undefined;
+  const out = [];
+  for (const o of v) {
+    if (!o || typeof o !== 'object') return undefined;
+    const e = {}; for (const k of ['prov', 'model', 'note']) { const x = o[k] === undefined ? '' : o[k]; if (typeof x !== 'string' || x.length > (k === 'note' ? 300 : 100)) return undefined; e[k] = x.trim(); }
+    if (!e.model) return undefined; out.push(e);
+  }
+  return out;
+};
 const HER_SETTINGS = {
   journalOn: { dflt: false, check: bool, says: 'true or false' },
   storyOn: { dflt: false, check: bool, says: 'true or false' },
@@ -78,6 +91,14 @@ const HER_SETTINGS = {
   lispOn: { dflt: false, check: bool, says: 'true or false' },
   autonomyOn: { dflt: false, check: bool, says: 'true or false' },
   vaultLociOn: { dflt: false, check: bool, says: 'true or false' },
+  // her model router (Jade Vault 2.23, host/model_router.cjs): off until switched on; her list is "provider | model |
+  // note" entries; her decision model is her router decider, else her Ollaya model
+  routerOn: { dflt: false, check: bool, says: 'true or false' },
+  routerModels: { dflt: [], check: routerList, says: 'a list of up to 20 { prov, model, note }, each a short text' },
+  routerDecider: { dflt: '', check: (v) => (typeof v === 'string' && /^[A-Za-z0-9._:/-]{0,100}$/.test(v.trim()) ? v.trim() : undefined), says: 'a model’s name, or empty for her Ollaya model' },
+  routerMin: { dflt: 0, check: (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : undefined), says: 'a number from 0 to 1' },
+  ollayaModel: { dflt: '', check: (v) => (typeof v === 'string' && /^[A-Za-z0-9._:/-]{0,100}$/.test(v.trim()) ? v.trim() : undefined), says: 'a model’s name, like laya' },
+  ollayaHost: { dflt: '', check: (v) => { if (v === '') return ''; try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/+$/, '') : undefined; } catch { return undefined; } }, says: 'an http or https address, or empty for http://localhost:11435' },
 };
 const WRITES = new Set(['put', 'mkdir', 'del', 'move', 'touch', 'clear', 'useShared']);
 
@@ -519,6 +540,17 @@ function createResident(opts, shared) {
       }
       // her Atelier's settings that the host itself uses, for her windows: read anywhere, changed from home, one key at a
       // time and checked (the rest of her settings are left as they are)
+      // her model router: whether it's ready, her list as it's read, and "Test routing" (which model it would pick for a
+      // message; no model is asked to answer)
+      if (p === '/host/her/router') {
+        if (!modelRouter) return send(res, 404, { error: 'Her model router isn’t on this host (no Atelier page or module).' });
+        if (req.method === 'GET') return send(res, 200, { ready: modelRouter.ready(), options: modelRouter.options(), from: modelRouter.from });
+        if (req.method === 'POST') {
+          let b; try { b = JSON.parse(await readBody(req, 16384) || '{}'); } catch { return send(res, 400, { error: 'A JSON object, with a message.' }); }
+          return send(res, 200, await modelRouter.test(b && typeof b.message === 'string' ? b.message : ''));
+        }
+        return send(res, 405, { error: 'Not that way.' });
+      }
       if (p === '/host/her/settings') {
         const cur = () => state.lsAll().values.settings || {};
         const view = () => { const v = cur(); return Object.fromEntries(Object.keys(HER_SETTINGS).map((k) => [k, k in v ? v[k] : HER_SETTINGS[k].dflt])); };
@@ -803,6 +835,13 @@ function createResident(opts, shared) {
   const showers = new Set();
   const people = createPeople({ root, settings: () => state.lsAll().values.settings || {} });
   let atelier = null; // her Atelier's newest tools (made below, once her loop is)
+  // her model router: her Atelier's own code, choosing among the host's providers (host/model_router.cjs)
+  const modelRouter = createModelRouter({
+    page: pageOf || undefined, settings: () => state.lsAll().values.settings || {},
+    providers: () => (models.state().providers || {}),
+    main: () => { const l = models.chain('chat')[0] || {}; return { provider: l.provider, model: l.model }; },
+    ollayaKey: () => models.keyOf('ollaya'), fetch: opts.fetch, log: event, trace,
+  });
   const loop = createLoop({
     // her device tools: offered by the devices that visit now (host/devices.cjs), each call going to one that has it
     devices: () => visiting.defs().map((def) => ({ def, run: (a, ctx) => visiting.call(def.function.name, a, ctx) })),
@@ -831,6 +870,7 @@ function createResident(opts, shared) {
     secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },
     fleet: () => { const f = state.lsAll().values.jadeFleet; return f && typeof f === 'object' ? f : null; },
     context: () => { const st = state.lsAll().values.settings || {}; const ro = (models.state().roles || {}).chat || {}; return { numCtx: ro.numCtx || (models.state().options || {}).numCtx || st.numCtx, compactPct: st.compactPct, compactKeep: st.compactKeep, compactAuto: st.compactAuto }; },
+    modelRouter,
   });
   // her playbooks and rituals: the engines her Atelier runs, on the host (host/engines.cjs)
   const secretsNow = () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } };
@@ -1086,6 +1126,16 @@ function createResident(opts, shared) {
   });
   if (atelier) loop.addTools(atelier.tools);
   // more of her Atelier's tools (host/her_tools.cjs): searching the web, her schedules, her task list
+  // her embeddings tool: her own collections in sqlite-vec, the same index file her Atelier keeps (host/embeddings.cjs)
+  const embeddings = createEmbeddings({
+    root, notes: loop.notes, page: pageOf || undefined, settings: () => state.lsAll().values.settings || {},
+    secrets: () => { try { return JSON.parse(fs.readFileSync(path.join(stateDir, 'atelier-secrets.json'), 'utf8')); } catch { return {}; } },
+    isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
+    mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
+      : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
+    fetch: opts.fetch, log: event,
+  });
+  if (embeddings) loop.addTools([{ def: embeddings.def, run: (a) => embeddings.run(a) }]);
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));
   // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
   // go-ahead, and every admin action goes in the host's admin log (host/bridge_tools.cjs)

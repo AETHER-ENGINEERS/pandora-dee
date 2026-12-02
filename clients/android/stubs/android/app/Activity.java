@@ -11,5 +11,6 @@ public class Activity extends android.content.Context {
     public void setTitle(CharSequence t) {}
     public void finish() {}
     public void startActivityForResult(android.content.Intent i, int code) {}
+    public void startActivity(android.content.Intent i) {}
     protected void onActivityResult(int code, int result, android.content.Intent data) {}
 }

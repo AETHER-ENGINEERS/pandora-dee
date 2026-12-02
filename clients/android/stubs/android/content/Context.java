@@ -7,4 +7,5 @@ public abstract class Context {
     public android.content.res.AssetManager getAssets() { throw new RuntimeException("stub"); }
     public ContentResolver getContentResolver() { throw new RuntimeException("stub"); }
     public Object getSystemService(String name) { throw new RuntimeException("stub"); }
+    public abstract void startActivity(Intent intent);
 }

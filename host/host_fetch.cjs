@@ -10,7 +10,7 @@
 // Secrets her Atelier fills into a request ({{NAME}}) stay its business: the host only carries the request.
 
 'use strict';
-const { fetchOutside } = require('./outside_only.cjs');
+const { fetchOutside, checkOutside } = require('./outside_only.cjs');
 
 const MAX_BYTES = 25 * 1048576;
 
@@ -26,6 +26,7 @@ const tool = {
       body: { type: 'string', description: 'request body (POST, PUT, PATCH)' },
       redirect: { type: 'string', enum: ['follow', 'manual'], description: 'follow redirects (default) or hand them back' },
       outside_only: { type: 'boolean', description: 'only the open internet (set for links in someone else\'s chat)' },
+      render: { type: 'boolean', description: "read the page in your host's own browser, with its JavaScript (for app pages that come back empty); needs the host's browser on" },
       timeout: { type: 'number', description: 'seconds, up to 120 (default 60)' },
     },
     required: ['url'],
@@ -49,4 +50,26 @@ async function hostFetch(a = {}, { fetch: fetchFn = globalThis.fetch } = {}) {
   return { status: r.status, statusText: r.statusText || '', url: r.url || u.href, headers: out, base64: buf.subarray(0, MAX_BYTES).toString('base64'), truncated: buf.length > MAX_BYTES };
 }
 
-module.exports = { hostFetch, tool };
+/**
+ * A page that needs JavaScript (an app shell, like gitworkshop.dev), read in her host's own browser (host/browser.cjs):
+ * opened, given a few seconds for its scripts, and read as text. Only while the keeper has her host's browser on;
+ * for someone else's chat, the open internet only, as above. → the same shape as hostFetch, with rendered: true.
+ */
+async function renderPage(a = {}, { browser, on }) {
+  let u; try { u = new URL(String(a.url || '')); } catch { throw new Error('That is not an address.'); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('Only http and https.');
+  if (!on()) throw new Error("This page needs JavaScript, and your host's browser is off (the keeper turns it on in the Harbor), so it can't be read rendered.");
+  if (a.outside_only) await checkOutside(u.href);
+  await browser.tool({ action: 'open', url: u.href });
+  await browser.tool({ action: 'wait', seconds: Math.min(Math.max(Number(a.wait) || 4, 1), 15) });
+  const text = String(await browser.tool({ action: 'read', max: 60000 }));
+  return { status: 200, statusText: 'OK', url: u.href, headers: { 'content-type': 'text/plain; charset=utf-8', 'x-rendered': 'host-browser' }, base64: Buffer.from(text).toString('base64'), truncated: false, rendered: true };
+}
+
+/** Text that looks like an app shell rather than a page: almost nothing there, or asking for JavaScript. */
+function looksLikeShell(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  return t.length < 400 || (t.length < 4000 && /enable javascript|requires javascript|you need to enable|javascript is (disabled|required)|<noscript|loading\s*(\.\.\.|…)/i.test(t));
+}
+
+module.exports = { hostFetch, renderPage, looksLikeShell, tool };

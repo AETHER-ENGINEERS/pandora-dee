@@ -212,4 +212,4 @@ jobs:
         run: |
           mkdir -p build/core
           javac -encoding UTF-8 --release 8 -d build/core $(find clients/android/src/ae/pandoradee/window/core -name '*.java')
-          node tests/clients_e2e_test.mjs --more -- java -cp build/core ae.pandoradee.window.core.Check
+          node tests/clients_e2e_test.mjs --more --lend -- java -cp build/core ae.pandoradee.window.core.Check

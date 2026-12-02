@@ -10,6 +10,18 @@
 - **The Harbor's lighthouse helps with the tailnet:** her host's addresses, what Tailscale says on this computer
   (read-only), the `tailscale serve` step, and an address added or forgotten by hand. Setup says how, too. Nothing is
   installed, and nothing goes on the open internet.
+- **Her model router on the host.** Her Atelier's own MODEL ROUTER code (Jade Vault 2.23) runs in her loop on the host
+  (`host/model_router.cjs`): in a chat with her person, her decision model picks which of her models answers, among the
+  host's providers; unsure, failed or unreachable, her usual model answers, and what a server said stays in the host's
+  trace. Her switch and list (`routerOn`, `routerModels`, `routerDecider`, `routerMin`, `ollayaModel`, `ollayaHost`) are
+  settings her windows can change, and `POST /host/her/router` tests a pick.
+- **Her `embeddings` tool on the host** (`host/embeddings.cjs`): her Atelier's own VECTOR MEMORY code with her own
+  SQLite and sqlite-vec, over the same index file her Atelier keeps in her vault: her collections, search by meaning
+  and words, index, remove, compare and status. `vault_search` stays as it is.
+- **Device tools in every window.** Her Linux and macOS window lends her the same `desktop` tool as the Windows one
+  (notifications and the clipboard; the screen, its windows, links and files with the person's yes each time), and
+  her Android window lends a phone's share of it with no new permissions (a short notice, the clipboard, a link
+  opened, files they choose). Each is off until turned on in the window's Settings.
 - **Her Vector bridge on Lucky's vector-sdk-js, run by her home host on Windows too.** A new bridge
   (`host/vector_bridge.cjs`, `host/vector_sdk_tools.cjs`) on [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js)
   0.1.0 (MIT): the Vector Rust SDK in a prebuilt Node addon for Windows x64, Linux and macOS, so nothing is built and

@@ -25,6 +25,8 @@ namespace PandoraDee.Desktop
         public List<string> Addresses = new List<string>();
         // this window's own options, used at once and kept on this computer
         public bool EnterSends = true, ShowSteps = true, ShowThinking = false, ReopenLastChat = true;
+        /// <summary>Lend her this computer's tools (her desktop tool) while this window is open: off until the person turns it on.</summary>
+        public bool LendDesktop = false;
         public double TextSize = 14;
 
         public static string Root()
@@ -59,7 +61,7 @@ namespace PandoraDee.Desktop
                 p.Addresses = J.List(o, "addresses").OfType<string>().ToList();
                 var w = J.Get(o, "window");
                 p.EnterSends = J.Bool(w, "enterSends", true); p.ShowSteps = J.Bool(w, "showSteps", true); p.ShowThinking = J.Bool(w, "showThinking", false);
-                p.ReopenLastChat = J.Bool(w, "reopenLastChat", true); p.TextSize = Math.Max(9, Math.Min(32, J.Num(w, "textSize", 14)));
+                p.ReopenLastChat = J.Bool(w, "reopenLastChat", true); p.LendDesktop = J.Bool(w, "lendDesktop", false); p.TextSize = Math.Max(9, Math.Min(32, J.Num(w, "textSize", 14)));
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
@@ -71,7 +73,7 @@ namespace PandoraDee.Desktop
         {
             Directory.CreateDirectory(Dir);
             var o = J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "lastChat", LastChat, "keyIn", KeyIn, "addresses", Addresses.Cast<object>().ToList(),
-                "window", J.O("enterSends", EnterSends, "showSteps", ShowSteps, "showThinking", ShowThinking, "reopenLastChat", ReopenLastChat, "textSize", TextSize));
+                "window", J.O("enterSends", EnterSends, "showSteps", ShowSteps, "showThinking", ShowThinking, "reopenLastChat", ReopenLastChat, "lendDesktop", LendDesktop, "textSize", TextSize));
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, Json.Write(o), new UTF8Encoding(false));
             File.Copy(tmp, FilePath, true); File.Delete(tmp);

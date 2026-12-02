@@ -7,6 +7,9 @@
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --chat <id> --branch <upto>
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --settings [--set <key>=<true|false|text>]
 //   … --address <url> adds an address of her host by hand (kept once learned); the output says which one was used
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --lend [--yes] [--give <path>] --say <text> --check
+//       (lends her the phone's desktop tool while the turn runs, with stand-in hands: --yes says yes when asked, --give
+//       is the file the person "picks"; what the hands did is printed as "lent": [...])
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --unpair
 //   java -cp <classes> ae.pandoradee.window.core.Check --find
 // Profiles go in PANDORA_DEE_CONFIG (default ./profiles): profile.json, and the key in a file only this account reads.
@@ -18,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class Check {
     static String[] args;
@@ -106,10 +110,39 @@ public final class Check {
             try { while ((n = in.read(b)) > 0) out.write(b, 0, n); } finally { in.close(); }
             files.add(Json.o("name", f.getName(), "type", "text/plain", "data", java.util.Base64.getEncoder().encodeToString(out.toByteArray())));
         }
-        HostApi.Turn t = api.follow(opt("edit") != null ? api.edit(opt("chat"), Integer.parseInt(opt("edit")), text) : api.say(text, opt("chat"), files));
+        // her phone's tools, lent while the turn runs, with stand-in hands
+        final AtomicBoolean lendStop = new AtomicBoolean(false); final java.util.List<Object> lent = new java.util.ArrayList<Object>();
+        Thread lender = null;
+        if (flag("lend")) {
+            final HostApi la = new HostApi(api.base, api.resident, api.token);
+            final java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1);
+            final boolean yes = flag("yes"); final String give = opt("give"); final String[] clip = { "" };
+            final DeviceTools.Hands hands = new DeviceTools.Hands() {
+                public boolean ask(String what) { synchronized (lent) { lent.add("asked: " + what.split("\n")[0] + (yes ? " (yes)" : " (no)")); } return yes; }
+                public void notice(String title, String body) { synchronized (lent) { lent.add("notice: " + title + " / " + body); } }
+                public boolean clipboardWrite(String t) { clip[0] = t; synchronized (lent) { lent.add("clipboard: " + t); } return true; }
+                public String clipboardRead() { return clip[0]; }
+                public boolean open(String url) { synchronized (lent) { lent.add("opened: " + url); } return true; }
+                public java.util.List<Object> pickFiles(String prompt) {
+                    java.util.List<Object> out = new java.util.ArrayList<Object>();
+                    if (give == null) return out;
+                    try { File f = new File(give); out.add(Json.o("name", f.getName(), "type", "text/plain", "data", java.util.Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(f.toPath())))); } catch (IOException e) { /* none */ }
+                    return out;
+                }
+            };
+            lender = new Thread(new Runnable() { public void run() { DeviceTools.lend(la, hands, "Her", lendStop, new Runnable() { public void run() { up.countDown(); } }); } });
+            lender.setDaemon(true); lender.start();
+            up.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        HostApi.Turn t;
+        try { t = api.follow(opt("edit") != null ? api.edit(opt("chat"), Integer.parseInt(opt("edit")), text) : api.say(text, opt("chat"), files)); }
+        finally { lendStop.set(true); }
+        if (lender != null) lender.join(30000);
         Map<String, Object> chat = api.chat(t.chat);
         List<Object> msgs = Json.list(chat, "messages");
-        System.out.println(Json.write(Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size(), "address", api.base, "addresses", new java.util.ArrayList<Object>(api.addresses))));
+        Map<String, Object> said = Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size(), "address", api.base, "addresses", new java.util.ArrayList<Object>(api.addresses));
+        if (flag("lend")) synchronized (lent) { said.put("lent", lent); }
+        System.out.println(Json.write(said));
         return "done".equals(t.state) ? 0 : 4;
     }
 }

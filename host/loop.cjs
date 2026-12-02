@@ -71,8 +71,17 @@ const TOOLS = [
  *         context() → { numCtx, compactPct, compactKeep, compactAuto },
  *         devices() → [{ def, run(args) }]: her device tools, as the devices that visit now offer them (host/devices.cjs),
  *         settings() → her settings, secrets() → her key file, stateDir (vault_search's index), fleet() → her fleet, if joined,
+ *         modelRouter (host/model_router.cjs): her router, which picks the model for a turn in a chat with her person,
  *         show({ path, mode }) → how many windows were shown it (open_note) }
  */
+/** What a turn says about her router's pick: which model answered, and why (never what a server said). */
+function routedView(pick, r) {
+  if (pick.fallback) return { model: 'usual', why: pick.fallback };
+  const answered = r && r.provider ? { provider: r.provider, model: r.model } : {};
+  const got = !answered.provider || (answered.provider === pick.provider && answered.model === pick.model);
+  return { provider: pick.provider, model: pick.model, note: pick.note, conf: pick.conf, ...(pick.main ? { usual: true } : {}), ...(got ? {} : { model: 'usual', why: 'unreachable', picked: pick.model }) };
+}
+
 function createLoop(opts) {
   const root = path.resolve(opts.root);
   const trace = opts.trace || (() => {}), log = opts.log || (() => {});
@@ -383,6 +392,13 @@ function createLoop(opts) {
     // a chat through her bridges always has its channel's tools
     const must = scope ? ['vector', 'discord', 'discord_history', 'notify_owner'] : [];
     const used = [];
+    // her model router (as her Atelier's): in a chat with her person, her decision model picks which of her models
+    // answers this turn; unsure, failed or off, her usual model answers (host/model_router.cjs)
+    let routed = null;
+    if (opts.modelRouter && role === 'chat' && !others && depth === 0) {
+      try { routed = await opts.modelRouter.route({ messages, why }); } catch { routed = null; }
+    }
+    const prefer = routed && !routed.fallback && !routed.main ? { provider: routed.provider, model: routed.model } : null;
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       if (stopped()) return { content: '', rounds: round - 1, tools: used, stopped: true };
       const every = [...own, ...hostTools.map((t) => t.def), ...extraOn().map((t) => t.def), ...deviceTools().map((t) => t.def), ...(cmDef ? [cmDef] : []), ...resDefs, ...[...direct, ...loaded.values()].map((t) => opts.mcp.def(t))];
@@ -394,7 +410,7 @@ function createLoop(opts) {
       let fit = ctxg.fit(msgs, tools, role); if (fit.trimmed) log('loop.ctx.trimmed', { why, est: fit.est, limit: fit.lim });
       let r;
       for (let tries = 0; ; tries++) {
-        try { r = await opts.chat(role, { messages: fit.msgs, tools }); break; }
+        try { r = await opts.chat(role, { messages: fit.msgs, tools, ...(prefer ? { prefer } : {}) }); break; }
         catch (e) {
           // a server that says the prompt is too long: learn its limit, trim, and try again (what it said stays here)
           const said = ((e && e.all) || [String((e && e.message) || e)]).find(ctxg.isCtxError);
@@ -404,7 +420,7 @@ function createLoop(opts) {
         }
       }
       const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
-      if (!calls.length) return { content: r.content, rounds: round, tools: used };
+      if (!calls.length) return { content: r.content, rounds: round, tools: used, ...(routed ? { routed: routedView(routed, r) } : {}) };
       msgs.push({ role: 'assistant', content: r.content || '', tool_calls: calls });
       step({ role: 'assistant', content: r.content || '', tool_calls: calls });
       for (const c of calls) {

@@ -17,7 +17,7 @@ never go to her. Pandora wants her back on Discord and Vector, and so does the p
 
 ### What Jade Vault has that pandora-dee doesn't yet (2.23.0 to 2.29.0; pandora-dee took in everything to 2.22.1)
 
-- [x] **Model router** (2.23.0): before each message, the decision model picks which of her models answers. In her Atelier, off until switched on (Config → Decision models → Model router); it works with her fallback models. On the host her jobs each have their own model, so the router there is still to come.
+- [x] **Model router** (2.23.0): before each message, the decision model picks which of her models answers. In her Atelier, off until switched on (Config → Decision models → Model router); it works with her fallback models. On the host too (host/model_router.cjs): her Atelier's own router code picks among the host's providers for a turn in a chat with her person, with her own switch and list (`routerOn`, `routerModels`, `routerDecider`, `routerMin`); unsure, failed or unreachable, her usual model answers. Her other jobs, and other people's chats, keep their own models.
 - [x] **Ratings in trajectory exports** (2.23.1), off until switched on. The fix for Vector and Discord showing "Not connected" was already hers (her own, the same in substance), and LiteRT now comes from the repository.
 - [x] **Vault Loci** (2.24.0): the vault as a memory-palace map, a built-in webxdc app you and she walk together, with a chat box inside it; and the fix for a webxdc app losing an update. In her Atelier, off until switched on, and the map is hers: an Atelier room painted for her, her name and her purple (app/tools/pandora_loci.mjs). On the host, the app goes on her apps' table when switched on, for every window of hers, and `vault_map` walks the map open on one of them (host/atelier_tools.cjs).
 - [x] **The knowledge graph** (2.25.0): facts, rules and constraints, a Datalog reasoner in Rust/WebAssembly that proves, contradicts or says unknown, and the `knowledge` tool for checking her own answers. Facts she adds wait for the person's confirmation. In her Atelier, off until switched on; her files in /Pandora/Knowledge. On the host too, with the same reasoner (host/atelier_tools.cjs).
@@ -28,8 +28,8 @@ never go to her. Pandora wants her back on Discord and Vector, and so does the p
 
 Each came to Pandora in her own words, as earlier versions did. On the host, the tools among them (`knowledge`,
 `lisp`, `gantt`, `sched`, `vault_map`) are in her loop too, each off until her own switch for it is on: her Atelier's
-code for them, from her built page, over her real files (host/atelier_tools.cjs). The model router is still to come
-there (her jobs each have their own model).
+code for them, from her built page, over her real files (host/atelier_tools.cjs). Her model router is there too
+(host/model_router.cjs).
 
 ### Jade on the host
 
@@ -105,7 +105,7 @@ marketplace's JSON modules are a format an assistant can write.
 - [x] **memory**: saves, searches (her journal too), forgets and lists (`read`/`append` still work).
 - [x] **notes_search**: ranks by name and text, finds `#tags`, and gives a vault overview on an empty query.
 
-Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs). Her Atelier's `embeddings` tool (her own collections in sqlite-vec) is still to come.
+Memory search by meaning: `vault_search` with `kind: memory` (host/meaning.cjs). - [x] **embeddings**: her Atelier's own tool on the host (host/embeddings.cjs): her collections in sqlite-vec, with search (meaning and words, fused), add, index, remove, compare and status, over the same index file her Atelier keeps in her vault (`/Pandora/.index/vectors.db`), with her own SQLite build. `vault_search` stays beside it.
 
 ## Around her tools
 
@@ -127,7 +127,7 @@ from this list is missing now:
 
 - [x] editing and branching chats: edit and ask again, retry, branch from any message, rename, delete (host/home_host.cjs; the window's chat).
 - [x] her vault: browsing, reading, searching, editing and making notes (host/vault_api.cjs; the window's Vault view), and `open_note` from her;
-- [x] device tools on Windows: `desktop` (a notification, the clipboard, and with the person's yes each time the screen, its windows, a link opened, files they choose), lent from the window's Settings while it's open (host/devices.cjs; the window's MainWindow.Desktop.cs).
+- [x] device tools in every window: `desktop` (a notification, the clipboard, and with the person's yes each time the screen, its windows, a link opened, files they choose), lent from the window's Settings while it's open (host/devices.cjs; the window's MainWindow.Desktop.cs). The same on Linux and macOS (the system's own notify-send, xdg-open, wmctrl and a screenshot tool; osascript, open and screencapture), and on Android without new permissions: a short notice, the clipboard, a link opened and files they choose (clients/android DeviceTools.java); a phone's screen stays her Android app's own `screen` tool.
 - [x] settings in the window itself: her switches, her models (to read), the settings of hers the host uses, and the window's own options (host/home_host.cjs `/host/her/settings`; the window's Settings). Her models and keys stay in the Harbor.
 - [x] attachments: pictures and files into a message, saved in her vault, text read and pictures shown to her (host/attach.cjs; the window's 📎, paste and drop). Still to come: shrinking big pictures and reading PDFs on the host (her Atelier does both in a browser).
 
@@ -146,12 +146,12 @@ from this list is missing now:
   view), one app per resident (`build-apk.sh --resident <id> --name <her name>`: its own package, named after her, so
   one install never replaces another). It pairs, shows her chats live, talks with her, and can stop, ask again, rename
   and delete. It also has her vault and her switches, and since 2.30.1 editing and branching from a message,
-  attachments, her models and her settings. Still to come there: the phone's own tools.
+  attachments, her models and her settings. It lends her its own tools too (Settings, off until turned on).
 - [x] Linux and macOS clients, and Setup for them (`clients/desktop`): her window (Avalonia, no web view), with the same
   chats, vault and settings as the Windows window. Its key is kept in the keychain, or the keyring. `setup.sh` installs
   her host (a systemd user service or a LaunchAgent), her window (per resident: its own launcher and menu entry, or
   its own app), or both, and pairs the window itself. Since 2.30.1 it also pastes pictures and files,
-  draws her words from Markdown, and Setup brings a backup in. Still to come there: lending her the computer's tools.
+  draws her words from Markdown, and Setup brings a backup in. It lends her the computer's tools too (Settings, off until turned on).
 
 Both clients pair and talk with a real host in CI (`tests/clients_e2e_test.mjs`). Neither has been run yet on a real
 Linux desktop, Mac or phone.

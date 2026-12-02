@@ -76,7 +76,20 @@ namespace PandoraDee.Window
             EmbedModel.Text = Her("embedModel") as string ?? "";
             EmbedHost.Text = Her("embedHost") as string ?? "";
             Pick(Engine, Her("engine") as string ?? "auto");
+            RouterOn.IsChecked = Her("routerOn") as bool? == true;
+            RouterModels.Text = RouterText(Her("routerModels"));
+            RouterDecider.Text = Her("routerDecider") as string ?? "";
         }
+        /// <summary>Her router's list as she writes it in her Atelier: "provider | model | note", one a line.</summary>
+        static string RouterText(object list) => list is IEnumerable<object> l
+            ? string.Join("\r\n", l.OfType<Dictionary<string, object>>().Select(o => string.Join(" | ", new[] { "prov", "model", "note" }.Select(k => o.TryGetValue(k, out var v) ? Convert.ToString(v) : "")).TrimStart(' ', '|')))
+            : "";
+        static List<object> RouterList(string text) => (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).Select(l =>
+        {
+            var p = l.Split('|').Select(x => x.Trim()).ToList();
+            return (object)(p.Count >= 3 ? new Dictionary<string, object> { ["prov"] = p[0], ["model"] = p[1], ["note"] = string.Join(" | ", p.Skip(2)) }
+                : new Dictionary<string, object> { ["prov"] = "", ["model"] = p[0], ["note"] = p.Count > 1 ? p[1] : "" });
+        }).Take(20).ToList();
         async void SaveHerSettings_Click(object sender, RoutedEventArgs e)
         {
             SettingsNote.Text = "";
@@ -86,7 +99,10 @@ namespace PandoraDee.Window
                 ["journalOn"] = JournalOn.IsChecked == true, ["storyOn"] = StoryOn.IsChecked == true, ["compactAuto"] = CompactAuto.IsChecked == true, ["compactPct"] = pct,
                 ["toolRouter"] = (string)((ComboBoxItem)ToolRouter.SelectedItem)?.Tag ?? "off", ["embedOn"] = EmbedOn.IsChecked == true,
                 ["embedModel"] = EmbedModel.Text.Trim(), ["embedHost"] = EmbedHost.Text.Trim(), ["engine"] = (string)((ComboBoxItem)Engine.SelectedItem)?.Tag ?? "auto",
+                ["routerOn"] = RouterOn.IsChecked == true, ["routerDecider"] = RouterDecider.Text.Trim(),
             };
+            var list = RouterList(RouterModels.Text);
+            if (RouterText(list) != RouterText(Her("routerModels"))) want["routerModels"] = list;
             // only what changed: what another device changed meanwhile is left as it is
             var patch = want.Where(kv => !Same(Her(kv.Key), kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value);
             if (patch.Count == 0) { SettingsNote.Text = "Nothing changed."; return; }

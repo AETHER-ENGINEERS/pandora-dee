@@ -46,9 +46,12 @@ app can share one release key: different packages never replace each other.
   shows which one is in use. Getting Started's "Her app away from home" says how to put her host on your tailnet.
 - **Settings:** her switches on the host (each saying why it's off), turning back on what the host turned off, her
   models job by job (changed in the Harbor), trying her model again, her settings the host uses (her journal,
-  Storybook, search by meaning, making long chats fit, her newest tools, the tool router), and unpairing.
-
-Not yet here: the phone's own tools for her loop.
+  Storybook, search by meaning, making long chats fit, her newest tools, the tool router, her model router), and unpairing.
+- **Her tools on this phone** (Settings, off until turned on): while the window is open it lends her `desktop`, with
+  what a phone can do without any new permission: a short notice on the screen and text put on the clipboard (asking
+  no one), and with the person's yes each time, reading the clipboard, opening a link and files they choose (kept in
+  her vault). The phone's screen stays her Android app's own `screen` tool. `Check --lend` runs the same code with
+  stand-in hands (tests/clients_e2e_test.mjs `--lend`).
 
 ## The core, on a plain JVM
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Start Pandora Dee's home host. See host/README.md.
-//   node host/main.cjs --root <home folder> [--state <folder>] [--port 8741] [--lan | --listen <address>]
+//   node host/main.cjs --root <home folder> [--state <folder>] [--port 8741] [--lan | --listen <address>[,<address>…]]
+//                      [--address <url>[,<url>…] (her host's own named addresses, like Tailscale Serve's HTTPS one)]
 //                      [--page dist/pandora-dee.html] [--shell <program>] [--nap-grace <seconds, default 60>]
 //                      [--brain client|host (default: the settings page's choice)] [--trust <range>,<range>…]
 //                      [--id <her id, default home>] [--name <her name>] [--homes <folder for new residents>]
@@ -24,7 +25,13 @@ const flag = (name) => args.includes('--' + name);
 const root = opt('root') || process.env.PANDORA_HOME;
 if (!root) { console.error('Say which folder is her home: --root <folder> (or PANDORA_HOME).'); process.exit(2); }
 const port = Number(opt('port') || 8741);
-const listen = opt('listen') || (flag('lan') ? '0.0.0.0' : '127.0.0.1');
+// --listen takes one address or several (home's and the tailnet's, say), each optionally with its own port for the
+// first resident (address:port, [v6]:port); the first one is where everything else listens too
+const listens = (opt('listen') || (flag('lan') ? '0.0.0.0' : '127.0.0.1')).split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+  const m = /^\[([^\]]+)\](?::(\d+))?$/.exec(s) || (/^[^:]+:\d+$/.test(s) ? /^([^:]+):(\d+)$/.exec(s) : null);
+  return m ? { address: m[1], port: m[2] ? Number(m[2]) : null } : { address: s, port: null };
+});
+const listen = listens[0].address;
 
 const host = createHomeHost({
   root,
@@ -97,7 +104,17 @@ if (!flag('no-find')) {
   });
 }
 
-host.server.listen(port, listen, () => {
+// the person's own named addresses (Tailscale Serve's HTTPS address, say): kept with the host, listed to paired devices
+for (const u of (opt('address') || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+  try { host.named.add(u); } catch (e) { console.log(`  --address ${u}: ${e.message}`); }
+}
+// the further addresses: each resident's server listens there too (the first resident at its own port, if one is given)
+for (const l of listens.slice(1)) {
+  host.listenAlso(host.id, l.port || port, l.address, () => {});
+  if (!l.port) for (const r of host.residents().filter((x) => !x.first && x.port && !host.resident(x.id).remote)) host.listenAlso(r.id, r.port, l.address, () => {});
+}
+
+host.server.listen(listens[0].port || port, listen, () => {
   console.log(`Pandora Dee's home host ${host.VERSION}`);
   console.log(`  home:   ${host.root}`);
   console.log(`  shell:  ${host.shell}`);
@@ -107,10 +124,9 @@ host.server.listen(port, listen, () => {
   if (host.residents().length > 1) console.log(`  residents: ${host.residents().map((r) => `${r.name} (${r.id})`).join(', ')}`);
   console.log(`  harbor: http://127.0.0.1:${port}/host/harbor   (the host's own page for everything typed here: open it on this computer)`);
   console.log(`  bridges: ${firstRun.own.length ? firstRun.own.map((l) => l.name).join(', ') : 'none set up yet'}   settings: http://${listen === '0.0.0.0' ? '127.0.0.1' : listen}:${port}/host/`);
-  const where = listen === '0.0.0.0'
-    ? Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4').map((i) => `http://${i.address}:${port}/`)
-    : [`http://${listen}:${port}/`];
-  console.log('  open:   ' + where.join('  '));
+  const where = host.addresses(host.id, 'this machine');
+  console.log('  open:   ' + (where.length ? where.map((a) => `${a.url}/ (${a.kind})`).join('  ') : `http://${listen}:${port}/`));
+  if (!where.some((a) => a.kind === 'tailnet')) console.log('  away from home: no tailnet address yet. The Harbor’s "away from home" shows how (tailscale serve).');
   if (listen !== '127.0.0.1') console.log('  (plain HTTP on the network: for the tailnet, Tailscale\'s own HTTPS is better: tailscale serve)');
   console.log(`\nPIN for pairing a device: ${host.newPin()}   (works once, for ten minutes; type "pin" for another)`);
 });

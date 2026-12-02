@@ -1,6 +1,7 @@
 // Her window on Linux and macOS. With no options it opens the window for the profile it was installed for.
 // Command-line uses (no window): pairing for Setup, and checks against a host.
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -24,6 +25,9 @@ namespace PandoraDee.Desktop
   pandora-dee --profile <name> --unpair         this device unpairs itself and forgets its key
   pandora-dee --profile <name> --say <text> --check [--chat <id>]
                                        say something to her with no window, and print her answer as JSON
+  pandora-dee --profile <name> --import <backup> [--import-pass <passphrase>] [--yes]
+                                       what a backup of her Atelier would bring onto her host (its question, as JSON);
+                                       with --yes, bring it in (it can be undone at the Harbor's sea chest)
   pandora-dee --find                   the home hosts on this computer and the house's network
   pandora-dee --profiles               the profiles kept on this computer (one per resident)
   pandora-dee --snapshot <file.png> [--say <text>]   draw the window once it has loaded, save it, and close
@@ -35,7 +39,7 @@ namespace PandoraDee.Desktop
             Args = args ?? new string[0];
             if (Flag("help") || Flag("h")) { Console.Write(Usage); return 0; }
             if (Flag("version")) { Console.WriteLine(typeof(Program).Assembly.GetName().Version?.ToString(3)); return 0; }
-            if (Flag("find") || Flag("profiles") || Opt("pair") != null || Flag("unpair") || Flag("check") || Flag("remember"))
+            if (Flag("find") || Flag("profiles") || Opt("pair") != null || Flag("unpair") || Flag("check") || Flag("remember") || Opt("import") != null)
             {
                 try { return Task.Run(Headless).GetAwaiter().GetResult(); }
                 catch (HostException e) { Console.Error.WriteLine(e.Message); return 3; }
@@ -80,6 +84,16 @@ namespace PandoraDee.Desktop
                 if (c == null) { Console.Error.WriteLine("This profile isn't paired: --pair <PIN> first."); return 2; }
                 var hello = await c.Hello();
                 if (!hello.paired) { Console.Error.WriteLine("Her host doesn't know this device any more: pair it again."); return 2; }
+                if (Opt("import") != null)
+                {
+                    var file = Opt("import");
+                    if (!File.Exists(file)) { Console.Error.WriteLine("No backup at " + file + "."); return 2; }
+                    var prev = await c.PreviewImport(File.ReadAllBytes(file), Path.GetFileName(file), Opt("import-pass"));
+                    if (!Flag("yes")) { Console.WriteLine(Json.Write(prev)); return 0; }
+                    var done = await c.ApplyImport(J.Str(prev, "id"));
+                    Console.WriteLine(Json.Write(done));
+                    return 0;
+                }
                 var text = Opt("say");
                 if (string.IsNullOrEmpty(text))
                 {

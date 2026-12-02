@@ -786,7 +786,7 @@ What's still to come, as of 2.30.0 ([PARITY.md](PARITY.md) keeps the full list):
    through `vault_search`).
 4. **Her windows:**
    - Android: the phone's own tools for her loop.
-   - Linux and macOS: pasting pictures, lending her the computer's tools, Markdown, and bringing a backup in from Setup.
+   - Linux and macOS: lending her the computer's tools.
    - Both pair and talk with a real host in CI, but neither has been run yet on a real Linux desktop, Mac or phone.
 5. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
    (Windows), and shows the command to run elsewhere.

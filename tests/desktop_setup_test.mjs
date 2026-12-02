@@ -25,9 +25,15 @@ const env = { ...process.env, PANDORA_DEE_CONFIG: path.join(box, '.config', 'pan
 const hello = async () => { try { return await (await fetch(`http://127.0.0.1:${port}/host/hello`)).json(); } catch { return null; } };
 const home = path.join(box, 'Pandora Dee', 'her home');
 
+// her things, from her Atelier: a config backup (made up), brought in by Setup
+const backup = path.join(box, 'her-config-backup.json');
+fs.writeFileSync(backup, JSON.stringify({ app: 'jade-vault', format: 1, kind: 'config', exportedAt: '2026-11-21T10:00:00.000Z', includesKeys: false, settings: { personName: 'Tide Keeper' }, storage: {}, vault: { files: { '/Pandora/SOUL.md': '# SOUL\n\nbrought in by Setup\n' } } }));
+
 try {
-  let r = setup('--unattended', '--mode', 'both', '--id', 'tidepool', '--name', 'Tidepool (test)', '--port', String(port), ...files('--window-files', WINDOW, '--host-files', ROOT), '--device', 'Setup (test)');
+  let r = setup('--unattended', '--mode', 'both', '--id', 'tidepool', '--name', 'Tidepool (test)', '--port', String(port), ...files('--window-files', WINDOW, '--host-files', ROOT), '--device', 'Setup (test)', '--backup', backup);
   ok(r.status === 0, 'Setup installs her home host and her window, with no one answering: ' + (r.stderr || r.stdout).trim().slice(-400));
+  const soul = path.join(home, 'Pandora', 'SOUL.md');
+  ok(fs.existsSync(soul) && fs.readFileSync(soul, 'utf8').includes('brought in by Setup') && /Her things are in/.test(r.stdout), 'and brings her things in from a backup of her Atelier');
   const h = await hello();
   ok(h && h.app === 'pandora-dee-host' && h.resident.id === 'tidepool' && h.resident.name === 'Tidepool (test)', 'her new host answers, with her as its first resident');
   ok(fs.existsSync(path.join(home)) && fs.existsSync(path.join(box, 'Pandora Dee', 'her home (host)', 'host.log')), 'her home, and the host\'s records beside it (never inside)');

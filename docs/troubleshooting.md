@@ -1,6 +1,6 @@
 # Troubleshooting
 
-**Pandora Dee 2.30.0** · [Documentation index](README-docs.md)
+**Pandora Dee 2.30.1** · [Documentation index](README-docs.md)
 
 Before clearing storage, reinstalling, or restoring: **export your current data**. Record app version, platform, provider/model, and the exact error without exposing tokens or private notes.
 

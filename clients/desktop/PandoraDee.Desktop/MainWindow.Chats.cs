@@ -72,6 +72,11 @@ namespace PandoraDee.Desktop
             var attach = Ui.Btn("📎", async () => await PickFiles(), "Send files with your message: they're saved in her vault, text is read to her, pictures shown to her.");
             input.AddHandler(KeyDownEvent, async (s, e) =>
             {
+                // pasting: files copied in the file manager, or a picture, go with the message; text pastes as text
+                if (e.Key == Key.V && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.KeyModifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == 0)
+                {
+                    e.Handled = true; await Paste(); return;
+                }
                 if (e.Key != Key.Enter) return;
                 var shift = (e.KeyModifiers & KeyModifiers.Shift) != 0; var ctrl = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
                 if (profile.EnterSends ? !shift : ctrl) { e.Handled = true; await Send(); }
@@ -181,7 +186,7 @@ namespace PandoraDee.Desktop
         {
             var col = Ui.Column(6);
             if (profile.ShowThinking && !string.IsNullOrEmpty(m.Thinking)) col.Children.Add(Step("💭 her thinking", m.Thinking, false));
-            if (!string.IsNullOrEmpty(m.Content)) col.Children.Add(Ui.Words(m.Content, profile.TextSize));
+            if (!string.IsNullOrEmpty(m.Content)) col.Children.Add(Md.Render(m.Content, profile.TextSize));
             if (!string.IsNullOrEmpty(m.Error)) col.Children.Add(Ui.Text(m.Error, profile.TextSize, opacity: 0.6).With(t => t.FontStyle = FontStyle.Italic));
             if (m.ToolCalls.Count > 0)
             {
@@ -231,6 +236,41 @@ namespace PandoraDee.Desktop
         async Task PickFiles()
         {
             var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = "Files to send her" });
+            await AddFiles(picked);
+        }
+
+        /// <summary>Ctrl+V (⌘V): files from the clipboard, else a picture, are added to the message; else its text is pasted.</summary>
+        async Task Paste()
+        {
+            var cb = Clipboard; if (cb == null) return;
+            try
+            {
+                var items = await cb.TryGetFilesAsync();
+                var picked = items?.OfType<IStorageFile>().ToList();
+                if (picked != null && picked.Count > 0) { await AddFiles(picked); return; }
+                using (var bmp = await cb.TryGetBitmapAsync())
+                {
+                    if (bmp != null)
+                    {
+                        var ms = new MemoryStream(); bmp.Save(ms);
+                        if (files.Count >= 10) { Say("Ten files at most in a message."); return; }
+                        files.Add(new Outgoing { Name = "pasted picture " + DateTime.Now.ToString("HH.mm.ss") + ".png", Data = ms.ToArray(), Type = "image/png" });
+                        RenderPending(); Say("The picture goes with your next message.");
+                        return;
+                    }
+                }
+                var text = await cb.TryGetTextAsync();
+                if (string.IsNullOrEmpty(text)) return;
+                var s = input.Text ?? ""; var a = Math.Min(input.SelectionStart, input.SelectionEnd); var b = Math.Max(input.SelectionStart, input.SelectionEnd);
+                a = Math.Clamp(a, 0, s.Length); b = Math.Clamp(b, a, s.Length);
+                input.Text = s.Substring(0, a) + text + s.Substring(b);
+                input.CaretIndex = a + text.Length;
+            }
+            catch (Exception e) { Say("Nothing could be pasted from the clipboard (" + e.Message + ")."); }
+        }
+
+        async Task AddFiles(IEnumerable<IStorageFile> picked)
+        {
             foreach (var f in picked)
             {
                 using (var s = await f.OpenReadAsync())

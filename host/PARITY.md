@@ -146,8 +146,8 @@ from this list is missing now:
 - [x] Linux and macOS clients, and Setup for them (`clients/desktop`): her window (Avalonia, no web view), with the same
   chats, vault and settings as the Windows window. Its key is kept in the keychain, or the keyring. `setup.sh` installs
   her host (a systemd user service or a LaunchAgent), her window (per resident: its own launcher and menu entry, or
-  its own app), or both, and pairs the window itself. Still to come there: pasting pictures, lending her the
-  computer's tools, Markdown, and bringing a backup in.
+  its own app), or both, and pairs the window itself. Since 2.30.1 it also pastes pictures and files,
+  draws her words from Markdown, and Setup brings a backup in. Still to come there: lending her the computer's tools.
 
 Both clients pair and talk with a real host in CI (`tests/clients_e2e_test.mjs`). Neither has been run yet on a real
 Linux desktop, Mac or phone.

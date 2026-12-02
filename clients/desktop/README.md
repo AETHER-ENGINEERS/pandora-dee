@@ -24,9 +24,11 @@ same `PandoraDee.Client` the Windows window uses, unchanged. It needs .NET 10. A
   written into the profile, a log or a command line.
 - **Her chats:** the same ones every device of hers sees, kept on the host, and live from the host's stream.
   - Her tool steps are folded. Open one to see what she asked and what came back, which may quote untrusted pages.
+  - Her words are drawn from Markdown: headings, lists, quotes, code, emphasis and links (a link shows where it goes).
   - Her thinking is shown if you choose.
   - **Stop** stops her between steps.
-  - 📎 sends files with your message.
+  - 📎 sends files with your message, and so does pasting: a picture copied to the clipboard, or files copied in the
+    file manager (Ctrl+V, or ⌘V on macOS).
   - Right-click a message to edit it and ask her again, to branch from it, or to copy it. Right-click her latest
     answer to ask her again.
   - **Rename** and **Delete** are at the top of the chat.
@@ -43,8 +45,7 @@ same `PandoraDee.Client` the Windows window uses, unchanged. It needs .NET 10. A
   - This device: where its key is kept, and **Forget this device** (unpair).
 - From outside the house's network or the tailnet, it shows her things and says they can't be changed from there.
 
-Not yet here (the Windows window has them): pictures pasted from the clipboard, lending her this computer's tools
-(`desktop`), Markdown drawn as Markdown (her words are shown as plain text), and bringing a backup in.
+Not yet here (the Windows window has it): lending her this computer's tools (`desktop`).
 
 ## One window per resident
 
@@ -83,6 +84,7 @@ home or the host's records, so a host set up again later finds her as she was.
 | Option | What |
 |---|---|
 | `--unattended` with `--mode both\|host\|client`, `--id`, `--name`, `--host`, `--resident`, `--pin`, `--device`, `--home`, `--state`, `--port`, `--lan`, `--brain`, `--no-login` | The whole install with no one answering (`./setup.sh --help` lists them all) |
+| `--backup <file> [--backup-pass <passphrase>]` | Her things, from a backup of her Atelier (Config → Backup), brought in once the host is up. Asked for, the page shows what it would bring and asks first; unattended, it's brought in. It can be undone at the Harbor's sea chest. A host alone pairs for a moment to do it, then unpairs. |
 | `--uninstall <id> [--forget]` | Take her window away; `--forget` also unpairs it and forgets its profile |
 | `--uninstall-host` | Take her home host away, leaving her home and its records |
 | `--list` | What Setup installed here |

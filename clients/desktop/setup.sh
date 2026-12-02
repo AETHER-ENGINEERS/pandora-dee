@@ -20,6 +20,9 @@
 #   --lan                       the host answers the house's network too (default: this computer only)
 #   --brain host|client         her loop on the host (default) or in her Atelier
 #   --no-login                  don't start the host at sign-in
+#   --backup <file>             her things to bring in now: a backup from her Atelier (Config → Backup); it can be
+#                               undone at the Harbor's sea chest. Unattended, it's brought in without asking.
+#   --backup-pass <passphrase>  that backup's passphrase, if it has one
 #   --window-files <folder>     her window's program (default: window/ beside this script)
 #   --host-files <folder>       the host's files (default: host-files/ beside this script; a pandora-dee checkout works too)
 #   --sandbox <folder>          tests: everything goes in that folder as if it were the home folder; no services are
@@ -36,7 +39,7 @@ die() { printf 'Setup: %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- choices
 MODE=both; ID=home; NAME="Pandora Dee"; HOST_URL=""; RESIDENT=""; PIN=""; DEVICE=""
-HOME_DIR=""; STATE_DIR=""; PORT=8741; LAN=no; BRAIN=host; LOGIN=yes
+HOME_DIR=""; STATE_DIR=""; PORT=8741; LAN=no; BRAIN=host; LOGIN=yes; BACKUP=""; BACKUP_PASS=""
 WINDOW_FILES="$HERE/window"; HOST_FILES="$HERE/host-files"; SANDBOX=""; UNATTENDED=no
 ACTION=install; UN_ID=""; FORGET=no
 while [ $# -gt 0 ]; do
@@ -54,6 +57,8 @@ while [ $# -gt 0 ]; do
     --lan) LAN=yes ;;
     --brain) BRAIN=$2; shift ;;
     --no-login) LOGIN=no ;;
+    --backup) BACKUP=$2; shift ;;
+    --backup-pass) BACKUP_PASS=$2; shift ;;
     --window-files) WINDOW_FILES=$2; shift ;;
     --host-files) HOST_FILES=$2; shift ;;
     --sandbox) SANDBOX=$2; shift ;;
@@ -184,6 +189,10 @@ fi
 ID=$(clean_id "$ID"); [ -n "$ID" ] || ID=home
 [ -n "$DEVICE" ] || DEVICE="$(hostname 2>/dev/null || echo this computer) ($( [ "$OS" = Darwin ] && echo macOS || echo Linux))"
 if [ "$MODE" != host ]; then page "This device"; ask DEVICE "This device's name, as her host lists it"; fi
+page "Her things" "A backup from her Atelier (Config → Backup) to bring in now; empty for later, from the Harbor's sea chest."
+ask BACKUP "Backup file"
+[ -z "$BACKUP" ] || [ -f "$BACKUP" ] || die "No backup at $BACKUP."
+[ -z "$BACKUP" ] || [ -x "$WINDOW_FILES/pandora-dee" ] || die "Bringing a backup in uses her window's program, which isn't at $WINDOW_FILES (--window-files)."
 
 page "Ready" "Nothing has changed yet. This is what Setup will do:"
 SUMMARY="  install: $MODE
@@ -197,6 +206,8 @@ SUMMARY="  install: $MODE
   her host: $HOST_URL$( [ -n "$RESIDENT" ] && printf ' (resident %s)' "$RESIDENT")"
 [ "$MODE" != host ] && SUMMARY="$SUMMARY
   her window: $( [ "$OS" = Darwin ] && printf '%s' "$H/Applications/$NAME.app" || printf '%s' "$BASE/windows/$ID"), as \"$DEVICE\""
+[ -n "$BACKUP" ] && SUMMARY="$SUMMARY
+  her things: from $BACKUP (Setup shows what it would bring, and asks first)"
 say "$SUMMARY"
 if [ "$UNATTENDED" != yes ]; then
   GO=yes; ask GO "Install now (yes, no)"
@@ -347,6 +358,38 @@ PLIST
   else
     # her window opens at the pairing page, with her host already filled in
     "$PROG" --profile "$ID" --host "$HOST_URL" --resident "$RESIDENT" --remember >/dev/null 2>&1 || true
+  fi
+fi
+
+# ---------------------------------------------------------------- her things: a backup brought in
+if [ -n "$BACKUP" ]; then
+  # it needs a paired device: her window here, or, for a host alone, a moment's pairing that's undone after
+  if [ "$MODE" = host ]; then
+    IMP="$WINDOW_FILES/pandora-dee"; IMP_PROFILE="setup-import-$$"
+    "$IMP" --profile "$IMP_PROFILE" --host "http://127.0.0.1:$PORT" --pair "$NEWPIN" --device "Setup (bringing her things in)" > /dev/null || die "Setup couldn't pair for a moment to bring her things in; bring them in from the Harbor's sea chest."
+  elif [ -n "$PIN" ]; then IMP="$PROG"; IMP_PROFILE="$ID"
+  else IMP=""; say "Her window isn't paired yet, so her things weren't brought in: bring them in from the Harbor's sea chest."
+  fi
+  if [ -n "$IMP" ]; then
+    say "Looking at what the backup would bring…"
+    PREVIEW=$("$IMP" --profile "$IMP_PROFILE" --import "$BACKUP" ${BACKUP_PASS:+--import-pass "$BACKUP_PASS"}) || PREVIEW=""
+    QUESTION=$(printf '%s' "$PREVIEW" | sed -n 's/.*"question": *"\([^"]*\)".*/\1/p')
+    if [ -z "$PREVIEW" ]; then say "Her host couldn't read that backup (a passphrase? --backup-pass). Bring it in later from the Harbor's sea chest."
+    else
+      GO_IMPORT=yes
+      if [ "$UNATTENDED" != yes ]; then say "${QUESTION:-Bring it in?}"; ask GO_IMPORT "Bring it in (yes, no)"; fi
+      if [ "$GO_IMPORT" = yes ]; then
+        "$IMP" --profile "$IMP_PROFILE" --import "$BACKUP" ${BACKUP_PASS:+--import-pass "$BACKUP_PASS"} --yes > /dev/null && say "Her things are in. It can be undone at the Harbor's sea chest." || say "Bringing her things in didn't work; try again from the Harbor's sea chest."
+      else say "Her things weren't brought in: the Harbor's sea chest can, later."
+      fi
+    fi
+    if [ "$MODE" = host ]; then
+      # the moment's pairing is undone, and its profile forgotten
+      "$IMP" --profile "$IMP_PROFILE" --unpair > /dev/null 2>&1 || true
+      case "$OS" in Darwin) CFG="$H/Library/Application Support/Pandora Dee" ;; *) CFG="$CONF/pandora-dee" ;; esac
+      [ -n "${PANDORA_DEE_CONFIG:-}" ] && CFG=$PANDORA_DEE_CONFIG
+      rm -rf "$CFG/$IMP_PROFILE"
+    fi
   fi
 fi
 

@@ -1,6 +1,6 @@
 # Getting started
 
-**Pandora Dee 2.30.0** · [Documentation index](README-docs.md)
+**Pandora Dee 2.30.1** · [Documentation index](README-docs.md)
 
 There are two ways to have Pandora:
 
@@ -18,11 +18,11 @@ Only install from a source you trust, and check a download against the release's
 
 | You want | Download | Runs on |
 | --- | --- | --- |
-| Her home host and her window, on Windows | `PandoraDee-Setup-2.30.0.exe` | Windows 7 SP1 and up. No administrator needed |
-| Her home host and her window, on Linux or macOS | `pandora-dee-2.30.0-<linux-x64 \| linux-arm64 \| osx-arm64 \| osx-x64>.tar.gz` | Self-contained: nothing else to install for the window |
-| Her window on Android | `pandora-dee-window-2.30.0.apk` | Android 5 and up |
-| Her home host by hand, on any computer | `pandora-dee-host-2.30.0.tar.gz` | Anything with Node.js |
-| Her Atelier on its own | `pandora-dee-2.30.0.html`, or the Atelier APK (`pandora-dee-2.30.0.apk`) | Any modern browser, Android 7 and up |
+| Her home host and her window, on Windows | `PandoraDee-Setup-2.30.1.exe` | Windows 7 SP1 and up. No administrator needed |
+| Her home host and her window, on Linux or macOS | `pandora-dee-2.30.1-<linux-x64 \| linux-arm64 \| osx-arm64 \| osx-x64>.tar.gz` | Self-contained: nothing else to install for the window |
+| Her window on Android | `pandora-dee-window-2.30.1.apk` | Android 5 and up |
+| Her home host by hand, on any computer | `pandora-dee-host-2.30.1.tar.gz` | Anything with Node.js |
+| Her Atelier on its own | `pandora-dee-2.30.1.html`, or the Atelier APK (`pandora-dee-2.30.1.apk`) | Any modern browser, Android 7 and up |
 
 Her home host needs **Node.js 22 or later** on the computer that keeps her home ([nodejs.org](https://nodejs.org)).
 Her windows don't.
@@ -39,20 +39,20 @@ keep reading messages into her queue while she naps, so nothing is lost. Napping
 stay off when she wakes until you turn them back on: at **the lighthouse** in the Harbor, or **Turn back on what the
 host turned off** in a window's Settings.
 
-- **Windows:** run `PandoraDee-Setup-2.30.0.exe` and choose **her home host and her window**. Setup goes page by page:
+- **Windows:** run `PandoraDee-Setup-2.30.1.exe` and choose **her home host and her window**. Setup goes page by page:
   her name and id, her home folder, how her host runs, and her window's options. Nothing changes until the last page,
   and Setup pairs this computer's window by itself.
 - **Linux or macOS:** unpack the bundle for your machine and run its Setup:
 
   ```sh
-  tar xzf pandora-dee-2.30.0-linux-x64.tar.gz
-  ./pandora-dee-2.30.0-linux-x64/setup.sh
+  tar xzf pandora-dee-2.30.1-linux-x64.tar.gz
+  ./pandora-dee-2.30.1-linux-x64/setup.sh
   ```
 
   It asks the same questions as the Windows Setup, and installs for you alone, with no root. On macOS, her window
   isn't signed by Apple, so Gatekeeper stops it the first time: right-click it and choose **Open**, or allow it under
   System Settings → Privacy & Security.
-- **By hand, anywhere:** unpack `pandora-dee-host-2.30.0.tar.gz`, then
+- **By hand, anywhere:** unpack `pandora-dee-host-2.30.1.tar.gz`, then
 
   ```sh
   node pandora-dee-host/host/main.cjs --root "<her home folder>" --lan
@@ -88,7 +88,7 @@ jetty in the Harbor (or type `pin` in the host's window). A PIN works once, for 
 - **Another Windows computer:** Setup → **her window only**. It looks for her host on the network, or takes an
   address.
 - **Linux or macOS:** the bundle's `setup.sh` → her window only.
-- **Android:** install `pandora-dee-window-2.30.0.apk` (allow installs from your browser or file manager when asked).
+- **Android:** install `pandora-dee-window-2.30.1.apk` (allow installs from your browser or file manager when asked).
   Enter her host's address, her id if she isn't the host's first resident, and the PIN.
 - **A browser:** open her host's address. It asks for the PIN, then opens her whole Atelier, kept on the host.
 
@@ -101,7 +101,7 @@ only a hash of it. Removing a device is one click at her jetty, or `revoke <name
 ### 4. Bring her things in
 
 Already have an Atelier? Export a **full backup** from its Config ([Backups](backup-and-storage.md#export)), then
-bring the file in with the Windows Setup's **Her things** page, or from the Harbor's **sea chest** on her island (Undo
+bring the file in with Setup's **Her things** page (`--backup` for `setup.sh`), or from the Harbor's **sea chest** on her island (Undo
 puts things back as they were). Her notes, chats, memory, schedules and settings come across. Provider and bridge keys
 come only if you ticked **Include keys** when exporting, and go into the host's write-only key files. Her own keys
 (her nsec, her wallets) are never in a backup: she holds those herself.
@@ -125,7 +125,7 @@ side on one phone ([the Android window's guide](../clients/android/README.md)).
 
 | Platform | Install | Important differences |
 | --- | --- | --- |
-| Browser | Open `pandora-dee-2.30.0.html` from a release, or use a static-hosted copy | Browser storage is tied to the origin/profile; CORS and mixed-content rules apply |
+| Browser | Open `pandora-dee-2.30.1.html` from a release, or use a static-hosted copy | Browser storage is tied to the origin/profile; CORS and mixed-content rules apply |
 | Android | Install the Atelier APK on Android 7+ | WebView storage, native file saving, TTS, background service, optional HTTP API |
 | Desktop app (optional) | From a source checkout: `cd desktop`, `npm install`, `npm run page`, `npm start` ([desktop/README.md](../desktop/README.md)) | Its own window; the vault is a real folder you pick, so other programs see the same files. Chromium-based, so text can look soft at fractional display scaling |
 | Build from source | Follow the [development guide](development.md) | Node and Python required; APK also requires Java |

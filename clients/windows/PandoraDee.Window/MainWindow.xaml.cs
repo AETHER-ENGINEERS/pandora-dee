@@ -43,6 +43,11 @@ namespace PandoraDee.Window
             if (string.IsNullOrEmpty(settings.Host) || string.IsNullOrEmpty(settings.Token)) { ShowPair(); await Snap(); return; }
             try { client = new HostClient(settings.Host, settings.Resident, settings.Token); }
             catch (Exception e) { ShowPair(e.Message); await Snap(); return; }
+            // her host's other addresses (the tailnet's, away from home): kept, learned again, and which one is in use shown
+            client.AddAddresses(settings.Addresses);
+            client.AddressesLearned += list => Dispatcher.BeginInvoke(new Action(() => { settings.Addresses = list; try { settings.Save(); } catch { } FillAddresses(); }));
+            client.AddressChanged += _ => Dispatcher.BeginInvoke(new Action(() => { SetLive(live); FillAddresses(); }));
+            _ = Task.Run(async () => { try { await client.Hello(); } catch { } });
             await ShowChats();
             StartLending(); // this computer's tools, if the person lends them
             if (viewFirst == "settings") { ShowView("settings"); FillWindowOptions(); await LoadSettings(); }
@@ -124,7 +129,14 @@ namespace PandoraDee.Window
                 .ContinueWith(t => { if (t.Exception?.InnerException is HostException h && h.Status == 401) Dispatcher.BeginInvoke(new Action(() => { settings.Token = ""; settings.Save(); ShowPair(h.Message); })); }));
         }
 
-        void SetLive(bool on) { live = on; Live.Text = on ? "● live" : "○ reconnecting…"; Live.Foreground = (Brush)FindResource(on ? "Accent" : "Dim"); }
+        void SetLive(bool on) { live = on; Live.Text = (on ? "● live" : "○ reconnecting…") + Where(); Live.Foreground = (Brush)FindResource(on ? "Accent" : "Dim"); }
+        /// <summary>Which of her host's addresses is in use, in words: at home, on the tailnet, …</summary>
+        string Where()
+        {
+            if (client == null || client.Addresses.Count < 2) return "";
+            switch (client.Kind) { case "home": return " · at home"; case "tailnet": return " · on the tailnet"; case "this machine": return " · on this computer"; }
+            return Uri.TryCreate(client.BaseUrl, UriKind.Absolute, out var u) ? " · at " + u.Host : "";
+        }
 
         async Task RefreshChats()
         {

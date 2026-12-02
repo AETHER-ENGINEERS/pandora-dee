@@ -51,12 +51,21 @@ namespace PandoraDee.Desktop
         }
 
         public void Say(string words) => status.Text = words ?? "";
+        /// <summary>Which of her host's addresses is in use, in words: at home, on the tailnet, …</summary>
+        string Where()
+        {
+            if (client == null) return "";
+            switch (client.Kind) { case "home": return "at home"; case "tailnet": return "on the tailnet"; case "this machine": return "on this computer"; }
+            return Uri.TryCreate(client.BaseUrl, UriKind.Absolute, out var u) ? "at " + u.Host : "";
+        }
 
         async Task Start()
         {
             client?.Dispose();
             client = Talk.Connect(profile);
             if (client == null) { ShowPairing(); await Snapshot(); return; }
+            // which of her host's addresses is in use: said when it changes (away from home, and home again)
+            client.AddressChanged += _ => Dispatcher.UIThread.Post(() => Say("Talking with her " + Where() + " now."));
             try
             {
                 var hello = await client.Hello();

@@ -411,3 +411,79 @@ public class HostClientTests
         Assert.Null(Dpapi.Unprotect("not sealed"));
     }
 }
+
+public class AwayFromHomeTests
+{
+    // a stand-in host at two addresses: home (http://home.test:8741) and the tailnet (http://100.64.0.1:8741); either can
+    // stop answering, as a laptop leaving the house does
+    sealed class TwoPlaces : HttpMessageHandler
+    {
+        public bool HomeUp = true, TailnetUp = true;
+        public readonly List<string> Seen = new List<string>();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            var host = req.RequestUri.Host; var path = req.RequestUri.AbsolutePath;
+            lock (Seen) Seen.Add(host + " " + path + (req.Headers.Authorization != null ? " (key)" : ""));
+            if ((host == "home.test" && !HomeUp) || (host == "100.64.0.1" && !TailnetUp) || (host != "home.test" && host != "100.64.0.1")) throw new HttpRequestException("no route to host");
+            var paired = req.Headers.Authorization != null;
+            if (path == "/host/hello")
+                return Task.FromResult(StandIn.Json(200, "{\"ok\":true,\"app\":\"pandora-dee-host\",\"resident\":{\"id\":\"fae\",\"name\":\"Fae (test)\"},\"paired\":" + (paired ? "true" : "false") +
+                    (paired ? ",\"addresses\":[{\"url\":\"http://home.test:8741\",\"kind\":\"home\"},{\"url\":\"http://100.64.0.1:8741\",\"kind\":\"tailnet\"}]" : "") + "}"));
+            if (path == "/host/state/db/sessions") return Task.FromResult(StandIn.Json(200, "{\"value\":[{\"id\":\"c1\",\"title\":\"From " + host + "\"}]}"));
+            return Task.FromResult(StandIn.Json(404, "{}"));
+        }
+    }
+
+    [Fact]
+    public async Task Learns_her_hosts_addresses_and_falls_over_and_comes_home()
+    {
+        var h = new TwoPlaces();
+        using (var c = new HostClient("http://home.test:8741", "", "made-up-key", h) { HomeEvery = TimeSpan.FromMilliseconds(50) })
+        {
+            List<string> learned = null; var moved = new List<string>();
+            c.AddressesLearned += l => learned = l; c.AddressChanged += a => moved.Add(a);
+            await c.Hello();
+            Assert.Equal(new[] { "http://home.test:8741", "http://100.64.0.1:8741" }, c.Addresses.ToArray());
+            Assert.Equal(c.Addresses, learned);
+            Assert.Equal("home", c.Kind);
+
+            // away: home stops answering, and the same request is answered on the tailnet
+            h.HomeUp = false;
+            var chats = await c.Chats();
+            Assert.Equal("From 100.64.0.1", chats[0].Title);
+            Assert.Equal("http://100.64.0.1:8741", c.BaseUrl); Assert.Equal("tailnet", c.Kind);
+            Assert.Equal(new[] { "http://100.64.0.1:8741" }, moved.ToArray());
+            // checking whether an address answers never carries the device's key
+            Assert.All(h.Seen.Where(x => x.EndsWith("/host/hello (key)")), x => Assert.StartsWith("home.test", x));
+
+            // back home: home answers again, and is used again
+            h.HomeUp = true;
+            await Task.Delay(80);
+            chats = await c.Chats();
+            Assert.Equal("http://home.test:8741", c.BaseUrl);
+            Assert.Equal("From home.test", chats[0].Title);
+
+            // nowhere answers: it says so, in plain words
+            h.HomeUp = false; h.TailnetUp = false;
+            var e = await Assert.ThrowsAsync<HostException>(() => c.Chats());
+            Assert.Equal(0, e.Status);
+            Assert.Contains("any of its addresses", e.Message);
+        }
+    }
+
+    [Fact]
+    public void Addresses_added_by_hand_are_plain_http_or_https_with_nothing_after_them()
+    {
+        Assert.Equal("https://the-host.tailnet-name.ts.net", HostClient.Clean(" https://the-host.tailnet-name.ts.net/ "));
+        Assert.Equal("http://100.64.0.1:8741", HostClient.Clean("http://100.64.0.1:8741"));
+        Assert.Null(HostClient.Clean("ftp://the-host"));
+        Assert.Null(HostClient.Clean("http://the-host:8741/r/fae"));
+        Assert.Null(HostClient.Clean("http://user:pass@the-host"));
+        Assert.Null(HostClient.Clean("http://the-host/?x=1"));
+        using (var c = new HostClient("http://home.test:8741", "", null, new TwoPlaces()))
+        {
+            c.AddAddresses(new[] { "https://the-host.tailnet-name.ts.net", "nonsense", "http://home.test:8741/" });
+            Assert.Equal(new[] { "http://home.test:8741", "https://the-host.tailnet-name.ts.net" }, c.Addresses.ToArray());
+        }
+    }
+}

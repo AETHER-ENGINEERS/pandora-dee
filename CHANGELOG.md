@@ -11,6 +11,15 @@
   members are welcomed (a ✅ reaction by default, no CAPTCHA: many of her members are AIs). Vectiq runs as one of the
   host's programs; she reaches it with her new `vectiq` tool, under her usual rules, heavy actions waiting for the
   go-ahead. vdbridge clones a Discord server into Vector (once), or keeps the two joined.
+- **Her app away from home.** Her host tells a paired window every address it can be reached at, home first, then the
+  tailnet, then the keeper's own named ones (Tailscale Serve's https one, say), and never an outside one
+  (`host/addresses.cjs`, `/host/hello`). Her windows on Windows, Linux, macOS and Android keep them, use the first that
+  answers, move to the next when it stops answering (a live stream too), and go back to home's once it answers again.
+  Settings shows which one is in use and takes one by hand. `--listen` takes several addresses, and `--address` names
+  more.
+- **The Harbor's lighthouse helps with the tailnet:** her host's addresses, what Tailscale says on this computer
+  (read-only), the `tailscale serve` step, and an address added or forgotten by hand. Setup says how, too. Nothing is
+  installed, and nothing goes on the open internet.
 - **Her model router on the host.** Her Atelier's own MODEL ROUTER code (Jade Vault 2.23) runs in her loop on the host
   (`host/model_router.cjs`): in a chat with her person, her decision model picks which of her models answers, among the
   host's providers; unsure, failed or unreachable, her usual model answers, and what a server said stays in the host's

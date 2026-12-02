@@ -41,6 +41,9 @@ app can share one release key: different packages never replace each other.
     file's words go in the message, and pictures are shown to her.
 - **Her vault:** browse, read and search her notes, make new ones, and edit them as plain text. Save never writes
   over someone else's change. A note she shows (`open_note`) opens by itself.
+- **Away from home:** it keeps every address of her host's (home's, the tailnet's, and any added in Settings), uses the
+  first that answers, moves to the next when it stops answering, and goes back to home's once it answers again; Settings
+  shows which one is in use. Getting Started's "Her app away from home" says how to put her host on your tailnet.
 - **Settings:** her switches on the host (each saying why it's off), turning back on what the host turned off, her
   models job by job (changed in the Harbor), trying her model again, her settings the host uses (her journal,
   Storybook, search by meaning, making long chats fit, her newest tools, the tool router, her model router), and unpairing.

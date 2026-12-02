@@ -26,7 +26,7 @@ const bearer = (req) => { const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.
 /**
  * ctx (from createHomeHost): { first, stateDir, pins, residents(), resident(id), entryOf(id), addResident, setRun,
  *   setHostShell, setAccess, waiting(), answer(id, yes), servicePlan(id), send, readJson, fromElsewhere, trustNets,
- *   elevate?(file) }
+ *   elevate?(file), away?: { list(req), named(), tailnet() } }
  */
 function createHarbor(ctx) {
   const file = path.join(ctx.stateDir, 'keepers.json');
@@ -113,6 +113,10 @@ function createHarbor(ctx) {
     if (!k) { send(res, 401, { error: 'This ferry isn\'t the harbor keeper\'s yet. Light the lantern: the PIN the host shows, at the host itself.' }); return true; }
     if (!mayChange(requestPlace(req, ctx.trustNets))) { send(res, 403, { error: 'The harbor can be seen from home or the tailnet only.' }); return true; }
     if (req.method === 'GET' && p === '/host/harbor/view') { send(res, 200, await view(atHost)); return true; }
+    // her app away from home: the host's addresses (home, the tailnet, the keeper's named ones) and Tailscale's help
+    if (req.method === 'GET' && p === '/host/harbor/away' && ctx.away) {
+      send(res, 200, { addresses: ctx.away.list(req), named: ctx.away.named().list(), tailnet: await ctx.away.tailnet() }); return true;
+    }
     // tending her: her host settings and facts (never her vault, chats or a key's value)
     const tm = /^\/host\/harbor\/islands\/([a-z0-9-]+)\/tend$/.exec(p);
     if (tm && req.method === 'GET') {
@@ -136,6 +140,12 @@ function createHarbor(ctx) {
     const b = await ctx.readJson(req);
     try {
       if (p === '/host/harbor/pin') { send(res, 200, { pin: ctx.pins.newPin(), minutes: 10 }); return true; }
+      if (p === '/host/harbor/away/address' && ctx.away) {
+        const n = ctx.away.named();
+        if (b.remove) { const gone = n.remove(String(b.url || '')); event('keeper.address', { removed: gone, keeper: k.id }); send(res, 200, { removed: gone, named: n.list() }); return true; }
+        const url = n.add(String(b.url || '')); event('keeper.address', { added: true, keeper: k.id });
+        send(res, 200, { added: url, named: n.list() }); return true;
+      }
       if (p === '/host/harbor/islands') {
         if (b.land !== undefined && !LANDS.includes(b.land)) throw fail(400, `A land is one of: ${LANDS.join(', ')}.`);
         const r = ctx.addResident({ id: b.id, name: b.name, root: b.root || undefined, local: true, run: b.run, access: b.access, hostShell: b.hostShell }, `the harbor (${k.name})`);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using PandoraDee.Client;
@@ -18,6 +19,8 @@ namespace PandoraDee.Window
         /// <summary>How the window looks and behaves (chosen in setup, kept here): accent, fontSize, fontFamily, enterSends,
         /// toolSteps (folded | open | hidden), showThinking, startMinimized, flashOnReply, rememberLastChat.</summary>
         public Dictionary<string, object> Options = new Dictionary<string, object>();
+        /// <summary>Every address this window knows for her host (home, the tailnet, named, added by hand), in order.</summary>
+        public List<string> Addresses = new List<string>();
         public string Opt(string k, string d) => Options.TryGetValue(k, out var v) && v is string s ? s : d;
         public bool Opt(string k, bool d) => Options.TryGetValue(k, out var v) && v is bool b ? b : d;
         public double Opt(string k, double d) => Options.TryGetValue(k, out var v) && v is double n ? n : d;
@@ -36,6 +39,7 @@ namespace PandoraDee.Window
                 s.Host = J.Str(o, "host", ""); s.Resident = J.Str(o, "resident", ""); s.ResidentName = J.Str(o, "residentName", "");
                 s.Device = J.Str(o, "device", ""); s.SealedToken = J.Str(o, "token", ""); s.LastChat = J.Str(o, "lastChat", "");
                 s.Options = J.Obj(o, "options") ?? new Dictionary<string, object>();
+                s.Addresses = J.List(o, "addresses").OfType<string>().ToList();
             }
             catch { /* a first start */ }
             if (string.IsNullOrEmpty(s.Device)) s.Device = Environment.MachineName.Length > 0 ? $"{Environment.MachineName} (Windows)" : "Windows";
@@ -46,7 +50,7 @@ namespace PandoraDee.Window
         {
             Directory.CreateDirectory(Dir);
             var tmp = File + ".tmp";
-            System.IO.File.WriteAllText(tmp, Json.Write(J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "token", SealedToken, "lastChat", Opt("rememberLastChat", true) ? LastChat : "", "options", Options)));
+            System.IO.File.WriteAllText(tmp, Json.Write(J.O("host", Host, "resident", Resident, "residentName", ResidentName, "device", Device, "token", SealedToken, "lastChat", Opt("rememberLastChat", true) ? LastChat : "", "options", Options, "addresses", Addresses.Cast<object>().ToList())));
             if (System.IO.File.Exists(File)) System.IO.File.Delete(File);
             System.IO.File.Move(tmp, File);
         }

@@ -888,7 +888,9 @@ function createResident(opts, shared) {
     isHers: (vp) => { try { return isHers()(vp); } catch { return false; } },
     mayWrite: () => (importing ? 'Her things are being brought in right now: try again in a moment.'
       : writer && now() - writer.at <= writerMs ? 'An Atelier window is writing her vault right now: try again in a moment.' : null),
-    hostTools: toolList().map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
+    // (not host_fetch: that's for her Atelier, and her loop has its own web_fetch; not wallet: her loop has it with her
+    // chat's context, added below)
+    hostTools: toolList().filter((t) => t.name !== 'host_fetch' && t.name !== 'wallet').map((t) => ({ def: { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }, run: async (a) => { const r = await callTool(t.name, a, { id: 'her-loop' }, null); return (r.content || []).map((c) => c.text).join('\n'); } })),
     trace, log: event,
     // who she is, from her own files (her SOUL, SYSTEM, AGENTS, skills), as her Atelier reads them
     steer: createSteer({ root, skillsOff: () => { const v = state.lsAll().values.skillsOff; return Array.isArray(v) ? v : []; } }),

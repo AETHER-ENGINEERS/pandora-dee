@@ -116,6 +116,8 @@ const V = {
   voice_listen: { kind: 'voice', tool: 'voice_listen', inCall: true, noChat: true, heard: true, args: (a) => ({ wait_ms: Math.min(Number(a.wait_ms) || 0, 30000), ...(a.stop ? { stop: true } : {}) }) },
   voice_mute: { kind: 'voice', tool: 'voice_mute', inCall: true, noChat: true, args: (a) => ({ on: a.on !== false }) },
   approvals: { kind: 'look', own: 'approvals', noChat: true, everywhere: true },
+  // a whole channel (or DM) written into her vault: Markdown to read, JSON to work with, and its files if asked
+  export: { kind: 'manage', exportChat: true },
   raw: { kind: 'raw' },
 };
 const D = {
@@ -165,7 +167,7 @@ const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_
   'list_emojis', 'emoji_packs', 'member_roles', 'role_holders', 'get_community_categories', 'list_pins', 'list_timeouts', 'get_audit_log', 'voice_listen'];
 
 const DEFS = {
-  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, roles (create_role, edit_role, give_role, take_role; member_roles, role_holders), categories, invites, kick, unban), moderate (take down a message someone else sent: hide; pin or unpin; timeout and untimeout a member for some minutes; see timeouts and the audit_log); play Mini Apps. Your own status (set_status) and custom emoji: emoji lists the ones you can use (write :code: in a message, or react with it), emoji_packs, emoji_subscribe/emoji_unsubscribe a pack by its naddr. In a voice call: voice_say speaks a WAV from your vault (path), voice_listen saves what people said into your vault as WAVs (wait_ms to wait for it), voice_mute. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, delete_role, delete_category, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
+  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, roles (create_role, edit_role, give_role, take_role; member_roles, role_holders), categories, invites, kick, unban), moderate (take down a message someone else sent: hide; pin or unpin; timeout and untimeout a member for some minutes; see timeouts and the audit_log); play Mini Apps. Your own status (set_status) and custom emoji: emoji lists the ones you can use (write :code: in a message, or react with it), emoji_packs, emoji_subscribe/emoji_unsubscribe a pack by its naddr. In a voice call: voice_say speaks a WAV from your vault (path), voice_listen saves what people said into your vault as WAVs (wait_ms to wait for it), voice_mute. export writes a whole channel or DM ("to") into your vault under /exports/vector/ as Markdown and JSON, with names (limit: how many, newest first, default 5000; since: a date; files: true to keep its attachments too). "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, delete_role, delete_category, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
     {
       action: { type: 'string', enum: Object.keys(V) },
       to: { type: 'string', description: 'npub, channel id, "partner" or "here"' },
@@ -180,7 +182,7 @@ const DEFS = {
       topic: { type: 'string' }, frame: { type: 'string' }, wait_ms: { type: 'number' },
       status: { type: 'string', description: 'set_status: your status (empty clears it)' }, naddr: { type: 'string', description: 'emoji_subscribe, emoji_unsubscribe: a pack\'s naddr1…' },
       role_id: { type: 'string' }, color: { type: 'string', description: 'a role\'s color, #rrggbb' }, permissions: { type: 'number', description: 'a role\'s permissions (Vector\'s permission bits)' }, shown: { type: 'boolean' }, mentionable: { type: 'boolean' },
-      minutes: { type: 'number', description: 'timeout: how long' }, unpin: { type: 'boolean' }, wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, stop: { type: 'boolean', description: 'voice_listen: stop hearing' }, on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
+      minutes: { type: 'number', description: 'timeout: how long' }, unpin: { type: 'boolean' }, wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, since: { type: 'string', description: 'export: from this date (YYYY-MM-DD) on' }, files: { type: 'boolean', description: 'export: keep the attachments too' }, stop: { type: 'boolean', description: 'voice_listen: stop hearing' }, on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
       reason: { type: 'string', description: 'why: kept in the admin log and the go-ahead request' },
       tool: { type: 'string', description: 'raw: a bridge tool' }, args: { type: 'object' },
     }, ['action']),
@@ -456,6 +458,11 @@ function createBridgeTools(opts) {
       const bytes = opts.vault.read(vp); if (bytes.length > 25 * 1048576) throw new Error('files over 25 MB are not spoken');
       args = { ...args, name: path.posix.basename(vp), base64: bytes.toString('base64') };
     }
+    if (spec.exportChat) {
+      const out = await exportChat(target, a, where);
+      record({ bridge, action: act, tool: 'channel_page', args: { chat_id: target }, by: sc ? sc.role : 'home', from: who(sc), initiative: !sc || sc.role === 'public' ? 'hers' : 'asked', ok: true });
+      return out;
+    }
     let tool = spec.tool;
     const fuller = spec.fuller && spec.fuller(a);
     if (fuller) { tool = fuller.tool; args = { ...args, ...fuller.args }; }
@@ -494,6 +501,82 @@ function createBridgeTools(opts) {
     }
     if (bridge === 'vector' && /community|channel|admin|categor|role/.test(tool)) comms.at = 0; // a change: the communities are read again
     return show(r);
+  }
+
+  // ---------- a channel exported into her vault ----------
+  // Every message she can read in a chat, oldest first (as far back as `since`, `limit` at most), with who said it by
+  // name: /exports/vector/<community> - <channel>/<day>.md and .json. With files: true, its attachments too (25 MB
+  // each, 300 at most), beside them in files/. A channel she isn't in, or can't read, says so.
+  const EXPORT_MAX = 20000, EXPORT_FILES = 300, FILE_MAX = 25 * 1048576;
+  const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chat';
+  async function exportChat(chat, a, where) {
+    const max = Math.max(1, Math.min(EXPORT_MAX, Number(a.limit) || 5000));
+    const since = a.since ? Date.parse(String(a.since)) : NaN;
+    const all = []; let before = null; let complete = true;
+    for (let pages = 0; ; pages++) {
+      if (pages >= 400 || all.length >= max) { complete = false; break; }
+      const r = await call('vector', 'channel_page', { chat_id: chat, limit: 200, ...(before ? { before } : {}) });
+      const page = (r && Array.isArray(r.messages)) ? r.messages : [];
+      let stop = false;
+      for (const m of page) {
+        if (!Number.isNaN(since) && (m.at || 0) < since) { stop = true; break; }
+        all.push(m); if (all.length >= max) break;
+      }
+      if (stop || !page.length || !r.next || r.next === before) break;
+      before = r.next;
+    }
+    all.reverse();
+    // where it is, and who said what: the community's nicknames, else their profile names, else the npub
+    const comm = where.community ? (await vecCommunities()).find((c) => String(c.community_id || c.id) === String(where.community)) : null;
+    const ch = comm ? (comm.channels || []).find((x) => String(x.channel_id || x.id) === String(chat)) : null;
+    if (comm && ch && ch.readable === false) throw new Error(`#${ch.name || chat} is a private channel you can't read`);
+    const nicks = comm ? ((await call('vector', 'get_community_nicknames', { community_id: String(comm.community_id || comm.id) }).catch(() => null)) || {}) : {};
+    const names = new Map(); const me = String(await call('vector', 'my_npub', {}).catch(() => '')).trim();
+    async function nameOf(npub) {
+      if (!npub) return 'someone';
+      if (names.has(npub)) return names.get(npub);
+      let n = (nicks && typeof nicks === 'object' && !Array.isArray(nicks) ? nicks[npub] : null) || null;
+      if (!n) { const p = await call('vector', 'get_profile', { npub }).catch(() => null); n = p && typeof p === 'object' ? (p.display_name || p.name || null) : null; }
+      n = n || `${npub.slice(0, 12)}…`; names.set(npub, n); return n;
+    }
+    const title = comm ? `${safeName(comm.name)} - ${safeName(ch ? ch.name : chat)}` : `DM ${safeName(await nameOf(chat))}`;
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const dir = `/exports/vector/${title}`;
+    const rows = [];
+    let files = 0, skipped = 0;
+    for (const m of all) {
+      const who = m.mine ? (await nameOf(me)) : await nameOf(m.npub || (comm ? null : chat));
+      const at = new Date(m.at || 0).toISOString();
+      const atts = [];
+      for (const [i, f] of (Array.isArray(m.attachments) ? m.attachments : []).entries()) {
+        const att = { name: String(f.name || `file-${i}`), size: f.size || null };
+        if (a.files && files < EXPORT_FILES && !(f.size > FILE_MAX)) {
+          const d = await call('vector', 'download_attachment', { message_id: String(m.id), index: i }).catch(() => null);
+          if (d && d.base64) {
+            const vp = `${dir}/files/${String(m.id).slice(0, 12)}-${i}-${safeName(d.name || att.name).replace(/ /g, '_')}`;
+            opts.vault.write(vp, Buffer.from(d.base64, 'base64')); att.path = vp; files++;
+          } else skipped++;
+        } else if (a.files) skipped++;
+        atts.push(att);
+      }
+      rows.push({ id: m.id, at, from: m.mine ? me : (m.npub || null), name: who, text: String(m.content || ''), ...(m.replied_to ? { reply_to: m.replied_to } : {}), ...(m.edited ? { edited: true } : {}), ...(atts.length ? { attachments: atts } : {}), ...(Array.isArray(m.reactions) && m.reactions.length ? { reactions: m.reactions.map((x) => ({ emoji: x.emoji || x.reaction || x, count: x.count || (Array.isArray(x.by) ? x.by.length : 1) })) } : {}) });
+    }
+    const head = comm ? `${comm.name || 'Community'} › #${ch ? ch.name : chat}` : `A DM with ${await nameOf(chat)}`;
+    const md = [`# ${head}`, '', `Exported ${new Date(now()).toISOString().slice(0, 16).replace('T', ' ')} UTC · ${rows.length} message${rows.length === 1 ? '' : 's'}${complete ? '' : ' (the newest ones: more lie further back)'}${Number.isNaN(since) ? '' : ` since ${new Date(since).toISOString().slice(0, 10)}`}`, ''];
+    let lastDay = '';
+    for (const x of rows) {
+      const d = x.at.slice(0, 10); if (d !== lastDay) { md.push(`## ${d}`, ''); lastDay = d; }
+      md.push(`**${x.name}** · ${x.at.slice(11, 16)}${x.edited ? ' (edited)' : ''}${x.reply_to ? ' ↩' : ''}`);
+      if (x.text) md.push(x.text);
+      for (const f of x.attachments || []) md.push(f.path ? `📎 [${f.name}](${encodeURI(f.path)})` : `📎 ${f.name}`);
+      if (x.reactions) md.push(x.reactions.map((r) => `${r.emoji} ${r.count}`).join('  '));
+      md.push('');
+    }
+    const base = `${dir}/${day}`;
+    opts.vault.write(`${base}.md`, Buffer.from(md.join('\n')));
+    opts.vault.write(`${base}.json`, Buffer.from(JSON.stringify({ exported: new Date(now()).toISOString(), community: comm ? { id: comm.community_id || comm.id, name: comm.name } : null, channel: ch ? { id: ch.channel_id || ch.id, name: ch.name } : { id: chat }, complete, messages: rows }, null, 1)));
+    log('bridge.exported', { bridge: 'vector', messages: rows.length, files });
+    return `Exported ${rows.length} message${rows.length === 1 ? '' : 's'} of ${head} to ${base}.md (and .json)${a.files ? `, with ${files} file${files === 1 ? '' : 's'}${skipped ? ` (${skipped} left out: too big, too many, or not downloadable)` : ''}` : ''}.${complete ? '' : ' More lie further back: export again with a larger limit, or an earlier since.'}`;
   }
 
   async function history(a = {}, ctx = {}) {

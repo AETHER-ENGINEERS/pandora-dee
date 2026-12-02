@@ -32,7 +32,13 @@ const ops = {
   channel_react: () => null, channel_unreact: () => null, channel_typing: () => null, channel_edit: () => null,
   channel_delete_message: (a) => { S.messages.delete(a.message_id); return null; },
   channel_hide: (a) => { S.messages.delete(a.message_id); return null; },
-  channel_history: (a) => [...S.messages.values()].filter((x) => x.chat_id === a.id).map((x) => x.message).slice(-(a.limit || 50)),
+  // (newest last, as the SDK keeps them; with before "<at>:<id>", only those older than it)
+  channel_history: (a) => {
+    let l = [...S.messages.values()].filter((x) => x.chat_id === a.id).map((x) => x.message).sort((x, y) => (x.at - y.at) || String(x.id).localeCompare(String(y.id)));
+    if (a.before) { const [t, i] = String(a.before).split(':'); l = l.filter((m) => m.at < Number(t) || (m.at === Number(t) && String(m.id) < i)); }
+    return l.slice(-(a.limit || 50));
+  },
+  channel_sync: () => 0,
   message: (a) => S.messages.get(a.message_id) || null,
   download_attachment: (a) => ({ __bytes: Buffer.from(`bytes of ${a.attachment.name} by ${a.author_npub}`) }),
   cached_profile: (a) => (a.npub === ME ? S.profile : a.npub === 'npub1owner' ? { name: 'Sam' } : null),

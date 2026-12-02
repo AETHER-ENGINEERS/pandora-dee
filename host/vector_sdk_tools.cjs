@@ -220,6 +220,22 @@ function createVectorTools(bot, opts = {}) {
   tool('delete_community_message', 'Delete a message you sent to a Community channel.', { channel_id: str, message_id: str }, ['channel_id', 'message_id'], async (a) => { await v('channel_delete_message', { id: a.channel_id, kind: 'community', message_id: a.message_id }); return `Deleted ${a.message_id}`; });
   tool('hide_community_message', 'Take down someone else\'s message in a Community channel, as a moderator (Manage Messages).', { chat_id: str, message_id: str }, ['chat_id', 'message_id'], async (a) => { await v('channel_hide', { id: a.chat_id, kind: 'community', message_id: a.message_id }); return 'hidden'; });
   tool('get_messages', 'A chat\'s most recent `limit` messages (skipping the newest `offset`), oldest first.', { chat_id: str, limit: num, offset: num }, ['chat_id'], async (a) => JSON.stringify(await history(String(a.chat_id), Number(a.limit) || 50, Number(a.offset) || 0)));
+  // a page of a chat's history further back (for exporting a whole channel): the local store first, and when it runs
+  // short, older messages fetched from relays (a community channel) and read again. next: the cursor for the page before
+  // it, null at the beginning.
+  tool('channel_page', 'A page of the history of a chat before a cursor (newest first), with older messages fetched from relays when the local store runs out: { messages, next }. Start without before; pass next back to go further.', { chat_id: str, before: str, limit: num }, ['chat_id'], async (a) => {
+    const id = String(a.chat_id || ''), kind = kindOf(id), limit = Math.max(1, Math.min(200, Number(a.limit) || 100));
+    const before = a.before ? String(a.before) : undefined;
+    const page = async () => { const r = (await v('channel_history', { id, kind, limit, ...(before ? { before } : {}) })) || []; return Array.isArray(r) ? r : []; };
+    let raw = await page();
+    if (raw.length < limit && kind !== 'dm') {
+      const got = await v('channel_sync', { id, max_events: 500, ...(before ? { before } : {}) }).catch(() => 0);
+      if (got) raw = await page();
+    }
+    raw.sort((x, y) => (y.at || 0) - (x.at || 0) || String(y.id).localeCompare(String(x.id)));
+    const last = raw[raw.length - 1];
+    return JSON.stringify({ messages: raw, next: raw.length && last ? `${last.at || 0}:${last.id || ''}` : null });
+  });
   tool('list_chats', 'Your chats: your DMs and your Communities\' channels, each with its latest message.', {}, [], async () => {
     const out = [];
     for (const [id, at] of [...dms.entries()].sort((x, y) => y[1] - x[1]).slice(0, 100)) out.push({ id, kind: 'dm', at, last_message: (await history(id, 1).catch(() => []))[0] || null });

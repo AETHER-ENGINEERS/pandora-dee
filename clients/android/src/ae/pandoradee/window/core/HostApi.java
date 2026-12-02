@@ -162,6 +162,26 @@ public final class HostApi {
 
     // ---- her settings the host uses (her journal, Storybook, tool router, search by meaning, making chats fit, …) ----
     /** { settings: { journalOn, storyOn, toolRouter, embedOn, compactAuto, compactPct, engine, knowledgeOn, … }, mayChange }. */
+    // ---- this device's own tools, lent to her loop on the host (host/devices.cjs, host/API.md) ----
+    /** Say which tools this device has (their definitions). Returns the names the host took. */
+    public List<Object> offerTools(List<Object> tools) throws HostException { return Json.list(send("PUT", "/host/devices/offer", Json.o("tools", tools)), "tools"); }
+    /** Her next call to this device, { id, tool, args }, waiting up to waitMs; null when none came. Throws a 409 when
+     *  the host wants the tools offered again first (it forgot this window). */
+    public Map<String, Object> nextCall(int waitMs) throws HostException {
+        Object o = send("GET", "/host/devices/next?wait=" + waitMs, null, waitMs + 15000);
+        if (Json.bool(o, "offer", false)) throw new HostException(409, "offer again");
+        return Json.str(o, "id", null) == null ? null : (Map<String, Object>) o;
+    }
+    /** Answer one of her calls: words, and pictures (base64) and files ({ name, type, data }) it brings. */
+    public void answer(String id, boolean ok, String out, List<Object> images, List<Object> imageTypes, List<Object> files) throws HostException {
+        Map<String, Object> b = Json.o("id", id, "ok", ok, "out", out == null ? "" : out);
+        if (images != null && !images.isEmpty()) { b.put("images", images); b.put("imageTypes", imageTypes); }
+        if (files != null && !files.isEmpty()) b.put("files", files);
+        send("POST", "/host/devices/result", b, 120000);
+    }
+    /** This window's tools go away (it closes, or the person stops lending them). */
+    public void byeTools() throws HostException { send("POST", "/host/devices/bye", Json.o()); }
+
     public Object herSettings() throws HostException { return send("GET", "/host/her/settings", null); }
     public void setHerSetting(String key, Object value) throws HostException { send("PUT", "/host/her/settings", Json.o(key, value)); }
 

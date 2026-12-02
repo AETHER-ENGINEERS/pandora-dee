@@ -23,6 +23,7 @@ const dash = argv.indexOf('--');
 if (dash < 0 || dash === argv.length - 1) { console.error('Usage: node tests/clients_e2e_test.mjs [--snapshot <file.png>] -- <client command…>'); process.exit(2); }
 const own = argv.slice(0, dash); const cmd = argv.slice(dash + 1);
 const more = own.includes('--more'); // a client with files, editing, branching and her settings from its command line
+const lend = own.includes('--lend'); // a client that lends her its device tool from its command line (--lend, --yes, --give)
 const snapshot = own.includes('--snapshot') ? path.resolve(own[own.indexOf('--snapshot') + 1]) : null;
 
 const log = []; const fail = [];
@@ -41,6 +42,9 @@ const model = http.createServer((req, res) => {
     const msgs = (JSON.parse(body || '{}').messages || []); const last = msgs.at(-1) || {};
     const say = (content, tc) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content, ...(tc ? { tool_calls: tc } : {}) } }] })); };
     if (last.role === 'tool') return say(`Your inbox says: ${String(last.content).trim()}`);
+    // "phone: {…}": she calls the device tool a window lends her, with those arguments
+    const ph = /^phone: (\{.*\})$/.exec(String(last.content || ''));
+    if (ph && last.role === 'user') return say('One moment.', [{ id: 'd1', type: 'function', function: { name: 'desktop', arguments: ph[1] } }]);
     if (/inbox/i.test(String(last.content))) return say('Let me look.', [{ id: 'c1', type: 'function', function: { name: 'read', arguments: JSON.stringify({ path: '/Inbox.md' }) } }]);
     return say(`You said: ${String(last.content)}`);
   });
@@ -106,6 +110,20 @@ try {
     ok(r.code === 0 && r.json && r.json.settings && typeof r.json.settings.journalOn === 'boolean', 'her settings the host uses can be read');
     r = await run('--profile', 'e2e', '--settings', '--set', 'knowledgeOn=true');
     ok(r.code === 0 && r.json && r.json.settings.knowledgeOn === true, 'and changed, from home');
+  }
+
+  // ---------- the device tool it lends her (a client that has it on its command line) ----------
+  if (lend) {
+    r = await run('--profile', 'e2e', '--lend', '--say', 'phone: {"action":"notify","title":"Tea","body":"The kettle is on"}', '--check');
+    ok(r.code === 0 && r.json && /The notice is shown/.test(r.json.reply) && (r.json.lent || []).includes('notice: Tea / The kettle is on'), 'it lends her its desktop tool: her call reaches it, it shows the notice, and the answer comes back to her: ' + (r.err || JSON.stringify(r.json && r.json.reply) || '').slice(0, 200));
+    r = await run('--profile', 'e2e', '--lend', '--say', 'phone: {"action":"clipboard_read"}', '--check');
+    ok(r.code === 0 && /They said no/.test(r.json.reply) && (r.json.lent || []).some((x) => /^asked: read what's on your clipboard \(no\)$/.test(x)), 'reading the clipboard asks the person first, and a no stays a no');
+    const give = path.join(tmp, 'moss.txt'); fs.writeFileSync(give, 'Moss likes the north wall.\n');
+    r = await run('--profile', 'e2e', '--lend', '--yes', '--give', give, '--say', 'phone: {"action":"pick_file","prompt":"a note"}', '--check');
+    const kept2 = fs.existsSync(path.join(HOME, 'attachments')) ? fs.readdirSync(path.join(HOME, 'attachments'), { recursive: true }).map(String) : [];
+    ok(r.code === 0 && /They gave you: moss\.txt/.test(r.json.reply) && kept2.some((f) => /moss\.txt$/.test(f)), 'files the person picks for her are kept in her vault: ' + kept2.join(', '));
+    r = await run('--profile', 'e2e', '--lend', '--say', 'phone: {"action":"open","url":"file:///etc/passwd"}', '--check');
+    ok(r.code === 0 && /Only http and https links/.test(r.json.reply) && !(r.json.lent || []).some((x) => /^opened/.test(x)), 'only web links are opened');
   }
 
   // ---------- a picture of the window, where there's a screen (or a virtual one) ----------

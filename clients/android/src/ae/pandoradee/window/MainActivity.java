@@ -30,7 +30,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import ae.pandoradee.window.core.DeviceTools;
 import ae.pandoradee.window.core.Discovery;
 import ae.pandoradee.window.core.HostApi;
 import ae.pandoradee.window.core.Json;
@@ -41,6 +43,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
@@ -51,6 +55,8 @@ public class MainActivity extends Activity {
     Object baked;
     HostApi api;
     AtomicBoolean watching;
+    /** set to stop lending her this phone's tools (DeviceTools), null while not lending */
+    AtomicBoolean lending;
     String screen = "", chatId, vaultPath = "/";
     HostApi.Turn running;
     TextView status, herName;
@@ -79,7 +85,7 @@ public class MainActivity extends Activity {
         else { connect(token); showChats(); }
     }
 
-    @Override protected void onDestroy() { if (watching != null) watching.set(true); super.onDestroy(); }
+    @Override protected void onDestroy() { if (watching != null) watching.set(true); stopLending(); super.onDestroy(); }
 
     @Override public void onBackPressed() {
         if ("chat".equals(screen) || "vault".equals(screen) || "settings".equals(screen)) {
@@ -104,6 +110,7 @@ public class MainActivity extends Activity {
         try { api = new HostApi(prefs.getString("host", ""), prefs.getString("resident", ""), token); }
         catch (HostApi.HostException e) { showPairing(e.getMessage()); return; }
         watch();
+        startLending();
     }
 
     // ---------------------------------------------------------------- small helpers
@@ -412,14 +419,35 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, final Intent data) {
-        if (code != PICK_FILES || result != RESULT_OK || data == null) return;
         final List<Uri> uris = new ArrayList<Uri>();
-        ClipData many = data.getClipData();
-        if (many != null) for (int i = 0; i < many.getItemCount(); i++) uris.add(many.getItemAt(i).getUri());
-        else if (data.getData() != null) uris.add(data.getData());
+        if (result == RESULT_OK && data != null) {
+            ClipData many = data.getClipData();
+            if (many != null) for (int i = 0; i < many.getItemCount(); i++) uris.add(many.getItemAt(i).getUri());
+            else if (data.getData() != null) uris.add(data.getData());
+        }
+        if (code == PICK_FOR_HER) { // her pick_file: read off the screen's thread, then handed to the waiting call
+            new Thread(new Runnable() { public void run() {
+                List<Object> got = new ArrayList<Object>();
+                try { readFiles(uris, got); } catch (Exception e) { got.clear(); }
+                pickedForHer = got; CountDownLatch w = pickWait; if (w != null) w.countDown();
+            } }).start();
+            return;
+        }
+        if (code != PICK_FILES || uris.isEmpty()) return;
         say("Reading " + uris.size() + (uris.size() == 1 ? " file…" : " files…"));
         bg(new Job() { void work() throws Exception {
-            final List<Object> got = new ArrayList<Object>(); String skipped = "";
+            final List<Object> got = new ArrayList<Object>(); final String left = readFiles(uris, got);
+            ui(new Runnable() { public void run() {
+                for (Object f : got) if (pending.size() < 10) pending.add(f);
+                showPending();
+                say(left.length() > 0 ? "Left out:" + left : got.size() > 0 ? "They'll go with your next message." : "");
+            } });
+        } });
+    }
+
+    /** Files the person picked, read into { name, type, data (base64) }: 25 MB each at most. → what was left out. */
+    String readFiles(List<Uri> uris, List<Object> got) throws Exception {
+            String skipped = "";
             for (Uri u : uris) {
                 String name = u.getLastPathSegment() != null ? u.getLastPathSegment() : "a file"; long size = -1;
                 Cursor c = getContentResolver().query(u, null, null, null, null);
@@ -440,13 +468,74 @@ public class MainActivity extends Activity {
                 String type = getContentResolver().getType(u);
                 got.add(Json.o("name", name, "type", type == null ? "application/octet-stream" : type, "data", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)));
             }
-            final String left = skipped;
+            return skipped;
+    }
+
+    // ---------------------------------------------------------------- this phone's tools, lent to her (DeviceTools)
+    static final int PICK_FOR_HER = 42;
+    volatile List<Object> pickedForHer; volatile CountDownLatch pickWait;
+    void startLending() {
+        if (api == null || lending != null || !prefs.getBoolean("lendDesktop", false)) return;
+        final AtomicBoolean stop = new AtomicBoolean(false); lending = stop;
+        final HostApi a = api; final DeviceTools.Hands h = new PhoneHands();
+        new Thread(new Runnable() { public void run() { DeviceTools.lend(a, h, name(), stop, null); } }).start();
+    }
+    void stopLending() { if (lending != null) { lending.set(true); lending = null; } }
+
+    /** What the phone does for her: on the screen's thread, waiting for the person where she asks. */
+    final class PhoneHands implements DeviceTools.Hands {
+        /** run on the screen's thread and wait for it (up to five minutes: the person may be asked) */
+        <T> T onScreen(final java.util.concurrent.Callable<T> f) {
+            final Object[] out = { null }; final CountDownLatch done = new CountDownLatch(1);
+            ui(new Runnable() { public void run() { try { out[0] = f.call(); } catch (Exception e) { out[0] = null; } finally { done.countDown(); } } });
+            try { done.await(5, TimeUnit.MINUTES); } catch (InterruptedException e) { return null; }
+            @SuppressWarnings("unchecked") T t = (T) out[0]; return t;
+        }
+        public boolean ask(final String what) {
+            final boolean[] yes = { false }; final CountDownLatch said = new CountDownLatch(1);
             ui(new Runnable() { public void run() {
-                for (Object f : got) if (pending.size() < 10) pending.add(f);
-                showPending();
-                say(left.length() > 0 ? "Left out:" + left : got.size() > 0 ? "They'll go with your next message." : "");
+                DialogInterface.OnClickListener l = new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { yes[0] = which == DialogInterface.BUTTON_POSITIVE; said.countDown(); } };
+                new AlertDialog.Builder(this_()).setTitle(name()).setMessage(name() + " asks to " + what + ".\n\nLet her?").setCancelable(false)
+                    .setPositiveButton("Let her", l).setNegativeButton("No", l).show();
             } });
-        } });
+            try { if (!said.await(5, TimeUnit.MINUTES)) return false; } catch (InterruptedException e) { return false; }
+            return yes[0];
+        }
+        public void notice(final String title, final String body) {
+            ui(new Runnable() { public void run() { Toast.makeText(this_(), title + (body.length() > 0 ? ": " + body : ""), Toast.LENGTH_LONG).show(); } });
+        }
+        public boolean clipboardWrite(final String text) {
+            Boolean ok = onScreen(new java.util.concurrent.Callable<Boolean>() { public Boolean call() {
+                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("from her", text)); return true;
+            } });
+            return Boolean.TRUE.equals(ok);
+        }
+        public String clipboardRead() {
+            return onScreen(new java.util.concurrent.Callable<String>() { public String call() {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (!cm.hasPrimaryClip()) return "";
+                ClipData c = cm.getPrimaryClip(); if (c == null || c.getItemCount() == 0) return "";
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < c.getItemCount(); i++) { CharSequence t = c.getItemAt(i).coerceToText(this_()); if (t != null) sb.append(sb.length() > 0 ? "\n" : "").append(t); }
+                return sb.toString();
+            } });
+        }
+        public boolean open(final String url) {
+            Boolean ok = onScreen(new java.util.concurrent.Callable<Boolean>() { public Boolean call() { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); return true; } });
+            return Boolean.TRUE.equals(ok);
+        }
+        public List<Object> pickFiles(final String prompt) {
+            final CountDownLatch w = new CountDownLatch(1); pickWait = w; pickedForHer = null;
+            Boolean started = onScreen(new java.util.concurrent.Callable<Boolean>() { public Boolean call() {
+                say(name() + " asks for files" + (prompt.length() > 0 ? ": " + prompt : "") + " (Back gives none)");
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                if (Build.VERSION.SDK_INT >= 18) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                startActivityForResult(i, PICK_FOR_HER); return true;
+            } });
+            if (!Boolean.TRUE.equals(started)) return new ArrayList<Object>();
+            try { if (!w.await(5, TimeUnit.MINUTES)) return new ArrayList<Object>(); } catch (InterruptedException e) { return new ArrayList<Object>(); }
+            List<Object> got = pickedForHer; return got == null ? new ArrayList<Object>() : got;
+        }
     }
 
     // ---------------------------------------------------------------- her vault
@@ -539,6 +628,13 @@ public class MainActivity extends Activity {
         screen = "settings"; page.removeAllViews(); nav();
         final LinearLayout hers = column(); page.addView(hers);
         page.addView(text("This phone", 17, TEXT));
+        final Switch lend = new Switch(this_()); lend.setText("Lend her this phone's tools while this window is open (short notices and the clipboard; reading the clipboard, links and files only with your yes, each time)"); lend.setTextColor(TEXT);
+        lend.setChecked(prefs.getBoolean("lendDesktop", false));
+        lend.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) {
+            prefs.edit().putBoolean("lendDesktop", on).apply();
+            if (on) startLending(); else stopLending();
+        } });
+        page.addView(lend);
         page.addView(text("Paired as \"" + prefs.getString("device", "") + "\" with " + prefs.getString("host", "") + ". Its key is kept " + KeySeal.where(prefs) + ".", 14, MUTED));
         page.addView(button("Forget this phone (unpair)", new View.OnClickListener() { public void onClick(View v) {
             if (!"Sure?".equals(((Button) v).getText().toString())) { ((Button) v).setText("Sure?"); say("Tap again: its key stops working on her host, and it's forgotten here. Her chats stay on her host."); return; }

@@ -1,6 +1,6 @@
 {
   "name": "pandora-dee-desktop",
-  "version": "2.30.0",
+  "version": "2.30.1",
   "private": true,
   "description": "Pandora Dee as a desktop app: the Atelier in its own window, her vault a real folder on the computer.",
   "license": "MIT",

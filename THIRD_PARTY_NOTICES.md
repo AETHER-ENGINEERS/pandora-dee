@@ -65,6 +65,15 @@ Silkscreen and JetBrains Mono (latin subsets, from `@fontsource` 5.3.0), SIL OFL
 | --- | --- | --- |
 | Vector, vector-agent, vector-core | MIT | https://github.com/VectorPrivacy/Vector — fetched and built by `jade-vector/setup.sh` or the Dockerfile, with a small patch (`jade-vector/patch_vector_agent.py`). |
 
+## Her windows (`clients/`)
+
+| Component | Version | License | Notes |
+| --- | --- | --- | --- |
+| .NET runtime (carried by the self-contained Linux and macOS builds) | 10 | MIT | https://github.com/dotnet/runtime |
+| Avalonia (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`) | 12.2.0 | MIT | The Linux and macOS window. |
+| Markdig | 0.37.0 | BSD-2-Clause | Reads her words as Markdown in the Linux and macOS window. |
+| Markdig.Wpf | 0.5.0.1 | MIT | Draws her words as Markdown in the Windows window. |
+
 ## Build tools (downloaded, not shipped)
 
 Apktool 2.10.0 (Apache-2.0), uber-apk-signer 1.3.0 (Apache-2.0), dex2jar / dx 30.0.2 (Apache-2.0),

@@ -141,13 +141,13 @@ from this list is missing now:
 - [x] Android client, and a per-resident install for it (`clients/android`): her native window (Android 5 and up, no web
   view), one app per resident (`build-apk.sh --resident <id> --name <her name>`: its own package, named after her, so
   one install never replaces another). It pairs, shows her chats live, talks with her, and can stop, ask again, rename
-  and delete. It also has her vault and her switches. Still to come there: editing and branching from a message,
-  attachments, her models and settings, and the phone's own tools.
+  and delete. It also has her vault and her switches, and since 2.30.1 editing and branching from a message,
+  attachments, her models and her settings. Still to come there: the phone's own tools.
 - [x] Linux and macOS clients, and Setup for them (`clients/desktop`): her window (Avalonia, no web view), with the same
   chats, vault and settings as the Windows window. Its key is kept in the keychain, or the keyring. `setup.sh` installs
   her host (a systemd user service or a LaunchAgent), her window (per resident: its own launcher and menu entry, or
-  its own app), or both, and pairs the window itself. Still to come there: pasting pictures, lending her the
-  computer's tools, Markdown, and bringing a backup in.
+  its own app), or both, and pairs the window itself. Since 2.30.1 it also pastes pictures and files,
+  draws her words from Markdown, and Setup brings a backup in. Still to come there: lending her the computer's tools.
 
 Both clients pair and talk with a real host in CI (`tests/clients_e2e_test.mjs`). Neither has been run yet on a real
 Linux desktop, Mac or phone.

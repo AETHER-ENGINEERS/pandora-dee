@@ -2,6 +2,10 @@
 // same options as the Linux and macOS window (tests/clients_e2e_test.mjs runs both against a real host).
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --host <address> [--resident <id>] --pair <PIN> [--device <name>]
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --say <text> --check [--chat <id>]
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --say <text> --file <path> --check [--chat <id>]
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --chat <id> --edit <at> --say <text> --check
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --chat <id> --branch <upto>
+//   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --settings [--set <key>=<true|false|text>]
 //   java -cp <classes> ae.pandoradee.window.core.Check --profile <name> --unpair
 //   java -cp <classes> ae.pandoradee.window.core.Check --find
 // Profiles go in PANDORA_DEE_CONFIG (default ./profiles): profile.json, and the key in a file only this account reads.
@@ -69,9 +73,27 @@ public final class Check {
         }
         Map<String, Object> hello = api.hello();
         if (!Boolean.TRUE.equals(hello.get("paired"))) { System.err.println("Her host doesn't know this device any more: pair it again."); return 2; }
+        if (opt("branch") != null) {
+            String id = api.branch(opt("chat"), Integer.parseInt(opt("branch")));
+            System.out.println(Json.write(Json.o("chat", id, "messages", Json.list(api.chat(id), "messages").size())));
+            return id != null ? 0 : 4;
+        }
+        if (flag("settings")) {
+            String set = opt("set");
+            if (set != null) { int i = set.indexOf('='); String v = set.substring(i + 1); api.setHerSetting(set.substring(0, i), "true".equals(v) ? (Object) Boolean.TRUE : "false".equals(v) ? (Object) Boolean.FALSE : v); }
+            System.out.println(Json.write(api.herSettings()));
+            return 0;
+        }
         String text = opt("say");
         if (text == null) { System.out.println(Json.write(Json.o("resident", hello.get("id"), "name", hello.get("name"), "chats", api.chats().size()))); return 0; }
-        HostApi.Turn t = api.follow(api.say(text, opt("chat")));
+        java.util.List<Object> files = new java.util.ArrayList<Object>();
+        if (opt("file") != null) {
+            File f = new File(opt("file")); FileInputStream in = new FileInputStream(f);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(); byte[] b = new byte[65536]; int n;
+            try { while ((n = in.read(b)) > 0) out.write(b, 0, n); } finally { in.close(); }
+            files.add(Json.o("name", f.getName(), "type", "text/plain", "data", java.util.Base64.getEncoder().encodeToString(out.toByteArray())));
+        }
+        HostApi.Turn t = api.follow(opt("edit") != null ? api.edit(opt("chat"), Integer.parseInt(opt("edit")), text) : api.say(text, opt("chat"), files));
         Map<String, Object> chat = api.chat(t.chat);
         List<Object> msgs = Json.list(chat, "messages");
         System.out.println(Json.write(Json.o("resident", hello.get("id"), "chat", t.chat, "state", t.state, "reply", t.reply, "error", t.error, "steps", t.steps, "messages", msgs.size())));

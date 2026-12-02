@@ -89,8 +89,10 @@ Her work is meant to happen with someone there. A loop running on its own, answe
 person's provider details (an Ollama address, an account name) into a channel or a DM with other people. So the host
 is **awake only while a client is connected**, and naps otherwise (`host/nap.cjs`).
 
-- **A client** is the Atelier open in a browser or the app. The page's bridge holds a presence stream
-  (`/host/presence/stream`) open, and reopens it if it drops. The pairing page alone doesn't count.
+- **A client** is the Atelier open in a browser or the app, or one of her windows (Windows, Linux, macOS, Android)
+  while it's open. The page's bridge holds a presence stream (`/host/presence/stream`) open, and her windows hold her
+  live stream (`/host/state/stream`); each reopens its stream if it drops. A page holding both counts once. The
+  pairing page alone doesn't count.
 - **Waking:** when the first client connects, the host wakes at once.
 - **Grace period:** when the last client leaves, the host waits (`--nap-grace <seconds>`, default 60), so a refresh or
   a blink of the Wi-Fi doesn't send it to sleep.
@@ -775,21 +777,18 @@ with the same steps, and with ways back. Nothing new to learn, and no second for
 
 What's still to come, as of 2.30.0 ([PARITY.md](PARITY.md) keeps the full list):
 
-1. **Her native windows don't keep her awake.** Only her Atelier page holds the presence stream (`/host/presence/stream`),
-   so with only native windows open she still naps: what's said to her from a window is answered, but her own work
-   (answering on her bridges, her heartbeat, schedules and curiosity) waits for her Atelier to be open somewhere.
-2. **Plain HTTP on the network** can be read by others on the same network. Prefer the tailnet's HTTPS for anything
+1. **Plain HTTP on the network** can be read by others on the same network. Prefer the tailnet's HTTPS for anything
    beyond the home network.
-3. **The real shell (`host_shell`) sees the home through the host's own paths.** A relative path, or
+2. **The real shell (`host_shell`) sees the home through the host's own paths.** A relative path, or
    `$PANDORA_HOME/Pandora/SOUL.md`, reaches the file the vault calls `/Pandora/SOUL.md`; a bare `/Pandora/…` there means
    the host's own `/`. (Her `bash` is her Atelier's shell, over her vault, and has no such difference.)
-4. **On the host, still to come:** the model router, and her Atelier's `embeddings` tool (memory search by meaning works,
+3. **On the host, still to come:** the model router, and her Atelier's `embeddings` tool (memory search by meaning works,
    through `vault_search`).
-5. **Her windows:**
-   - Android: editing and branching from a message, attachments, her models and settings, and the phone's own tools.
-   - Linux and macOS: pasting pictures, lending her the computer's tools, Markdown, and bringing a backup in from Setup.
+4. **Her windows:**
+   - Android: the phone's own tools for her loop.
+   - Linux and macOS: lending her the computer's tools.
    - Both pair and talk with a real host in CI, but neither has been run yet on a real Linux desktop, Mac or phone.
-6. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
+5. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
    (Windows), and shows the command to run elsewhere.
 
 Tests: `tests/home_host_test.mjs`, `tests/host_atelier_tools_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run

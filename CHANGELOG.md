@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.30.1
+What 2.30.0 left undone, and a Vector fix:
+
+- **Vector links reach her whole, and work where a chat is asked for.** A link to a community, a channel or a message
+  (`https://vectorapp.io/go#c/<community>/<channel>`, Vector 0.5.2's own links) is read into its ids and written out
+  whole with each Vector message she's given, on the host and in her Atelier, saying whether she's in that channel and
+  that a link isn't an invite (joining takes an invite link). Her `vector` tool takes such a link as the chat to write
+  to, and a quoted reply is never cut through the middle of a link.
+- **Her windows keep her awake.** A window holding her live stream (Windows, Linux, macOS, Android) counts as someone
+  there, as her Atelier's page does, so her bridges, heartbeat and schedules run while any of her windows is open. A
+  page holding both streams is counted once.
+- **The Harbor from the menu:** `setup.sh` adds a menu entry on Linux and an app on macOS, as the Windows Setup puts it
+  in the Start Menu; it goes when the host does.
+- **Her Android window catches up:** long-press a message to edit yours and ask her again, branch the chat from it, or
+  copy it; 📎 sends files with a message; Settings has her models job by job, trying her model again, and her settings
+  the host uses.
+- **Her Linux and macOS window catches up:** her words drawn from Markdown, pictures and files pasted from the
+  clipboard, and Setup bringing a backup of her Atelier in (`setup.sh --backup`, or its Her things page).
+- v2.30.0 is marked a pre-release; this one is the release to use.
+
 ## 2.30.0
 Pandora Dee as **a home host and her windows**: her vault and her loop live on one computer, and every device talks
 with the same Pandora, in the same chats. It also brings in Jade Vault 2.23 to 2.29 in her own words, her own

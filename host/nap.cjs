@@ -6,7 +6,8 @@
 // the bridges. It stays up for files, pairing, the shell when a client calls it, and its log.
 //
 // A client is connected while it holds a presence stream open (GET /host/presence/stream: the page's bridge opens
-// one and reopens it if it drops). When the last one closes, a short grace period (a refresh, a dropped Wi-Fi) passes
+// one and reopens it if it drops), or her live stream (GET /host/state/stream: her windows on Windows, Linux, macOS and
+// Android hold it while they're open). When the last one closes, a short grace period (a refresh, a dropped Wi-Fi) passes
 // before the host naps. The first client to connect wakes it at once.
 
 'use strict';
@@ -27,12 +28,14 @@ function createNap(opts = {}) {
   let since = now();
   let timer = null;
   const wakeFns = new Set(), napFns = new Set();
+  // a page holds both streams (presence and her live one): it's one client, counted by its device and page
+  const count = () => new Set([...clients.values()].map((c) => `${c.device}\u0000${c.page}`)).size;
 
   function wake() {
     if (timer) { clearTimeout(timer); timer = null; }
     if (awake) return;
     awake = true; since = now();
-    log('wake', { clients: clients.size });
+    log('wake', { clients: count() });
     for (const f of wakeFns) { try { f(); } catch { /* a listener never stops the others */ } }
   }
   function nap() {
@@ -45,13 +48,13 @@ function createNap(opts = {}) {
   function connect(client = {}) {
     const key = ++seq;
     clients.set(key, { device: client.device || '', page: client.page || '', since: now() });
-    log('client.connected', { device: client.device || '', clients: clients.size });
+    log('client.connected', { device: client.device || '', clients: count() });
     wake();
     let gone = false;
     return function release() {
       if (gone) return; gone = true;
       clients.delete(key);
-      log('client.left', { device: client.device || '', clients: clients.size });
+      log('client.left', { device: client.device || '', clients: count() });
       if (!clients.size && awake && !timer) timer = setTimeout(nap, graceMs);
     };
   }
@@ -59,7 +62,7 @@ function createNap(opts = {}) {
     connect,
     awake: () => awake,
     graceMs,
-    state: () => ({ awake, since: new Date(since).toISOString(), clients: clients.size, graceMs, napsIn: timer ? graceMs : null }),
+    state: () => ({ awake, since: new Date(since).toISOString(), clients: count(), graceMs, napsIn: timer ? graceMs : null }),
     onWake: (f) => (wakeFns.add(f), () => wakeFns.delete(f)),
     onNap: (f) => (napFns.add(f), () => napFns.delete(f)),
     close() { if (timer) clearTimeout(timer); timer = null; },

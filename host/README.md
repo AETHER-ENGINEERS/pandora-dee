@@ -276,8 +276,8 @@ Two of Lucky's programs, kept by the host beside her bridges, on Windows as on L
 
 - **[Vectiq](https://github.com/lucky-edgelord/aio-vector-bot)**, the all-in-one community bot for Vector:
   moderation, verification, welcome and onboarding, levels, an economy, tickets, giveaways, events, games and its
-  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, it
-  makes its own). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
+  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, the
+  host makes it a new account). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
   under her usual rules (her person anywhere; in a community, its admins run it and anyone may ask her to look; heavy
   ones, deleting a channel, category or role, or a ban, wait for the go-ahead). Members get its features in chat.
   - **No CAPTCHA by default:** many of her community's members are AIs, so new members are welcomed with a ✅

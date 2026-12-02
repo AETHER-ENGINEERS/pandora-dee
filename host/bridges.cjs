@@ -48,14 +48,17 @@ function normalize(item) {
 function createBridgeLink(cfg, { log = () => {} } = {}) {
   const name = cfg.name;
   let sid = null, ready = null, child = null, stopping = false, restarts = 0;
+  let seq = 0; // JSON-RPC ids: whole numbers (FastMCP doesn't take a fraction for one)
   const forClient = []; // messages the Atelier may answer now, handed over on its next get_new_messages
 
   async function rpc(method, params, notify = false) {
-    const body = { jsonrpc: '2.0', method, ...(params ? { params } : {}), ...(notify ? {} : { id: Date.now() + Math.random() }) };
-    const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(cfg.token ? { Authorization: 'Bearer ' + cfg.token } : {}), ...(sid ? { 'Mcp-Session-Id': sid } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+    const body = { jsonrpc: '2.0', method, ...(params ? { params } : {}), ...(notify ? {} : { id: ++seq }) };
+    const r = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(cfg.token ? { Authorization: 'Bearer ' + cfg.token } : {}), ...(sid && method !== 'initialize' ? { 'Mcp-Session-Id': sid } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
     const s = r.headers.get('mcp-session-id'); if (s) sid = s;
     if (notify || r.status === 202) return null;
     const t = await r.text();
+    // a session the program no longer knows (it started again): forget it, and the next call begins a new one
+    if ((r.status === 404 || r.status === 400) && method !== 'initialize' && sid) { sid = null; ready = null; throw Object.assign(new Error(`${name} bridge: its session ended`), { again: true }); }
     if (!r.ok) throw new Error(`${name} bridge: HTTP ${r.status}`);
     let j; try { j = JSON.parse(/^\s*(event|data):/m.test(t) ? t.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).pop() : t); } catch { throw new Error(`${name} bridge: not an answer`); }
     if (Array.isArray(j)) j = j[0];
@@ -63,10 +66,12 @@ function createBridgeLink(cfg, { log = () => {} } = {}) {
     return j.result;
   }
   function init() {
-    if (!ready) ready = (async () => { await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'pandora-dee-host', version: '1' } }); await rpc('notifications/initialized', null, true); })().catch((e) => { ready = null; throw e; });
+    if (!ready) ready = (async () => { sid = null; await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'pandora-dee-host', version: '1' } }); await rpc('notifications/initialized', null, true); })().catch((e) => { ready = null; throw e; });
     return ready;
   }
-  async function callTool(tool, args = {}) { await init(); return rpc('tools/call', { name: tool, arguments: args }); }
+  // (init that failed is tried afresh next time; a session that ended is begun again once)
+  const fresh = async (f) => { try { await init(); return await f(); } catch (e) { if (!e.again) { ready = null; throw e; } await init(); return f(); } };
+  async function callTool(tool, args = {}) { return fresh(() => rpc('tools/call', { name: tool, arguments: args })); }
   const textOf = (res) => (res?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
 
   // a bridge the host runs as a program of its own (host/bridge_programs.cjs) readies itself first: a free port, what
@@ -115,7 +120,7 @@ function createBridgeLink(cfg, { log = () => {} } = {}) {
     },
     async send({ chat, text, replyTo }) { return callTool('send_message', { chat_id: String(chat), content: String(text), ...(replyTo != null ? { replied_to: String(replyTo) } : {}) }); },
     callTool,
-    async listTools() { await init(); return rpc('tools/list', {}); },
+    async listTools() { return fresh(() => rpc('tools/list', {})); },
   };
 }
 

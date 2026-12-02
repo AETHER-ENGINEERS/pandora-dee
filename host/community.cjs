@@ -220,6 +220,15 @@ function createCommunity(opts) {
     await writeConfig({ mcp: mcpPort, dashboard: dashboardPort });
     const token = mcpToken();
     const s = settings();
+    // no key given: the host makes Vectiq a new account of its own (a fresh secret key, kept in its key file, never shown)
+    // (minted by the Vector SDK itself, in Vectiq's own Python; it goes straight into the key file)
+    if (!keySet('vectiqKey')) {
+      const g = await run(vpy, ['-c', 'import sys, vector; sys.stdout.write(vector.generate_nsec())'], { env: env(), timeout: 60000 });
+      const nsec = g.ok ? g.out.trim() : '';
+      if (!/^nsec1[0-9a-z]{50,}$/.test(nsec)) return { wait: 'Vectiq has no key, and a new one could not be made (give it one at the campfire)' };
+      const sec = readJson(secretsFile, {}); sec.vectiqKey = nsec; writeJson(secretsFile, sec, 0o600);
+      log('community.key.made', { key: 'vectiqKey' });
+    }
     const key = keyOf('vectiqKey');
     return {
       command: bin('vectiq'), args: ['--config', vqConfig], cwd: vq,

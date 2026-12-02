@@ -1126,7 +1126,7 @@
         : J && J.state === 'failed' ? `<p class="note">The install stopped${J.step ? ` at ${esc(J.step)}` : ''}: ${esc(J.why || '')}. Its log is beside the host's records.</p>` : '';
       h += `<p class="row"><button class="ghost" id="cmCheck">Check again</button> <button class="sail" id="cmInstall"${N.missing.length || !atHost || (J && J.state === 'installing') ? ' disabled' : ''}>Install Vectiq and vdbridge</button></p>`;
     } else {
-      h += `<div class="kv"><span>Vectiq</span><span>${lit ? 'lit: the host runs it' : 'installed, not lit'}</span><span>Its key</span><span>${V.keySet ? 'hung up' : 'not given (it makes its own account on first light)'}</span><span>Verification</span><span>${esc(VERIFY_WORDS[V.verification] || V.verification)}</span><span>Its dashboard</span><span>${V.dashboard ? 'on, on this computer (usually http://127.0.0.1:8090)' : 'off'}</span></div>
+      h += `<div class="kv"><span>Vectiq</span><span>${lit ? 'lit: the host runs it' : 'installed, not lit'}</span><span>Its key</span><span>${V.keySet ? 'hung up' : 'not given (the host makes it a new account on first light)'}</span><span>Verification</span><span>${esc(VERIFY_WORDS[V.verification] || V.verification)}</span><span>Its dashboard</span><span>${V.dashboard ? 'on, on this computer (usually http://127.0.0.1:8090)' : 'off'}</span></div>
         <label class="small">How new members show they're welcome</label>
         <div class="row"><select class="line" id="vqVerify" style="width:auto">${['button', 'question', 'captcha', 'off'].map((m) => `<option value="${m}"${m === V.verification ? ' selected' : ''}>${esc(VERIFY_WORDS[m])}</option>`).join('')}</select></div>
         <label class="small">Its owners (npubs that may run it from chat, as you do)</label>

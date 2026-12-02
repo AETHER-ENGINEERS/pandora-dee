@@ -212,13 +212,23 @@ ${m.chat}`;
     queue.done(m.seq);
     return true;
   }
+  // messages from her quiet list: one line each in the host's own folder (never her vault), counted in the log now and then
+  let quietCount = 0;
+  function keepQuiet(bridge, m) {
+    quietCount++;
+    if (opts.quietFile) { try { fs.appendFileSync(opts.quietFile, JSON.stringify({ at: Date.now(), bridge, id: m.id, chat: m.chat, from: m.from, fromId: m.fromId, text: m.text, sent: m.at }) + '\n'); } catch { /* the count still goes up */ } }
+    if (quietCount === 1 || quietCount % 500 === 0) log('bridge.quiet', { bridge, kept: quietCount });
+  }
   async function pollOnce() {
     // receiving is its own switch: on through naps and outages, so messages keep landing in the queue
     if (!settings.on('receive')) return;
     for (const b of bridges) {
       let got = [];
       try { got = (await b.poll()) || []; } catch { log('bridge.poll.failed', { bridge: b.name }); continue; }
+      const quiet = new Set((settings.get().quietFrom || []).map((x) => String(x).toLowerCase()));
       for (const m of got) {
+        // a sender on her quiet list (a bridge copying a server's history, say): never handed to her, kept on file
+        if (quiet.size && [m.fromId, m.from].some((x) => x != null && quiet.has(String(x).toLowerCase()))) { keepQuiet(b.name, m); continue; }
         // answered now only while she's there and may send; otherwise it waits, and the sender gets her notice once
         const now = settings.on('send') && settings.on('loop');
         const rec = queue.add(b.name, { ...m, live: now });

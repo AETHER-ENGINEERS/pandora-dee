@@ -1383,7 +1383,7 @@ function createResident(opts, shared) {
     startRuntime(o = {}) {
       // brain 'host': her loop on the host (host/loop.cjs), along her models' chains; "Try the model again" asks them
       const own = o.brain === 'host' ? { model: loopModel, probe: () => models.check() } : {};
-      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
+      runtime = createRuntime({ settings, queue, redact, log: event, trace, home: root, quietFile: path.join(stateDir, 'quiet-messages.jsonl'), roleOf: bridgeTools.roleOf, personSaid: bridgeTools.personSaid, ...own, ...o }).start();
       community.start(); // vdbridge's two-way bridge, when it was left running
       if (runtime.brain === 'host') {
         rhythms = setInterval(herSchedules, o.schedulesMs || 10000);

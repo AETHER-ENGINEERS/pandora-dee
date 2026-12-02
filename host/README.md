@@ -260,6 +260,11 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   Docker still work for anyone using them.
 
 - **It reads every new message into the queue, napping or not,** so nothing is lost while she can't answer.
+- **Her quiet list** (`quietFrom` in the host's settings: npubs, ids or names, comma-separated) holds senders whose
+  messages she isn't handed, such as vdbridge's own account while it copies a server's history into a Community. Their
+  messages go to `quiet-messages.jsonl` in the host's own folder, never her vault or her queue.
+- **An Atelier the host doesn't serve** (her browser Atelier, pointed at a bridge below) counts as connected while it
+  keeps calling her bridges, so she stays awake and answers herself.
 - **The Atelier reaches the bridges through the host** at `/bridges/<name>/mcp`, with the very same tools as today, so
   its Vector and Discord behaviour doesn't change. Point its Discord or Vector address at
   `http://<host>/bridges/discord/mcp` (any key: the page's bridge script sends the device's own).

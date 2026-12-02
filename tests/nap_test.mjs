@@ -272,6 +272,18 @@ const c6 = await connect(); await sleep(3300);
 ok(queue.size() === 6 && fs.readFileSync(path.join(host.stateDir, 'events.jsonl'), 'utf8').includes('"queue.large"') && c6.last.waitingLarge === true, 'past the warning size the host says the queue is large (to the client and in the log), and keeps every message');
 c6.close();
 
+// ---------- her quiet list: a sender copying a server's history isn't handed to her, it's kept on file ----------
+host.settings.set({ quietFrom: 'npub1copybot, someone-else' }, 'test');
+ok(JSON.stringify(host.settings.get().quietFrom) === '["npub1copybot","someone-else"]', 'the quiet list takes a comma-separated line');
+const before = queue.size();
+for (let i = 0; i < 3; i++) vector.inbox.push({ id: 'copy' + i, chat: 'chan-history', from: 'npub1copybot', fromId: 'npub1copybot', text: 'old message ' + i, at: Date.now() });
+msg(vector, 'real1', 'chan-history', 'a-person', 'hi Fae');
+await sleep(300);
+const quietLines = fs.readFileSync(path.join(host.stateDir, 'quiet-messages.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const cameIn = fs.readFileSync(path.join(host.stateDir, 'trace.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"bridge.in"'));
+ok(before >= 0 && !queue.list().some((m) => /^copy/.test(m.id)) && !cameIn.some((l) => l.includes('"copy')) && cameIn.some((l) => l.includes('"real1"')) && quietLines.length === 3 && quietLines.every((q) => q.fromId === 'npub1copybot' && /^old message/.test(q.text)), "the quiet sender's messages go to the host's own file, never to her queue; everyone else's still reach her");
+host.settings.set({ quietFrom: [] }, 'test');
+
 // the log tells the story
 const kinds = fs.readFileSync(path.join(host.stateDir, 'events.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).kind);
 ok(['client.connected', 'wake', 'client.left', 'nap', 'queue.add', 'queue.deliver', 'queue.written', 'queue.cleared', 'queue.choice', 'heartbeat.skipped'].every(k => kinds.includes(k)), 'the host log records connections, waking, napping, the queue and each choice');

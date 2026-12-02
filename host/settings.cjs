@@ -43,6 +43,7 @@ const DEFAULTS = {
                              //   regular check marks it back by itself. Either way, sending and the rest stay off.
   notices: { discord: { default: NOTICE, people: {}, chats: {} }, vector: { default: NOTICE, people: {}, chats: {} } },
   redactWords: [],           // account names and the like, hidden from anything leaving through a bridge
+  quietFrom: [],             // senders (npubs, ids or names) whose messages she isn't handed: kept on file instead
   napGraceSec: 60,
   queueWarnAt: 1000,
   colors: COLORS,
@@ -101,6 +102,7 @@ function createSettings(stateDir, { log = () => {} } = {}) {
       if ('afterNap' in p && !['auto', 'ask'].includes(p.afterNap)) delete p.afterNap;
       if ('afterModel' in p && !['auto', 'ask'].includes(p.afterModel)) delete p.afterModel;
       if ('redactWords' in p) p.redactWords = (Array.isArray(p.redactWords) ? p.redactWords : String(p.redactWords).split(/[\n,]/)).map((s) => String(s).trim()).filter(Boolean);
+      if ('quietFrom' in p) p.quietFrom = (Array.isArray(p.quietFrom) ? p.quietFrom : String(p.quietFrom).split(/[\n,]/)).map((s) => String(s).trim()).filter(Boolean);
       if ('colors' in p) p.colors = Object.fromEntries(Object.entries(p.colors || {}).filter(([, v]) => /^#[0-9a-f]{6}$/i.test(String(v))));
       if ('notices' in p) delete p.notices; // notices change through setNotice, which checks them
       if ('models' in p) delete p.models;   // and her models through host/models.cjs, which checks them

@@ -231,6 +231,8 @@ if [ "$MODE" != client ]; then
   [ -d "$HOST_FILES/app/modules" ] && { mkdir -p "$HOST_DIR/app/modules"; cp "$HOST_FILES/app/modules/"*.js "$HOST_DIR/app/modules/"; }
   [ -f "$HOST_FILES/app/vendor/jade_kg.wasm" ] && { mkdir -p "$HOST_DIR/app/vendor"; cp "$HOST_FILES/app/vendor/jade_kg.wasm" "$HOST_DIR/app/vendor/"; }
   for f in pandora-dee.html vault-loci.xdc; do [ -f "$HOST_FILES/dist/$f" ] && cp "$HOST_FILES/dist/$f" "$HOST_DIR/dist/"; done
+  # her Discord bridge (the host runs it with python3; discord.py installed once: host/README.md)
+  if [ -d "$HOST_FILES/pandora-discord" ]; then mkdir -p "$HOST_DIR/pandora-discord"; cp "$HOST_FILES/pandora-discord/"*.py "$HOST_FILES/pandora-discord/requirements.txt" "$HOST_DIR/pandora-discord/"; fi
   for f in LICENSE LICENSE-AETHER-ENGINEERS.md; do [ -f "$HOST_FILES/$f" ] && cp "$HOST_FILES/$f" "$HOST_DIR/"; done
   cp "$0" "$HOST_DIR/setup.sh"; chmod +x "$HOST_DIR/setup.sh"
   mkdir -p "$HOME_DIR" "$STATE_DIR"

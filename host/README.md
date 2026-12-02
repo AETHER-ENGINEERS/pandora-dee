@@ -215,9 +215,41 @@ able!"), and she can have her own words for one person or one chat, or say nothi
 
 ## The host is her bridge
 
-The host runs her Vector and Discord bridges itself (`host/bridges.cjs`). These are the Atelier's own `pandora-vector`
-and `pandora-discord`, started as the host's children (or reached where they already run), set up in the settings
-page.
+The host runs her Vector and Discord bridges itself (`host/bridges.cjs`), started as the host's children (or reached
+where they already run), set up in the settings page or lit at the Harbor's campfire.
+
+### Bridges the host runs itself (`host/bridge_programs.cjs`)
+
+A bridge set up as `{ "program": "vector" }` or `{ "program": "discord" }` (the settings page's "the host runs it
+itself", the default; or **Light Vector** / **Light Discord** at the campfire) is the host's own to run, on Windows as on
+Linux and macOS. The host picks a free local port, makes the token between itself and the bridge (in the bridge's
+folder, `bridges/<name>/` in the host's records), starts it, and starts it again if it stops. Until a bridge can start,
+the host's log says why (`bridge.waiting`) and it tries again later.
+
+- **Vector** runs `host/vector_bridge.cjs` on Lucky's [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js)
+  (MIT): the Vector Rust SDK in a prebuilt Node addon for Windows x64, Linux (x64, arm64) and macOS. Node is all it
+  needs. The first time, the host installs the SDK with npm at the pinned version (`vector-sdk-js@0.1.0`) into
+  `bridges/vector/sdk/`. Its tools are the patched vector-agent's (same names, arguments and answers;
+  `host/vector_sdk_tools.cjs`), plus what the SDK adds: her status, custom emoji, roles, categories, pins, timeouts,
+  the audit log, and her voice in a call (a WAV said, what people say heard as WAVs). By hand:
+  `node host/vector_bridge.cjs --home <folder> [--port 8787] [--nsec-file <her key file>] [--sdk <folder with node_modules/vector-sdk-js>]`.
+- **Discord** runs `pandora-discord/jade_discord_bridge.py` (it ships beside the host) with Python found on PATH:
+  `py -3`, then `python`, on Windows; `python3` elsewhere; or the bridge's own `"python": "<path>"`. Its packages are
+  installed once, by hand:
+
+  ```
+  python -m pip install -r pandora-discord/requirements.txt
+  ```
+
+  (`py -3 -m pip install -r …` on Windows; a virtual environment works too: give its python as the bridge's
+  `python`). Until discord.py is there, the host's log gives that line and the bridge waits.
+- **Keys.** The bridge's write-only key here is the account's own: her Vector nsec, her Discord bot token. It reaches
+  the bridge in its environment only, never its arguments or the host's log. Or the bridge reads her own key file
+  (`"keyFile": "<path>"`, the settings page's "her own key file"): the host never opens it. With neither, her Vector
+  bridge makes her a new identity on its first run and keeps it in its folder.
+- **The old way stays.** A bridge with its own `url` (and `command`) is run or reached exactly as before:
+  `pandora-vector/` (Vector's Rust vector-agent behind `jade_vector_bridge.py`) and `pandora-discord/`'s setup.sh and
+  Docker still work for anyone using them.
 
 - **It reads every new message into the queue, napping or not,** so nothing is lost while she can't answer.
 - **The Atelier reaches the bridges through the host** at `/bridges/<name>/mcp`, with the very same tools as today, so
@@ -226,7 +258,7 @@ page.
 - **The host hands it the messages it may answer now,** exactly as the bridge gave them.
 - **Everything the Atelier sends goes through the host's checks:** switches, error text, hidden words. Reading tools pass
   straight through.
-- **The bridge's own key** goes into the settings page's write-only key field (`--print-token` on the bridge shows it).
+- **A bridge of your own's key** (one with its own address) goes into the settings page's write-only key field (`--print-token` on the bridge shows it).
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
@@ -247,10 +279,12 @@ person, and the host refuses it even if her model asks.
 
 - **Her tools act at her own permission level.** `vector` covers messages, files, communities, members, admin roles,
   channels (and private channel access), invites, kick, unban and Mini Apps; `capabilities` shows what her role there
-  allows. `discord` covers messages, files, servers, channels, categories, permission overwrites, roles, nicknames,
+  allows. On her bridge on vector-sdk-js it also covers her status and custom emoji, roles, categories, pins,
+  timeouts, the audit log, and speaking (`voice_say`, a WAV from her vault) and hearing (`voice_listen`: WAVs saved in
+  her vault) in a call. `discord` covers messages, files, servers, channels, categories, permission overwrites, roles, nicknames,
   pins, threads, timeouts, kicks and unbans; `permissions` and `structure` show her standing. The platforms check every
   action again against her roles.
-- **Heavy actions wait for her person.** Ban; deleting a channel, category or role; revoking a private channel's access
+- **Heavy actions wait for her person.** Ban; deleting a channel, category or role (on Vector and Discord alike); revoking a private channel's access
   or an invite link; dissolving a community. These never run from her turn. Instead, her person gets a DM with a request
   id, and replies `yes <id>` or `no <id>`. The host reads that reply itself (it's never a turn of hers) and runs the
   stored request. Paired devices see the requests at `GET /host/approvals` and can answer from home

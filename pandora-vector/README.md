@@ -1,5 +1,17 @@
 # Jade Vector bridge
 
+> **With a home host, her Vector bridge is now the host's own:** `host/vector_bridge.cjs`, on Lucky's
+> [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js) (npm `vector-sdk-js@0.1.0`, MIT). Its prebuilt
+> addon carries the Vector Rust SDK for Windows x64, Linux and macOS, so nothing is built: the host installs it, starts
+> the bridge and keeps it running ([host/README.md](../host/README.md#bridges-the-host-runs-itself-hostbridge_programscjs)).
+> It serves the same tools with the same answers as the patched vector-agent below, and adds her status, custom emoji,
+> roles, categories, pins, timeouts, the audit log and her voice in a call. Run it by hand with
+> `node host/vector_bridge.cjs --home <folder> [--port 8787] [--nsec-file <her key file>] [--sdk <folder>]`
+> (after `npm install vector-sdk-js@0.1.0 --prefix <folder>`).
+>
+> This folder's way (Vector's Rust vector-agent behind `jade_vector_bridge.py`) stays as it was, for her Atelier on its
+> own and anyone already using it.
+
 Puts Jade on [Vector](https://vectorapp.io), the private messenger. Vector's protocol (encrypted DMs,
 Concord communities, Mini Apps over Iroh) runs in Vector's own **vector-agent**, an MCP server. This
 folder adds:

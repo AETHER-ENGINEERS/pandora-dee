@@ -49,7 +49,7 @@ const host = createHomeHost({
 // them through it; and where her loop gets its model: the connected Atelier (its own models), or the host's
 const links = [];
 function wake(r) {
-  const own = r.bridgeConfigs().filter((c) => c.url).map((c) => createBridgeLink(c, { log: r.event }).start());
+  const own = r.bridgeConfigs().filter((c) => c.url || c.program).map((c) => createBridgeLink(c, { log: r.event }).start());
   links.push(...own);
   const brain = ['client', 'host'].includes(opt('brain')) ? opt('brain') : r.models.state().brain;
   r.startRuntime({ brain, bridges: own });

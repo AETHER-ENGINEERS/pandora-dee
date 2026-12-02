@@ -25,6 +25,7 @@ const { spawn } = require('node:child_process');
 const { createDiskHost } = require('../desktop/disk_host.cjs');
 const { createNap } = require('./nap.cjs');
 const { createWallet } = require('./wallet.cjs');
+const { hostFetch, tool: hostFetchTool } = require('./host_fetch.cjs');
 const { createSettings } = require('./settings.cjs');
 const { createQueue } = require('./queue.cjs');
 const { createRedactor } = require('./redact.cjs');
@@ -345,6 +346,7 @@ function createResident(opts, shared) {
   // her own wallet (host/wallet.cjs), for her Atelier too: her browser can't ask the chain itself (CORS)
   const wallet = createWallet({ root, log: event, fetch: opts.fetch });
   const TOOLS = [
+    hostFetchTool,
     {
       name: 'wallet',
       description: wallet.def.function.description,
@@ -386,6 +388,10 @@ function createResident(opts, shared) {
       const r = runtime.notices(args || {}, 'her');
       event('tool', { device: dev.id, tool: name, action: args?.action || 'get' });
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
+    }
+    if (name === 'host_fetch') {
+      try { const r = await hostFetch(args || {}, { fetch: opts.fetch }); event('tool', { device: dev.id, tool: name, status: r.status }); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
+      catch (e) { const why = String((e && e.message) || e); return { content: [{ type: 'text', text: `Not fetched: ${redact(why).text}` }], isError: true }; }
     }
     if (name === 'wallet') {
       event('tool', { device: dev.id, tool: name, action: args?.action || 'balance' });

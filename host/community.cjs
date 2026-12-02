@@ -68,7 +68,8 @@ function createCommunity(opts) {
   const env = () => ({ ...process.env, PATH: pathWith([path.dirname(vpy), cargoBin(), cmakeBin()]), PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', ...(WIN ? { RUSTUP_TOOLCHAIN: MSVC_RUST } : {}) });
   const secretsFile = path.join(dir, 'secrets.json');
   const settingsFile = path.join(dir, 'settings.json');
-  const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+  // (a byte-order mark first, as Windows PowerShell and Notepad write one, is skipped)
+  const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return d; } };
   const writeJson = (f, o, mode) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 1), mode ? { mode } : undefined); fs.renameSync(f + '.tmp', f); };
 
   // ---------- what this computer needs ----------
@@ -180,7 +181,7 @@ function createCommunity(opts) {
       const v = { ...cur.vdbridge };
       if (patch.vdbridge.guild !== undefined) { if (patch.vdbridge.guild && !/^\d{5,25}$/.test(String(patch.vdbridge.guild))) throw new Error('the Discord server id is a number'); v.guild = String(patch.vdbridge.guild || ''); }
       if (patch.vdbridge.community !== undefined) { if (patch.vdbridge.community && !/^[0-9a-f]{64}$/i.test(String(patch.vdbridge.community))) throw new Error('a Vector Community id is 64 hex characters'); v.community = String(patch.vdbridge.community || '').toLowerCase(); }
-      if (patch.vdbridge.history !== undefined) { const h = Number(patch.vdbridge.history); if (!Number.isInteger(h) || h < 0 || h > 1000) throw new Error('history is 0 to 1000 messages per channel'); v.history = h; }
+      if (patch.vdbridge.history !== undefined) { const h = Number(patch.vdbridge.history); if (!Number.isInteger(h) || h < 0 || h > 100000) throw new Error('history is 0 to 100000 messages per channel'); v.history = h; }
       next.vdbridge = v;
     }
     writeJson(settingsFile, next);

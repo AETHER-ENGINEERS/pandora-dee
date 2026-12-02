@@ -79,6 +79,6 @@ Object.assign(window, { toddlerGate, toddlerHash, toddlerSleeping, toddlerChip, 
 
 rep("async function runTool(name, args, ui) {\n  const P = p => vfs.norm(p || '', '/');",
     TODDLER + "async function runTool(name, args, ui) {\n  await toddlerGate(name);\n  const P = p => vfs.norm(p || '', '/');")
-rep("async function runShellLine(cmd, o = {}) {\n", "async function runShellLine(cmd, o = {}) {\n  await toddlerGate('the shell');\n")
+rep("async function runShellLine(cmd, o = {}) {\n", "async function runShellLine(cmd, o = {}) {\n  if (typeof toddlerGate === 'function') await toddlerGate('the shell');\n")
 rep("async function runNodeScript({ code, argv = ['[eval]'],", "async function runNodeScript({ code, argv = ['[eval]'],", count=1)
-s = s.replace("  code = String(code ?? '').replace(/^#!.*\\n/, '');\n", "  await toddlerGate('a script');\n  code = String(code ?? '').replace(/^#!.*\\n/, '');\n", 1)
+s = s.replace("  code = String(code ?? '').replace(/^#!.*\\n/, '');\n", "  if (typeof toddlerGate === 'function') await toddlerGate('a script'); // (the host runs this runner on its own too, without the lock)\n  code = String(code ?? '').replace(/^#!.*\\n/, '');\n", 1)

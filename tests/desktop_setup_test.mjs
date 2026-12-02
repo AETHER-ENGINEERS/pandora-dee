@@ -31,6 +31,8 @@ try {
   const h = await hello();
   ok(h && h.app === 'pandora-dee-host' && h.resident.id === 'tidepool' && h.resident.name === 'Tidepool (test)', 'her new host answers, with her as its first resident');
   ok(fs.existsSync(path.join(home)) && fs.existsSync(path.join(box, 'Pandora Dee', 'her home (host)', 'host.log')), 'her home, and the host\'s records beside it (never inside)');
+  const harborAt = mac ? path.join(box, 'Applications', 'The Harbor (Pandora Dee).app', 'Contents', 'MacOS', 'harbor') : path.join(box, '.local', 'share', 'applications', 'pandora-dee-harbor.desktop');
+  ok(fs.existsSync(harborAt) && fs.readFileSync(harborAt, 'utf8').includes(`http://127.0.0.1:${port}/host/harbor`), mac ? 'the Harbor is an app in Applications' : 'the Harbor has a menu entry');
   const prog = mac ? path.join(box, 'Applications', 'Tidepool (test).app', 'Contents', 'MacOS', 'pandora-dee') : path.join(box, '.local', 'share', 'pandora-dee', 'windows', 'tidepool', 'pandora-dee');
   if (mac) {
     const plist = fs.readFileSync(path.join(box, 'Applications', 'Tidepool (test).app', 'Contents', 'Info.plist'), 'utf8');
@@ -57,6 +59,8 @@ try {
   r = setup('--uninstall', 'tidepool');
   ok(r.status === 0 && !fs.existsSync(prog) && fs.existsSync(path.join(box, '.config', 'pandora-dee', 'tidepool', 'profile.json')), 'her window is taken away, and its profile kept for a window installed again');
   r = setup('--uninstall-host');
+  const harbor = mac ? path.join(box, 'Applications', 'The Harbor (Pandora Dee).app') : path.join(box, '.local', 'share', 'applications', 'pandora-dee-harbor.desktop');
+  ok(!fs.existsSync(harbor), 'taking the host away takes the Harbor\'s shortcut too');
   await new Promise((res) => setTimeout(res, 1500));
   ok(r.status === 0 && !(await hello()) && fs.existsSync(home) && fs.existsSync(path.join(box, 'Pandora Dee', 'her home (host)')), 'her home host is stopped and taken away; her home and its records stay');
 } catch (e) {

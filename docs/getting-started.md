@@ -65,7 +65,7 @@ host turned off** in a window's Settings.
 reach her over a tailnet with HTTPS (`tailscale serve`).
 
 Her host's own page is the **Harbor**, at `http://<her host>:8741/host/harbor` (Setup puts it in the Start Menu on
-Windows). From there you see her island and everything about her: her ferries (devices), her bridges, her model, her
+Windows, the menu on Linux, and Applications on macOS). From there you see her island and everything about her: her ferries (devices), her bridges, her model, her
 tide (her switches), and her logbook.
 
 ### 2. Her model

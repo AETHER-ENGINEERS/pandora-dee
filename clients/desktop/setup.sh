@@ -139,6 +139,7 @@ if [ "$ACTION" = uninstall-host ]; then
   has_systemd_user && systemctl --user daemon-reload >/dev/null 2>&1 || true
   rm -f "$CONF/autostart/pandora-dee-host.desktop"
   rm -rf "$HOST_DIR"
+  sed -n 's/^harbor //p' "$RECORDS/host.list" | while IFS= read -r p; do [ -n "$p" ] && rm -rf "$p"; done
   KEPT=$(sed -n 's/^home //p' "$RECORDS/host.list")
   rm -f "$RECORDS/host.list"
   say "Her home host is taken away. Her home ($KEPT) and the host's records are where they were."
@@ -263,6 +264,30 @@ if [ "$MODE" != client ]; then
     fi
   fi
   printf 'home %s\nstate %s\nport %s\nhow %s\n' "$HOME_DIR" "$STATE_DIR" "$PORT" "$HOW" > "$RECORDS/host.list"
+  # the Harbor, her host's own page, where people find things: a menu entry on Linux, an app on macOS
+  HARBOR_URL="http://127.0.0.1:$PORT/host/harbor"
+  if [ "$OS" = Darwin ]; then
+    HAPP="$H/Applications/The Harbor (Pandora Dee).app"
+    rm -rf "$HAPP"; mkdir -p "$HAPP/Contents/MacOS"
+    { echo '#!/bin/sh'; echo "exec open $(q "$HARBOR_URL")"; } > "$HAPP/Contents/MacOS/harbor"; chmod +x "$HAPP/Contents/MacOS/harbor"
+    cat > "$HAPP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>The Harbor</string>
+  <key>CFBundleDisplayName</key><string>The Harbor (Pandora Dee)</string>
+  <key>CFBundleIdentifier</key><string>ae.pandoradee.harbor</string>
+  <key>CFBundleExecutable</key><string>harbor</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+</dict></plist>
+PLIST
+    echo "harbor $HAPP" >> "$RECORDS/host.list"
+  else
+    mkdir -p "$DATA/applications"; HENTRY="$DATA/applications/pandora-dee-harbor.desktop"
+    { echo "[Desktop Entry]"; echo "Type=Application"; echo "Name=The Harbor (Pandora Dee)"; echo "Comment=Her home host's own page: her island, her ferries, her bridges, her model"; echo "Exec=xdg-open $HARBOR_URL"; echo "Terminal=false"; echo "Categories=Network;"; } > "$HENTRY"
+    echo "harbor $HENTRY" >> "$RECORDS/host.list"
+  fi
   # her new host's PIN, from its log (a window installed with it is paired by Setup itself)
   i=0; NEWPIN=""
   while [ $i -lt 60 ]; do
@@ -271,7 +296,7 @@ if [ "$MODE" != client ]; then
     i=$((i + 1)); sleep 0.5
   done
   [ -n "$NEWPIN" ] || die "Her new host didn't start (its log is $LOG)."
-  say "Her home host runs ($HOW), at http://127.0.0.1:$PORT. The Harbor: http://127.0.0.1:$PORT/host/harbor"
+  say "Her home host runs ($HOW), at http://127.0.0.1:$PORT. The Harbor: $HARBOR_URL ($( [ "$OS" = Darwin ] && printf 'in Applications' || printf 'in the menu'))"
   if [ "$MODE" = both ]; then HOST_URL="http://127.0.0.1:$PORT"; RESIDENT=""; PIN=$NEWPIN; fi
 fi
 

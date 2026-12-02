@@ -73,6 +73,7 @@ summary, and nothing changes until you say yes.
 |---|---|---|
 | Her window (per resident) | `~/.local/share/pandora-dee/windows/<id>/`, a launcher `~/.local/bin/pandora-dee-<id>`, and a menu entry named after her | `~/Applications/<her name>.app`, its own app (bundle id `ae.pandoradee.window.<id>`) |
 | Her home host | `~/.local/share/pandora-dee/host/`, run by a systemd user service `pandora-dee-host` (or in the background, with an autostart entry, where there's no systemd) | `~/Library/Application Support/Pandora Dee (setup)/host/`, run by a LaunchAgent `ae.pandoradee.host` |
+| The Harbor (her host's own page) | a menu entry, `pandora-dee-harbor.desktop`, opening it in the browser | `~/Applications/The Harbor (Pandora Dee).app` |
 | Her home, and the host's records | `~/Pandora Dee/her home`, and `~/Pandora Dee/her home (host)` beside it (never inside), with `host.log` | the same |
 
 The host needs Node.js 22 or later. Installing a window for another resident never replaces one that's there.

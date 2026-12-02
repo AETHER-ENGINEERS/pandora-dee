@@ -208,6 +208,12 @@ async function dcWake(item) {
         const img = /^image\/(png|jpe?g|gif|webp)/i.test(a.content_type || '');
         p += `\n[attachment ${a.index}: ${a.name || 'file'} (${a.content_type || '?'}, ${fmtKB(a.size || 0)})${img && S.dcImages !== false ? ' (shown to you below if it could be fetched)' : ''}]`;
       }
+      // text, markdown, code, PDFs and Mini Apps people send her: their contents come into her turn (attach.js)
+      for (const a of m.attachments || []) {
+        const kind = sharedKind(a.name, '', a.content_type); if (!kind || (a.size || 0) > 8 * 1048576) continue;
+        try { const d = dcJson(await dcCall('download_attachment', { chat_id: item.chat_id, message_id: m.id, index: a.index, max_mb: 8 }, { timeoutMs: 120000 }), null); if (d?.base64) { const t = await sharedFileText(a.name || d.name, kind, dcB64(d.base64)); if (t) p += `\n${t}`; } }
+        catch (e) { p += `\n[attachment ${a.index}: could not be read here (${String(e.message || e).slice(0, 120)})]`; }
+      }
       parts.push(p);
       if (S.dcImages !== false) for (const a of m.attachments || []) {
         if (!/^image\/(png|jpe?g|gif|webp)/i.test(a.content_type || '') || (a.size || 0) > 8 * 1048576 || images.length >= 4) continue;

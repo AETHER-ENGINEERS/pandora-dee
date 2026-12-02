@@ -205,6 +205,12 @@ async function vecWake(item) {
           const img = /^(png|jpe?g|gif|webp|bmp)$/i.test(a.extension || '');
           p += `\n[attachment ${i}: ${a.name || 'file'} (${a.extension || '?'}, ${fmtKB(a.size || 0)})${img && S.vecImages !== false ? ' (shown to you below if it could be fetched)' : ''}${/^xdc$/i.test(a.extension || '') ? ' (a Mini App: vector action=xdc_join message_id=' + m.id + ' to play)' : ''}]`;
         });
+        // text, markdown, code, PDFs and Mini Apps people send her: their contents come into her turn (attach.js)
+        for (const [i, a] of (m.attachments || []).entries()) {
+          const kind = sharedKind(a.name, a.extension); if (!kind || (a.size || 0) > 8 * 1048576) continue;
+          try { const d = vjson(await vcall('download_attachment', { message_id: m.id, index: i, max_mb: 8 }, { timeoutMs: 120000 })); if (d?.base64) { const t = await sharedFileText(a.name || d.name, kind, Uint8Array.from(atob(d.base64), c => c.charCodeAt(0))); if (t) p += `\n${t}`; } }
+          catch (e) { p += `\n[attachment ${i}: could not be read here (${String(e.message || e).slice(0, 120)})]`; }
+        }
         parts.push(p);
         if (S.vecImages !== false) for (const [i, a] of (m.attachments || []).entries()) {
           if (!/^(png|jpe?g|gif|webp)$/i.test(a.extension || '') || (a.size || 0) > 8 * 1048576 || images.length >= 4) continue;

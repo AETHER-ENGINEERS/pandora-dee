@@ -699,6 +699,7 @@ public class MainActivity extends Activity {
         { "journalOn", "Her journal (a quiet chat is written into today's)" }, { "storyOn", "Her Storybook" },
         { "embedOn", "Search by meaning" }, { "compactAuto", "Making long chats fit" },
         { "knowledgeOn", "The knowledge graph" }, { "lispOn", "Jade Lisp" }, { "autonomyOn", "Her Queue and Plans" }, { "vaultLociOn", "Vault Loci" },
+        { "routerOn", "Her model router (her decision model picks which of her models answers)" },
     };
     /** The settings of hers the host uses: each switch, and the tool router (off, auto, on). */
     void showHerSettings(LinearLayout into, Object hs) {

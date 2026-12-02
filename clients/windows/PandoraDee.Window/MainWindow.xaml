@@ -234,6 +234,13 @@
                 <TextBlock Text="Where it runs (empty: her usual Ollama)" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                 <TextBox x:Name="EmbedHost" Width="260" HorizontalAlignment="Left"/>
               </DockPanel>
+              <CheckBox x:Name="RouterOn" Content="Her model router: her decision model picks which of her models answers each message" Foreground="{StaticResource Ink}" Margin="0,8,0,3"/>
+              <TextBlock Text="Her models for it, one a line: provider | model | what it's good at (a line without a provider uses her usual one)" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,3"/>
+              <TextBox x:Name="RouterModels" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="70" MaxHeight="160" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" Margin="0,3"/>
+              <DockPanel Margin="0,3">
+                <TextBlock Text="Her decision model (empty: her Ollaya model)" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <TextBox x:Name="RouterDecider" Width="260" HorizontalAlignment="Left"/>
+              </DockPanel>
               <DockPanel Margin="0,6,0,3">
                 <TextBlock Text="Her shell's commands" Width="300" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                 <ComboBox x:Name="Engine" Width="200" HorizontalAlignment="Left">

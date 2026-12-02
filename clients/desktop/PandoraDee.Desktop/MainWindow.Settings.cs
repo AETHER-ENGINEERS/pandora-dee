@@ -26,6 +26,7 @@ namespace PandoraDee.Desktop
             ["knowledgeOn"] = "The knowledge graph",
             ["lispOn"] = "Jade Lisp",
             ["vaultLociOn"] = "Vault Loci",
+            ["routerOn"] = "Her model router (her decision model picks which of her models answers)",
         };
 
         Control BuildSettings()

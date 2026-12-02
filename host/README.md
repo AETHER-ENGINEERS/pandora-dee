@@ -816,13 +816,9 @@ What's still to come, as of 2.30.0 ([PARITY.md](PARITY.md) keeps the full list):
 2. **The real shell (`host_shell`) sees the home through the host's own paths.** A relative path, or
    `$PANDORA_HOME/Pandora/SOUL.md`, reaches the file the vault calls `/Pandora/SOUL.md`; a bare `/Pandora/…` there means
    the host's own `/`. (Her `bash` is her Atelier's shell, over her vault, and has no such difference.)
-3. **On the host, still to come:** the model router, and her Atelier's `embeddings` tool (memory search by meaning works,
-   through `vault_search`).
-4. **Her windows:**
-   - Android: the phone's own tools for her loop.
-   - Linux and macOS: lending her the computer's tools.
-   - Both pair and talk with a real host in CI, but neither has been run yet on a real Linux desktop, Mac or phone.
-5. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
+3. **Her windows** pair, talk and lend her their tools with a real host in CI, but none has been run yet on a real
+   Linux desktop, Mac or phone.
+4. **A resident as her own service** needs the person's yes as admin: the Harbor asks for it on the host's screen
    (Windows), and shows the command to run elsewhere.
 
 Tests: `tests/home_host_test.mjs`, `tests/host_atelier_tools_test.mjs`, `tests/nap_test.mjs`, `tests/switches_test.mjs`, `tests/models_test.mjs`, `tests/host_import_test.mjs`, `tests/host_residents_test.mjs`, `tests/host_services_test.mjs`, `tests/host_harbor_test.mjs`, `tests/host_state_test.mjs` and `tests/host_loop_test.mjs`, in the repo's test run

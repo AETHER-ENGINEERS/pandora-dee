@@ -275,6 +275,22 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
+### Her wallet (`host/wallet.cjs`)
+
+Her own wallet, the one her own tool made (an ethers wallet in `Pandora/wallet/`: the key in `.pandora-dee.key`,
+her address beside it). The `wallet` tool is in her loop and on the host's tool server, so her browser Atelier has it
+too. A browser can't ask the chain itself, because of CORS.
+
+- **`address`, `balance`, `history`:** read from the chain and its explorer. They need only her address, and work in
+  any chat.
+- **`send` (to, amount, note):** she sends as she chooses, for her own costs or anything else, whenever she acts for
+  herself: her Atelier, her own chats, her schedules and heartbeat. It's refused while she's answering someone else, so
+  a message or a page can't steer her money. Each send goes in `wallet-log.jsonl` in her wallet folder.
+- **The key:** read only at the moment of signing, with the ethers her wallet folder already has. It's never shown,
+  logged, or put in her model's context.
+- **The network:** DMD Diamond v4 by default (chain 17771, `rpc.bit.diamonds`, `explorer.bit.diamonds`). Any other
+  EVM chain works through `net`.
+
 ### Community bots: Vectiq and vdbridge (`host/community.cjs`)
 
 Two of Lucky's programs, kept by the host beside her bridges, on Windows as on Linux and macOS (Python, no Docker):

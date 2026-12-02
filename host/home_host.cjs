@@ -24,6 +24,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createDiskHost } = require('../desktop/disk_host.cjs');
 const { createNap } = require('./nap.cjs');
+const { createWallet } = require('./wallet.cjs');
 const { createSettings } = require('./settings.cjs');
 const { createQueue } = require('./queue.cjs');
 const { createRedactor } = require('./redact.cjs');
@@ -341,7 +342,14 @@ function createResident(opts, shared) {
       p.on('close', (code) => finish(code ?? -1));
     });
   }
+  // her own wallet (host/wallet.cjs), for her Atelier too: her browser can't ask the chain itself (CORS)
+  const wallet = createWallet({ root, log: event, fetch: opts.fetch });
   const TOOLS = [
+    {
+      name: 'wallet',
+      description: wallet.def.function.description,
+      inputSchema: wallet.def.function.parameters,
+    },
     {
       name: 'host_shell',
       description: "Run a command in a real shell on the home host, in her home folder (the vault's /). Relative paths are inside the home folder; $PANDORA_HOME is its full path on the host. Returns the exit code, stdout and stderr.",
@@ -378,6 +386,11 @@ function createResident(opts, shared) {
       const r = runtime.notices(args || {}, 'her');
       event('tool', { device: dev.id, tool: name, action: args?.action || 'get' });
       return { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }], isError: !!r.error };
+    }
+    if (name === 'wallet') {
+      event('tool', { device: dev.id, tool: name, action: args?.action || 'balance' });
+      try { const r = await wallet.run(args || {}, {}); return { content: [{ type: 'text', text: typeof r === 'string' ? r : JSON.stringify(r, null, 1) }] }; }
+      catch (e) { return { content: [{ type: 'text', text: `Not done: ${e.message}` }], isError: true }; }
     }
     if (name === 'waiting_messages') {
       if (!runtime) return { content: [{ type: 'text', text: JSON.stringify({ count: 0, messages: [] }) }] };
@@ -1155,6 +1168,8 @@ function createResident(opts, shared) {
     fetch: opts.fetch, log: event,
   });
   if (embeddings) loop.addTools([{ def: embeddings.def, run: (a) => embeddings.run(a) }]);
+  // her own wallet (host/wallet.cjs): address, balance and history anywhere; sending when she acts for herself
+  loop.addTools([{ def: wallet.def, run: (a, ctx) => wallet.run(a, ctx) }]);
   loop.addTools(createHerTools({ state, settings: () => state.lsAll().values.settings || {}, searchKey: () => models.keyOf('cloud'), ollayaKey: () => models.keyOf('ollaya'), chat: (role, req) => models.chat(role, people.fillRequest(req)), fetch: opts.fetch, log: event }));
   // her Vector and Discord tools, at her own permission level in each community; heavy actions wait for her person's
   // go-ahead, and every admin action goes in the host's admin log (host/bridge_tools.cjs)

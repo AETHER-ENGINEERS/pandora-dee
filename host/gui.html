@@ -143,10 +143,12 @@
     <table><thead><tr><th>Bridge</th><th>Address</th><th>Run by the host</th><th>Key</th><th>Now</th></tr></thead><tbody id="bridgeRows"></tbody></table>
     <form id="bridgeForm" class="grid" style="margin-top:12px">
       <label class="f"><span>Bridge</span><select name="name"><option value="discord">discord</option><option value="vector">vector</option></select></label>
-      <label class="f"><span>Its address (the bridge's /mcp)</span><input name="url" placeholder="http://127.0.0.1:8788/mcp"></label>
-      <label class="f"><span>Start it with (optional: empty if it already runs)</span><input name="command" placeholder="python3"></label>
-      <label class="f"><span>Arguments (space-separated)</span><input name="args" placeholder="pandora-discord/jade_discord_bridge.py"></label>
-      <label class="f"><span>Its key (write-only; empty keeps the one set)</span><input name="key" type="password" autocomplete="off"></label>
+      <label class="f"><span>How it runs</span><select name="how"><option value="program">the host runs it itself (Vector: vector-sdk-js, Node only · Discord: Python from PATH)</option><option value="own">my own: an address, and a command if the host starts it</option></select></label>
+      <label class="f own"><span>Its address (the bridge's /mcp)</span><input name="url" placeholder="http://127.0.0.1:8788/mcp"></label>
+      <label class="f own"><span>Start it with (optional: empty if it already runs)</span><input name="command" placeholder="python3"></label>
+      <label class="f own"><span>Arguments (space-separated)</span><input name="args" placeholder="pandora-discord/jade_discord_bridge.py"></label>
+      <label class="f prog"><span>Her own key file (optional: where she keeps her nsec or bot token; the host never reads it, the bridge does)</span><input name="keyFile" placeholder=""></label>
+      <label class="f"><span>Its key (write-only; empty keeps the one set). Run by the host: the account's own key (her nsec, her bot token); left out, her Vector bridge makes her one</span><input name="key" type="password" autocomplete="off"></label>
       <div class="row"><button>Save the bridge</button><span class="muted">The host uses it after a restart.</span></div>
     </form>
   </section>
@@ -243,7 +245,7 @@
     // waiting
     $('#waitRows').innerHTML = st.waiting.messages.map((m) => `<tr><td>${esc(when(m.receivedAt))}</td><td>${esc(m.bridge)}</td><td>${esc(m.from || 'someone')}</td><td>${esc(m.chat || '')}</td><td>${esc(m.preview)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing is waiting.</td></tr>';
     // bridges
-    $('#bridgeRows').innerHTML = (st.bridges || []).map((b) => `<tr><td class="hi">${esc(b.name)}</td><td>${esc(b.url || '')}</td><td>${b.command ? 'yes' : 'no (already running elsewhere)'}</td><td>${b.tokenSet ? 'set' : 'not set'}</td><td>${st.switches.receive.on ? 'receiving' : 'not receiving'}; ${st.switches.send.on ? 'sending' : 'not sending (her notice once, then quiet)'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No bridges set up on this host yet.</td></tr>';
+    $('#bridgeRows').innerHTML = (st.bridges || []).map((b) => `<tr><td class="hi">${esc(b.name)}</td><td>${esc(b.url || (b.program ? 'chosen by the host (a free local port)' : ''))}</td><td>${b.program ? `yes, its own program (${b.program === 'vector' ? 'vector-sdk-js' : b.program === 'discord' ? 'discord.py' : esc(b.program)})` : b.command ? 'yes' : 'no (already running elsewhere)'}</td><td>${b.tokenSet ? 'set' : b.keyFile ? 'her own key file' : 'not set'}</td><td>${st.switches.receive.on ? 'receiving' : 'not receiving'}; ${st.switches.send.on ? 'sending' : 'not sending (her notice once, then quiet)'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No bridges set up on this host yet.</td></tr>';
     // devices, tools, files
     $('#devRows').innerHTML = st.devices.map((d) => `<tr><td>${esc(d.name)}${d.you ? ' <span class="hi">(this one)</span>' : ''}</td><td>${esc(when(d.created))}</td><td>${esc(when(d.seen))}</td></tr>`).join('');
     $('#toolRows').innerHTML = st.tools.map((t) => `<tr><td class="hi">${esc(t.name)}</td><td>${esc(t.description)}</td></tr>`).join('');
@@ -399,14 +401,19 @@
     if (String(f.get('key') || '')) await api(`/host/models/${encodeURIComponent(id)}/key`, 'PUT', { key: String(f.get('key')) });
     e.target.reset(); note(`Saved the provider ${id}.`); modelsShown = ''; refresh();
   });
+  // the form shows what fits how the bridge runs
+  const howShown = () => { const own = $('#bridgeForm').elements.how.value === 'own'; document.querySelectorAll('#bridgeForm .own').forEach((x) => { x.style.display = own ? '' : 'none'; }); document.querySelectorAll('#bridgeForm .prog').forEach((x) => { x.style.display = own ? 'none' : ''; }); };
+  $('#bridgeForm').elements.how.addEventListener('change', howShown); howShown();
   $('#bridgeForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target); const name = f.get('name');
     const bridges = { ...(S && S.settings.bridges || {}) };
-    bridges[name] = { url: String(f.get('url') || '').trim(), ...(String(f.get('command') || '').trim() ? { command: String(f.get('command')).trim(), args: String(f.get('args') || '').trim().split(/\s+/).filter(Boolean) } : {}) };
+    bridges[name] = f.get('how') === 'program'
+      ? { program: name, ...(String(f.get('keyFile') || '').trim() ? { keyFile: String(f.get('keyFile')).trim() } : {}) }
+      : { url: String(f.get('url') || '').trim(), ...(String(f.get('command') || '').trim() ? { command: String(f.get('command')).trim(), args: String(f.get('args') || '').trim().split(/\s+/).filter(Boolean) } : {}) };
     await api('/host/settings', 'PUT', { bridges });
     if (String(f.get('key') || '')) await api(`/host/bridges/${name}/key`, 'PUT', { key: String(f.get('key')) });
-    e.target.reset(); note(`Saved the ${name} bridge. Restart the host for it to start.`); refresh();
+    e.target.reset(); howShown(); note(`Saved the ${name} bridge. Restart the host for it to start.`); refresh();
   });
   refresh(); setInterval(refresh, 2000);
 </script>

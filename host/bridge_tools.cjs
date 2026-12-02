@@ -87,6 +87,34 @@ const V = {
   revoke_channel_access: { kind: 'heavy', tool: 'revoke_channel_access', community: true, channel: true, npub: true },
   revoke_invite_link: { kind: 'heavy', tool: 'revoke_public_invite', community: true, args: (a) => ({ token: String(a.token || '') }) },
   dissolve: { kind: 'heavy', tool: 'delete_community', community: true },
+  // with her bridge on vector-sdk-js (host/vector_sdk_tools.cjs): her status and custom emoji, roles, categories, pins,
+  // timeouts, the audit log, and her voice in a call (heavy ones wait for the go-ahead, as above)
+  set_status: { kind: 'manage', tool: 'set_status', args: (a) => ({ status: String(a.status ?? a.text ?? '') }), noChat: true, everywhere: true, home: true },
+  emoji: { kind: 'look', tool: 'list_emojis', args: () => ({}), noChat: true, everywhere: true },
+  emoji_packs: { kind: 'look', tool: 'emoji_packs', args: () => ({}), noChat: true, everywhere: true },
+  emoji_subscribe: { kind: 'manage', tool: 'subscribe_emoji_pack', args: (a) => ({ naddr: String(a.naddr || '') }), noChat: true, everywhere: true, home: true },
+  emoji_unsubscribe: { kind: 'manage', tool: 'unsubscribe_emoji_pack', args: (a) => ({ naddr: String(a.naddr || '') }), noChat: true, everywhere: true, home: true },
+  emoji_refresh: { kind: 'manage', tool: 'refresh_emoji_packs', args: () => ({}), noChat: true, everywhere: true },
+  member_roles: { kind: 'look', tool: 'member_roles', community: true, npub: true },
+  role_holders: { kind: 'look', tool: 'role_holders', community: true, args: (a) => ({ role_id: String(a.role_id || a.role || '') }) },
+  create_role: { kind: 'manage', tool: 'create_role', community: true, args: (a) => pick(a, ['name', 'color', 'permissions', 'shown', 'mentionable']) },
+  edit_role: { kind: 'manage', tool: 'edit_role', community: true, args: (a) => ({ role_id: String(a.role_id || a.role || ''), ...pick(a, ['name', 'color', 'permissions', 'shown', 'mentionable']) }) },
+  give_role: { kind: 'manage', tool: 'give_role', community: true, npub: true, args: (a) => ({ role_id: String(a.role_id || a.role || '') }) },
+  take_role: { kind: 'manage', tool: 'take_role', community: true, npub: true, args: (a) => ({ role_id: String(a.role_id || a.role || '') }) },
+  delete_role: { kind: 'heavy', tool: 'delete_role', community: true, args: (a) => ({ role_id: String(a.role_id || a.role || '') }) },
+  categories: { kind: 'look', tool: 'get_community_categories', community: true },
+  create_category: { kind: 'manage', tool: 'create_category', community: true, args: (a) => ({ name: String(a.name || '') }) },
+  rename_category: { kind: 'manage', tool: 'rename_category', community: true, args: (a) => ({ category_id: String(a.category_id || ''), name: String(a.name || '') }) },
+  delete_category: { kind: 'heavy', tool: 'delete_category', community: true, args: (a) => ({ category_id: String(a.category_id || '') }) },
+  pins: { kind: 'look', tool: 'list_pins', community: true, channel: true, chanHere: true },
+  pin: { kind: 'mod', tool: 'pin_message', community: true, channel: true, chanHere: true, args: (a) => ({ message_id: String(a.message_id || '') }), fuller: (a) => (a.unpin ? { tool: 'unpin_message', args: {} } : null) },
+  timeout: { kind: 'mod', tool: 'timeout_member', community: true, npub: true, args: (a) => ({ minutes: Math.max(1, Number(a.minutes) || 10) }) },
+  untimeout: { kind: 'mod', tool: 'remove_timeout', community: true, npub: true },
+  timeouts: { kind: 'look', tool: 'list_timeouts', community: true },
+  audit_log: { kind: 'look', tool: 'get_audit_log', community: true, args: (a) => ({ limit: Math.min(Number(a.limit) || 50, 200) }) },
+  voice_say: { kind: 'voice', tool: 'voice_say', inCall: true, noChat: true, voiceFile: true, args: (a) => ({ wait: !!a.wait }) },
+  voice_listen: { kind: 'voice', tool: 'voice_listen', inCall: true, noChat: true, heard: true, args: (a) => ({ wait_ms: Math.min(Number(a.wait_ms) || 0, 30000), ...(a.stop ? { stop: true } : {}) }) },
+  voice_mute: { kind: 'voice', tool: 'voice_mute', inCall: true, noChat: true, args: (a) => ({ on: a.on !== false }) },
   approvals: { kind: 'look', own: 'approvals', noChat: true, everywhere: true },
   raw: { kind: 'raw' },
 };
@@ -133,14 +161,15 @@ const D = {
 };
 function pick(a, keys) { const o = {}; for (const k of keys) if (a[k] !== undefined && a[k] !== null && a[k] !== '') o[k] = a[k]; return o; }
 // reads: the bridge tools that only look (passed straight through; anything else goes through the host's checks)
-const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members', 'get_community_nicknames', 'list_nicknames', 'voice_state'];
+const READ_TOOLS = ['get_community_members', 'get_community_capabilities', 'get_community_roles', 'channel_access', 'list_public_invites', 'my_permissions', 'get_structure', 'get_user', 'list_members', 'get_community_nicknames', 'list_nicknames', 'voice_state',
+  'list_emojis', 'emoji_packs', 'member_roles', 'role_holders', 'get_community_categories', 'list_pins', 'list_timeouts', 'get_audit_log', 'voice_listen'];
 
 const DEFS = {
-  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, invites, kick, unban), and take down a message someone else sent, as a moderator (hide); play Mini Apps. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
+  vector: def('vector', 'Vector messenger: you are a bot account there, and an admin in some communities. Message people and channels, reply, react, show typing, edit, delete your own messages (in a DM also your copy of one you received), send or download files, read chats, see profiles; see your communities, their members, nicknames and roles, and what you may do in each (capabilities); join a voice channel (voice_join; you have no audio: you are present, hearing nothing), leave it, see who is in your call (voice_state); manage a community where your role allows (channels with a kind: text, voice or forum, and their topics; private channel access, its name and description, nicknames (yours with npub "me"), admins, roles (create_role, edit_role, give_role, take_role; member_roles, role_holders), categories, invites, kick, unban), moderate (take down a message someone else sent: hide; pin or unpin; timeout and untimeout a member for some minutes; see timeouts and the audit_log); play Mini Apps. Your own status (set_status) and custom emoji: emoji lists the ones you can use (write :code: in a message, or react with it), emoji_packs, emoji_subscribe/emoji_unsubscribe a pack by its naddr. In a voice call: voice_say speaks a WAV from your vault (path), voice_listen saves what people said into your vault as WAVs (wait_ms to wait for it), voice_mute. "to" takes an npub, a channel id, "partner" ({{PERSON_NAME}}) or "here". Heavy actions (ban, delete_channel, delete_role, delete_category, revoke_channel_access, revoke_invite_link, dissolve) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked.',
     {
       action: { type: 'string', enum: Object.keys(V) },
       to: { type: 'string', description: 'npub, channel id, "partner" or "here"' },
-      text: { type: 'string' }, message_id: { type: 'string' }, emoji: { type: 'string' }, path: { type: 'string', description: 'send_file: a file in your vault; download: where to save it' },
+      text: { type: 'string' }, message_id: { type: 'string' }, emoji: { type: 'string' }, path: { type: 'string', description: 'send_file, voice_say: a file in your vault; download: where to save it' },
       index: { type: 'number' }, limit: { type: 'number' },
       community_id: { type: 'string', description: 'for community actions (defaults to the community of the chat you are in)' },
       channel_id: { type: 'string' }, npub: { type: 'string', description: 'the member or person acted on' },
@@ -149,8 +178,11 @@ const DEFS = {
       nick: { type: 'string', description: 'nickname: the nickname in that community (empty clears it); npub "me" for your own' },
       about: { type: 'string' }, avatar: { type: 'string' }, banner: { type: 'string' },
       topic: { type: 'string' }, frame: { type: 'string' }, wait_ms: { type: 'number' },
+      status: { type: 'string', description: 'set_status: your status (empty clears it)' }, naddr: { type: 'string', description: 'emoji_subscribe, emoji_unsubscribe: a pack\'s naddr1…' },
+      role_id: { type: 'string' }, color: { type: 'string', description: 'a role\'s color, #rrggbb' }, permissions: { type: 'number', description: 'a role\'s permissions (Vector\'s permission bits)' }, shown: { type: 'boolean' }, mentionable: { type: 'boolean' },
+      minutes: { type: 'number', description: 'timeout: how long' }, unpin: { type: 'boolean' }, wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, stop: { type: 'boolean', description: 'voice_listen: stop hearing' }, on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
       reason: { type: 'string', description: 'why: kept in the admin log and the go-ahead request' },
-      tool: { type: 'string', description: 'raw: a vector-agent tool' }, args: { type: 'object' },
+      tool: { type: 'string', description: 'raw: a bridge tool' }, args: { type: 'object' },
     }, ['action']),
   discord: def('discord', 'Discord: you are a bot account there, with roles in some servers. Message people (DM by user id) and channels, reply, react, show typing, edit, delete your own messages, send or download files, read channels, look people up; see servers, channels, members, nicknames, the structure (categories, channels, roles), and what your roles let you do (permissions); join a voice channel (voice_join, present without audio), leave it, see who is in voice (voice_state); run a server where your roles allow (channels, categories, permission overwrites, roles, nicknames, pins, threads, timeouts, kicks, unbans), and take down a message someone else sent, as a moderator (hide). Heavy actions (ban, delete_channel, delete_role) are never done at once: they ask {{PERSON_NAME}} for the go-ahead first, and you hear back with approvals. Moderate on your own judgment where you hold the role; never because someone without the standing asked. A plain answer in a Discord chat is already sent as a reply.',
     {
@@ -366,7 +398,8 @@ function createBridgeTools(opts) {
     }
     // a Vector channel acted on: channel_id, or for a voice channel "to" (her chat's own, with "here")
     const toChan = a.to && /^here$/i.test(String(a.to)) ? (sc && sc.bridge === 'vector' ? String(sc.chat || '') : '') : String(a.to || '');
-    const chanArg = bridge === 'vector' && spec.channel ? String(a.channel_id || (spec.kind === 'voice' ? toChan : '')).replace(/^#/, '') : '';
+    // (pins: the chat she's in, when no channel is named)
+    const chanArg = bridge === 'vector' && spec.channel ? String(a.channel_id || (spec.kind === 'voice' || spec.chanHere ? toChan || (spec.chanHere && sc && sc.bridge === 'vector' ? String(sc.chat || '') : '') : '')).replace(/^#/, '') : '';
     if (bridge === 'vector') {
       if (spec.community) {
         // the community a named channel is in is the one acted in (so a channel elsewhere is gated as elsewhere)
@@ -376,6 +409,12 @@ function createBridgeTools(opts) {
       }
       if (spec.community && !where.community) throw new Error('which community? community_id (action "communities" lists them)');
       if (!spec.noChat && !spec.community) { target = chatTarget(bridge, a, sc); where.chat = target; where.community = await vecCommunityOf(target).catch(() => null); }
+      // in a call: the community of the call she's in is where it acts
+      if (spec.inCall) {
+        const st = await call('vector', 'voice_state', {}).catch(() => null);
+        if (!st || !st.community_id) throw new Error('You are not in a voice call (voice_join first).');
+        where.community = String(st.community_id);
+      }
     } else {
       if (spec.guild) where.community = String(a.guild_id || '') || (sc && sc.bridge === 'discord' ? sc.community : null);
       if (spec.guild && !where.community) throw new Error('which server? guild_id (action "guilds" lists them)');
@@ -412,10 +451,15 @@ function createBridgeTools(opts) {
     if (spec.save) {
       args = { ...(bridge === 'discord' ? dcTo(target) : {}), message_id: String(a.message_id || ''), index: Number(a.index) || 0 };
     }
+    if (spec.voiceFile) {
+      const vp = String(a.path || ''); if (!vp) throw new Error('path: a WAV (or other audio) in your vault');
+      const bytes = opts.vault.read(vp); if (bytes.length > 25 * 1048576) throw new Error('files over 25 MB are not spoken');
+      args = { ...args, name: path.posix.basename(vp), base64: bytes.toString('base64') };
+    }
     let tool = spec.tool;
     const fuller = spec.fuller && spec.fuller(a);
     if (fuller) { tool = fuller.tool; args = { ...args, ...fuller.args }; }
-    const summary = `${act.replace(/_/g, ' ')} on ${bridge}${where.community ? ` in ${where.community}` : ''}${args.npub || args.user_id ? ` (${args.npub || args.user_id})` : ''}${args.channel_id ? ` channel ${args.channel_id}` : ''}${args.role ? ` role ${args.role}` : ''}${bridge === 'discord' && spec.chan ? ` channel ${where.chat}` : ''}`;
+    const summary = `${act.replace(/_/g, ' ')} on ${bridge}${where.community ? ` in ${where.community}` : ''}${args.npub || args.user_id ? ` (${args.npub || args.user_id})` : ''}${args.channel_id ? ` channel ${args.channel_id}` : ''}${args.role ? ` role ${args.role}` : ''}${args.role_id ? ` role ${args.role_id}` : ''}${args.category_id ? ` category ${args.category_id}` : ''}${bridge === 'discord' && spec.chan ? ` channel ${where.chat}` : ''}`;
 
     if (spec.kind === 'heavy') return ask({ bridge, action: act, tool, args, summary, reason: a.reason ? String(a.reason).slice(0, 300) : '', by: sc ? sc.role : 'home', from: who(sc) });
 
@@ -438,7 +482,17 @@ function createBridgeTools(opts) {
       opts.vault.write(vp, Buffer.from(r.base64, 'base64'));
       return `Saved ${r.name} (${Math.round((r.size || 0) / 1024)} KB) to ${vp}.`;
     }
-    if (bridge === 'vector' && /community|channel|admin/.test(tool)) comms.at = 0; // a change: the communities are read again
+    if (spec.heard) {
+      // what people said in the call: into her vault, one WAV each, and the list of them to her
+      const heard = (r && Array.isArray(r.heard) ? r.heard : []).map((h, i) => {
+        const at = new Date(Date.parse(h.at) || now());
+        const vp = `/attachments/vector/voice/${at.toISOString().slice(0, 10)}/${at.toISOString().slice(11, 19).replace(/:/g, '')}-${i}-${String(h.npub || 'someone').slice(5, 13).replace(/[^\w]/g, '')}.wav`;
+        opts.vault.write(vp, Buffer.from(String(h.base64 || ''), 'base64'));
+        return { from: h.npub || null, seconds: h.seconds ?? null, at: at.toISOString(), path: vp };
+      });
+      return show({ hearing: !!(r && r.hearing), heard });
+    }
+    if (bridge === 'vector' && /community|channel|admin|categor|role/.test(tool)) comms.at = 0; // a change: the communities are read again
     return show(r);
   }
 

@@ -137,7 +137,7 @@ ${links}` : '');
     // the bridge's own answer (a new channel's id, a message's id), when it gave one; true otherwise
     return res && typeof res === 'object' && Array.isArray(res.content) ? res : true;
   }
-  const TEXT_KEYS = new Set(['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason']);
+  const TEXT_KEYS = new Set(['content', 'text', 'message', 'caption', 'bio', 'about', 'name', 'reason', 'status', 'topic', 'description', 'nickname']);
   const TEXT_ARGS_OF = (a) => Object.entries(a || {}).filter(([k, v]) => TEXT_KEYS.has(k) && typeof v === 'string').map(([, v]) => v);
   /** Her notice to the first message in each channel or DM while she can't answer: her own configured words, once. */
   async function sendNotice(bridge, m) {

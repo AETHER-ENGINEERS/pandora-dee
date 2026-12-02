@@ -24,7 +24,7 @@ const host = createHomeHost({
   log: (m) => console.log(`[${cfg.name || cfg.id}] ${m}`),
 });
 const r = host.resident(host.id);
-const links = r.bridgeConfigs().filter((c) => c.url).map((c) => createBridgeLink(c, { log: r.event }).start());
+const links = r.bridgeConfigs().filter((c) => c.url || c.program).map((c) => createBridgeLink(c, { log: r.event }).start());
 const brain = ['client', 'host'].includes(cfg.brain) ? cfg.brain : r.models.state().brain;
 r.startRuntime({ brain, bridges: links });
 host.server.listen(cfg.port, cfg.listen || '127.0.0.1', () => { r.event('resident.process.up', { run: cfg.run }); console.log(`[${cfg.name || cfg.id}] up at her own port, ${cfg.run === 'service' ? 'as her own service' : 'in her own process'}.`); });

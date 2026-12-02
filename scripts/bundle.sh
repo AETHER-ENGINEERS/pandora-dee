@@ -25,6 +25,8 @@ host_files() {
   cp "$ROOT/desktop/disk_host.cjs" "$D/desktop/"
   cp "$ROOT/app/modules/"*.js "$D/app/modules/"
   cp "$ROOT/app/vendor/jade_kg.wasm" "$D/app/vendor/"
+  # her Discord bridge, which the host runs with Python from PATH (host/bridge_programs.cjs); her Vector bridge is in host/
+  mkdir -p "$D/pandora-discord"; cp "$ROOT/pandora-discord/"*.py "$ROOT/pandora-discord/requirements.txt" "$D/pandora-discord/"
   [ -f "$ROOT/dist/pandora-dee.html" ] && cp "$ROOT/dist/pandora-dee.html" "$D/dist/"
   [ -f "$ROOT/dist/vault-loci.xdc" ] && cp "$ROOT/dist/vault-loci.xdc" "$D/dist/"
   cp "$ROOT/LICENSE" "$D/LICENSE"; cp "$ROOT/LICENSE-AETHER-ENGINEERS.md" "$D/"

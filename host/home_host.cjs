@@ -46,6 +46,7 @@ const { createNotesImport, MAX_ALL: NOTES_IMPORT_MAX } = require('./notes_import
 const { createAttach } = require('./attach.cjs');
 const { createHerTools } = require('./her_tools.cjs');
 const { createBridgeTools } = require('./bridge_tools.cjs');
+const { programBridge } = require('./bridge_programs.cjs');
 const { createPeople } = require('./people.cjs');
 const { createDevices } = require('./devices.cjs');
 const { createHostBrowser } = require('./browser.cjs');
@@ -193,8 +194,15 @@ function createResident(opts, shared) {
   /** The bridges as set up in the settings: { <name>: { url, command?, args?, env? } }, with their keys. */
   // (keyEnv: a bridge that reads its key from the environment gets it from the host under that name, so no key is ever
   // kept in the settings. pandora-discord and pandora-vector keep their own key in their own folder instead.)
-  const bridgeConfigs = () => Object.entries(settings.get().bridges || {}).map(([name, c]) => { const token = readSecrets()[name] || ''; return { name, url: c.url, command: c.command || null, args: c.args || [], env: { ...(c.env || {}), ...(c.keyEnv && token ? { [c.keyEnv]: token } : {}) }, token }; });
-  const bridgeInfo = () => bridgeConfigs().map(({ name, url, command, token }) => ({ name, url, command: !!command, tokenSet: !!token }));
+  // A bridge set up as { program: 'vector' | 'discord' } is run by the host itself, on any of its systems
+  // (host/bridge_programs.cjs): her Vector bridge on vector-sdk-js, her Discord bridge with Python from PATH. Its key here
+  // is the account's own (her nsec, her bot token), handed to it in its environment; or her own key file (keyFile).
+  const bridgeConfigs = () => Object.entries(settings.get().bridges || {}).map(([name, c]) => {
+    const token = readSecrets()[name] || '';
+    if (c && c.program) return programBridge({ name, program: String(c.program), key: token, keyFile: c.keyFile || null, python: c.python || null, port: c.port || null, args: c.args || [], env: c.env || {} }, { dir: path.join(stateDir, 'bridges'), log: event });
+    return { name, url: c.url, command: c.command || null, args: c.args || [], env: { ...(c.env || {}), ...(c.keyEnv && token ? { [c.keyEnv]: token } : {}) }, token };
+  });
+  const bridgeInfo = () => { const sec = readSecrets(); return Object.entries(settings.get().bridges || {}).map(([name, c]) => ({ name, url: (c && c.url) || null, command: !!(c && (c.command || c.program)), program: (c && c.program) || null, tokenSet: !!sec[name], keyFile: !!(c && c.keyFile) })); };
   // her models, as the host reaches them (host/models.cjs); their keys are write-only, in their own owner-only file
   const models = createModels({ settings, secretsFile: path.join(stateDir, 'model-secrets.json'), log: event });
   // what waited, on disk (host/queue.cjs)
@@ -1251,6 +1259,16 @@ function createResident(opts, shared) {
       if (op === 'modelKey') return models.setKey(String(a.provider || ''), typeof a.key === 'string' ? a.key.trim() : '');
       if (op === 'modelBack') { settings.modelBack(by); return settings.state(); }
       if (op === 'modelCheck') return runtime ? runtime.checkModel(by) : { ok: null, note: 'No runtime on this host.' };
+      // a bridge the host runs itself (host/bridge_programs.cjs): her Vector bridge on vector-sdk-js, or Discord with Python
+      if (op === 'bridgeSetup') {
+        const name = String(a.bridge || '');
+        if (!['vector', 'discord'].includes(name)) throw Object.assign(new Error('A bridge the host runs itself: vector or discord.'), { status: 400 });
+        const bridges = { ...(settings.get().bridges || {}) };
+        bridges[name] = { program: name, ...(a.keyFile ? { keyFile: String(a.keyFile) } : {}) };
+        settings.set({ bridges }, by);
+        event('bridge.setup', { bridge: name, program: name, by: String(by || '').slice(0, 60) });
+        return { ok: true, note: 'The host starts it after its next restart.' };
+      }
       if (op === 'bridgeKey') { setBridgeToken(String(a.bridge || ''), typeof a.key === 'string' ? a.key.trim() : ''); return { ok: true, set: !!a.key, note: 'Restart the host for a bridge to use a new key.' }; }
       if (op === 'release') return { released: !!revoke(String(a.device || '')) };
       // her person's go-ahead for a heavy admin move: on yes the host runs the stored request itself

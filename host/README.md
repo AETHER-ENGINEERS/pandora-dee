@@ -262,6 +262,33 @@ the host's log says why (`bridge.waiting`) and it tries again later.
   It's kept in `bridge-secrets.json` in the host's folder, owner-only, and never shown back. A bridge that reads its key
   from the environment can be given it as `keyEnv`.
 
+### Community bots: Vectiq and vdbridge (`host/community.cjs`)
+
+Two of Lucky's programs, kept by the host beside her bridges, on Windows as on Linux and macOS (Python, no Docker):
+
+- **[Vectiq](https://github.com/lucky-edgelord/aio-vector-bot)**, the all-in-one community bot for Vector:
+  moderation, verification, welcome and onboarding, levels, an economy, tickets, giveaways, events, games and its
+  modules. It has its own Vector account (its key is written once at the campfire and never shown; left empty, it
+  makes its own). Pandora, her person and her admins can all use it: she reaches its MCP tools with her `vectiq` tool,
+  under her usual rules (her person anywhere; in a community, its admins run it and anyone may ask her to look; heavy
+  ones, deleting a channel, category or role, or a ban, wait for the go-ahead). Members get its features in chat.
+  - **No CAPTCHA by default:** many of her community's members are AIs, so new members are welcomed with a ✅
+    reaction. A small sum, a CAPTCHA page, or no verification at all can be chosen at the campfire.
+  - The host writes the few settings it keeps into Vectiq's `config.yaml` with Vectiq's own editor (its comments
+    stay): its MCP server and its dashboard listen on this computer only, with a token the host made; no code is
+    installed from chat or the marketplace, and it doesn't update itself. Everything else is Vectiq's own, as its
+    documentation says.
+- **[vdbridge](https://github.com/lucky-edgelord/vector-discord-bridge)**: copies a Discord server into a Vector
+  Community (**Clone only**: one run, which prints the Community's invite), or copies it and keeps the two joined as
+  one space (**Clone and keep joined**: the host keeps it running). Its Discord bot token and its own Vector key are
+  written once, never shown. A bridged channel's words go to Discord's servers too.
+- **Installing:** both are Python on vector-sdk-py, which compiles the Rust Vector SDK, so this computer needs Python
+  3.10+, Git, CMake, Rust, and on Windows the Visual Studio C++ build tools. The campfire says which are missing and
+  the command for each (winget on Windows); the host never runs those itself. Then **Install** makes a virtual
+  environment in the host's records (`community/venv`) with the pinned commits; the first build takes several minutes,
+  and its log is `community/install.log`.
+- **Light Vectiq** at the campfire, and restart the host: it runs Vectiq as one of its programs.
+
 ### Her Vector and Discord tools, and who may ask for what
 
 With her loop on the host, a message from Vector or Discord is a turn of hers, and the host knows who wrote it from her
@@ -281,7 +308,9 @@ person, and the host refuses it even if her model asks.
   channels (and private channel access), invites, kick, unban and Mini Apps; `capabilities` shows what her role there
   allows. On her bridge on vector-sdk-js it also covers her status and custom emoji, roles, categories, pins,
   timeouts, the audit log, and speaking (`voice_say`, a WAV from her vault) and hearing (`voice_listen`: WAVs saved in
-  her vault) in a call. `discord` covers messages, files, servers, channels, categories, permission overwrites, roles, nicknames,
+  her vault) in a call, and `export`: a whole channel or DM written into her vault under `/exports/vector/` as Markdown
+  and JSON with names (`limit`, `since`, and `files: true` for its attachments), paging back through relays as far as
+  it goes. Her person may ask for an export from anywhere, an admin in their own community. `discord` covers messages, files, servers, channels, categories, permission overwrites, roles, nicknames,
   pins, threads, timeouts, kicks and unbans; `permissions` and `structure` show her standing. The platforms check every
   action again against her roles.
 - **Heavy actions wait for her person.** Ban; deleting a channel, category or role (on Vector and Discord alike); revoking a private channel's access

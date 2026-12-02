@@ -219,7 +219,7 @@ async function dcWake(item) {
       }
     }
     const content = `${dir ? `[${dir}]\n\n` : ''}[Discord ${where} · from ${who} · ${roleTxt}]\n${parts.join('\n\n')}\n\n` +
-      `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: every tool is open for them.' : 'Pass anything {{PERSON_NAME}} should know on with notify_owner.'})`;
+      `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: every tool is open for them.' : `This is the same you as in your Atelier, not a separate body: with people other than {{PERSON_NAME}} your tools here are ${[...DC_SCOPE_TOOLS[item.role === 'admin' ? 'admin' : 'public']].join(', ')}; the rest open in {{PERSON_NAME}}'s own chats. Pass anything {{PERSON_NAME}} should know on with notify_owner.`})`;
     if (!cur.messages.length) chatEl.innerHTML = '';
     const umsg = { role: 'user', content, display: content.split('\n(Your plain-text')[0], ts: Date.now(), _dc: true };
     if (images.length) umsg.images = images;
@@ -246,7 +246,7 @@ async function dcWake(item) {
   }
 }
 // ---- scopes: what Jade may do in a Discord chat with anyone other than the person she works with ----
-const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_owner', 'web_search']), admin: new Set(['discord', 'discord_history', 'notify_owner', 'web_search']) };
+const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_owner', 'web_search', 'web_fetch']), admin: new Set(['discord', 'discord_history', 'notify_owner', 'web_search', 'web_fetch']) };
 function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' ? cur.dcScope : null; }
 function dcFilterTools(list) {
   const sc = dcScope(); let out = list;

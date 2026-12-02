@@ -212,7 +212,7 @@ async function vecWake(item) {
         }
       }
       content = `[Vector ${where} · from ${who} · ${roleTxt}]\n${parts.join('\n\n')}\n\n` +
-        `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: you have every tool.' : 'Pass anything {{PERSON_NAME}} should know on with notify_owner.'})`;
+        `(Your plain-text answer is sent to this chat as a reply to the last message. Answer NO_REPLY to stay silent. ${item.role === 'owner' ? 'This is {{PERSON_NAME}}: you have every tool.' : `This is the same you as in your Atelier, not a separate body: with people other than {{PERSON_NAME}} your tools here are ${[...VEC_SCOPE_TOOLS[item.role === 'admin' ? 'admin' : 'public']].join(', ')}; the rest open in {{PERSON_NAME}}'s own chats. Pass anything {{PERSON_NAME}} should know on with notify_owner.`})`;
     } else {
       content = `[Mini App session ${item.topic} in ${vecIsDm(item.chat_id) ? 'a DM with ' + vecName(item.chat_id) : VEC.chans[item.chat_id]?.label || item.chat_id} · new events]\n` +
         item.frames.slice(-40).map(f => f.type === 'data' ? `from ${f.from ? vecName(f.from) + ' ' + f.from : 'unknown'}${f.verified ? '' : ' (unverified)'}: ${f.text ?? `[${f.bytes} binary bytes]`}` : `${f.type}${f.npub ? ' ' + vecName(f.npub) : ''}`).join('\n') +
@@ -246,7 +246,7 @@ async function vecWake(item) {
   }
 }
 // ---- scopes: what Jade may do in a Vector chat with anyone other than the person she works with ----
-const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_owner', 'web_search']), admin: new Set(['vector', 'notify_owner', 'web_search']) };
+const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_owner', 'web_search', 'web_fetch']), admin: new Set(['vector', 'notify_owner', 'web_search', 'web_fetch']) };
 function vecScope() { return cur?.vecScope && cur.vecScope !== 'owner' ? cur.vecScope : null; }
 function vecFilterTools(list) {
   const sc = vecScope(); let out = list;

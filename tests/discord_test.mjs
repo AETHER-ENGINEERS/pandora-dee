@@ -123,7 +123,7 @@ await fd('/_reset', {});
 const m1 = await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> can you tell your boss the shipment arrives at 5pm?`, mention_bot: true });
 await settle();
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","notify_owner","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","notify_owner","web_fetch","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys) && /@Jade/.test(c1.u), 'scoped prompt without vault or memory; <@id> shown as @Jade: ' + c1?.u.slice(0, 120));
 ok(c1 && /channel topic: "Books we are reading this month"/.test(c1.u) && /Channels in Book Club/.test(c1.u) && /#offtopic/.test(c1.u), 'she sees the channel topic, and the server\'s channels at the start of a conversation: ' + c1?.u.slice(0, 400));
 ok(c1 && /alongside [^,{]+, the person you work with/.test(c1.sys) && !/keyholder|owned by|your owner|\{\{/.test(c1.sys) && /Size it to the moment/.test(c1.sys) && /no LaTeX/.test(c1.sys), 'Discord rules: names, not ranks (the People layer); reply length follows the persona');

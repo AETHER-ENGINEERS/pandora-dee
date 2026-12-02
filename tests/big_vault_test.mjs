@@ -42,6 +42,15 @@ try {
   ok(gets < 50, `the shell started without copying the vault: the host read ${gets} files of about 2,740`);
   const t0 = Date.now(); await page.evaluate(() => 1 + 1);
   ok(Date.now() - t0 < 2000, 'and the page answers at once');
+
+  // her shell commands: node_modules and .git contents stay out unless a command names them or runs in them
+  const before = gets;
+  const plain = await page.evaluate(async () => { const r = await runShellLine('wc -l notes/n1.md'); return { out: String(r.out ?? r.stdout ?? ''), err: String(r.err ?? r.stderr ?? ''), r: JSON.stringify(r).slice(0, 300) }; });
+  ok(/notes\/n1\.md/.test(plain.out) || /\b2\b/.test(plain.out), 'a plain command works: ' + plain.r);
+  ok(gets - before < 200, `and copies only what it can touch (${gets - before} reads, not about 2,700)`);
+  ok(/left out the contents of node_modules and \.git/.test(plain.err), 'it says what it left out');
+  const named = await page.evaluate(async () => { const r = await runShellLine('ls node_modules/pkg3/lib'); return String(r.out ?? r.stdout ?? ''); });
+  ok(/f0\.js/.test(named) && /f39\.js/.test(named), 'a command that names node_modules sees all of it');
 } catch (e) { fail.push('FAIL threw: ' + (e && e.stack || e)); }
 finally { await browser.close(); await host.close?.(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* left for the OS */ } }
 

@@ -291,7 +291,15 @@ function createCommunity(opts) {
     const c = spawn(bin('vdbridge'), ['--env', path.join(vd, '.env'), 'run', ...(s.history ? ['--history', String(s.history)] : [])], { cwd: vd, env: vdEnv(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     bridging = c; const began = Date.now();
     log('community.vdbridge.started', {});
-    c.stderr.on('data', () => { /* its own log */ });
+    // its own log, kept beside its store (vdbridge/bridge.log, the last 2 MB and one older file) so a bridge that stops
+    // relaying can be looked into; a key or token that shows up in it is blanked first
+    const logFile = path.join(vd, 'bridge.log');
+    c.stderr.on('data', (d) => {
+      try {
+        try { if (fs.statSync(logFile).size > 2 << 20) fs.renameSync(logFile, logFile + '.1'); } catch { /* no log yet */ }
+        fs.appendFileSync(logFile, String(d).replace(/nsec1[0-9a-z]+/g, '<nsec>').replace(/[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}/g, '<token>'));
+      } catch { /* the log is a help, never a stop */ }
+    });
     const gone = (code) => {
       if (bridging !== c) return;
       bridging = null; log('community.vdbridge.exited', { code });

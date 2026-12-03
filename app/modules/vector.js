@@ -92,6 +92,8 @@ async function vecPoll() {
     if (S.vecXdcWake !== false) for (const [topic, x] of Object.entries(VEC.xdc)) {
       const fr = vjson(await vcall('xdc_read', { topic, wait_ms: 0 }).catch(e => { if (/Not in that session/.test(e.message)) delete VEC.xdc[topic]; return '[]'; }), []) || [];
       const mine = fr.filter(f => !(f.type === 'data' && f.from === VEC.npub));
+      // a session she's playing in her Atelier (xdc_play): the other players' frames go into the app, not into turns
+      if (mine.length && typeof xdcLinkDeliver === 'function' && XDC.link && XDC.link.topic === topic && XDC.session && XDC.session.app.id === XDC.link.appId) { for (const f of mine) if (f.type === 'data') xdcLinkDeliver(topic, f); continue; }
       if (mine.length) vecEnqueue({ kind: 'xdc', chat_id: x.chat_id, is_group: !vecIsDm(x.chat_id), topic, frames: mine, role: x.role || 'public', sender: x.chat_id });
     }
     if (VEC.error) { VEC.error = ''; renderVecSettings(); }
@@ -313,14 +315,100 @@ function vecTarget(to) {
   throw new Error(`no Vector contact or channel called "${t}" (use an npub or channel id; vector action=chats or communities lists them)`);
 }
 const VEC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel']),
 };
 // Vector 0.5.2: channel views are chat, forum and voice (Discord's word "text" means chat)
 const vecView = k => { const v = String(k || '').toLowerCase(); return v === 'text' ? 'chat' : v; };
 // the community of a channel (from the communities she has listed), or the one given
 const vecCommunityFor = (a, ch) => String(a.community_id || VEC.chans[ch || '']?.community_id || VEC.chans[cur?.vec?.chat_id || '']?.community_id || '');
+
+/* ---------- the newer actions, as her home host's bridge has them (host/bridge_tools.cjs) ----------
+   Her status, custom emoji and packs, roles, categories, pins, timeouts, the audit log, channel access, community
+   admins and settings, unbanning, and her voice in a call. They're the bridge tools of her Vector bridge on Lucky's SDK
+   (the one her home host runs); a bridge without them (the older vector-agent relay) answers that it doesn't offer
+   them. Same names and arguments as on the host. Who may use what: everything here is {{PERSON_NAME}}'s; admins get the
+   views and the ordinary managing and moderating; everyone else gets the emoji list and this channel's pins. Heavy ones
+   (bans and deletes, revoking, dissolving) and her own status and packs stay {{PERSON_NAME}}'s alone. */
+const vecPick = (a, keys) => Object.fromEntries(keys.filter(k => a[k] != null && a[k] !== '').map(k => [k, a[k]]));
+const VEC_MORE = {
+  capabilities: { tool: 'get_community_capabilities', community: true, who: 'admin' },
+  roles: { tool: 'get_community_roles', community: true, who: 'admin' },
+  member_roles: { tool: 'member_roles', community: true, npub: true, who: 'admin' },
+  role_holders: { tool: 'role_holders', community: true, who: 'admin', args: a => ({ role_id: String(a.role_id || a.role || '') }) },
+  categories: { tool: 'get_community_categories', community: true, who: 'admin' },
+  channel_access: { tool: 'channel_access', community: true, channel: true, who: 'admin' },
+  invite_links: { tool: 'list_public_invites', community: true, who: 'admin' },
+  timeouts: { tool: 'list_timeouts', community: true, who: 'admin' },
+  audit_log: { tool: 'get_audit_log', community: true, who: 'admin', args: a => ({ limit: Math.min(+a.limit || 50, 200) }) },
+  emoji: { tool: 'list_emojis', who: 'public' },
+  emoji_packs: { tool: 'emoji_packs', who: 'admin' },
+  pins: { tool: 'list_pins', community: true, channel: true, here: true, who: 'public' },
+  rename_channel: { tool: 'rename_channel', community: true, channel: true, who: 'admin', args: a => ({ name: String(a.name || '') }) },
+  grant_channel_access: { tool: 'grant_channel_access', community: true, channel: true, npub: true, who: 'admin' },
+  edit_community: { tool: 'edit_community_metadata', community: true, who: 'admin', args: a => vecPick(a, ['name', 'description']) },
+  grant_admin: { tool: 'grant_community_admin', community: true, npub: true, who: 'admin' },
+  revoke_admin: { tool: 'revoke_community_admin', community: true, npub: true, who: 'admin' },
+  unban: { tool: 'unban_community_member', community: true, npub: true, who: 'admin' },
+  create_role: { tool: 'create_role', community: true, who: 'admin', args: a => vecPick(a, ['name', 'color', 'permissions', 'shown', 'mentionable']) },
+  edit_role: { tool: 'edit_role', community: true, who: 'admin', args: a => ({ role_id: String(a.role_id || a.role || ''), ...vecPick(a, ['name', 'color', 'permissions', 'shown', 'mentionable']) }) },
+  give_role: { tool: 'give_role', community: true, npub: true, who: 'admin', args: a => ({ role_id: String(a.role_id || a.role || '') }) },
+  take_role: { tool: 'take_role', community: true, npub: true, who: 'admin', args: a => ({ role_id: String(a.role_id || a.role || '') }) },
+  create_category: { tool: 'create_category', community: true, who: 'admin', args: a => ({ name: String(a.name || '') }) },
+  rename_category: { tool: 'rename_category', community: true, who: 'admin', args: a => ({ category_id: String(a.category_id || ''), name: String(a.name || '') }) },
+  pin: { tool: 'pin_message', community: true, channel: true, here: true, who: 'admin', args: a => ({ message_id: String(a.message_id || '') }), unpin: 'unpin_message' },
+  timeout: { tool: 'timeout_member', community: true, npub: true, who: 'admin', args: a => ({ minutes: Math.max(1, +a.minutes || 10) }) },
+  untimeout: { tool: 'remove_timeout', community: true, npub: true, who: 'admin' },
+  emoji_refresh: { tool: 'refresh_emoji_packs', who: 'admin' },
+  voice_listen: { tool: 'voice_listen', who: 'admin', heard: true, args: a => ({ wait_ms: Math.min(+a.wait_ms || 0, 30000), ...(a.stop ? { stop: true } : {}) }) },
+  voice_mute: { tool: 'voice_mute', who: 'admin', args: a => ({ on: a.on !== false }) },
+  voice_say: { tool: 'voice_say', who: 'admin', voiceFile: true, args: a => ({ wait: !!a.wait }) },
+  // {{PERSON_NAME}}'s alone: her own status and packs, and the heavy ones
+  set_status: { tool: 'set_status', who: 'home', args: a => ({ status: String(a.status ?? a.text ?? '') }) },
+  emoji_subscribe: { tool: 'subscribe_emoji_pack', who: 'home', args: a => ({ naddr: String(a.naddr || '') }) },
+  emoji_unsubscribe: { tool: 'unsubscribe_emoji_pack', who: 'home', args: a => ({ naddr: String(a.naddr || '') }) },
+  delete_role: { tool: 'delete_role', community: true, who: 'home', args: a => ({ role_id: String(a.role_id || a.role || '') }) },
+  delete_category: { tool: 'delete_category', community: true, who: 'home', args: a => ({ category_id: String(a.category_id || '') }) },
+  delete_channel: { tool: 'delete_channel', community: true, channel: true, who: 'home' },
+  revoke_channel_access: { tool: 'revoke_channel_access', community: true, channel: true, npub: true, who: 'home' },
+  revoke_invite_link: { tool: 'revoke_public_invite', community: true, who: 'home', args: a => ({ token: String(a.token || '') }) },
+  dissolve: { tool: 'delete_community', community: true, who: 'home' },
+};
+for (const [k, s] of Object.entries(VEC_MORE)) { if (s.who === 'public') VEC_ACTIONS.public.add(k); if (s.who === 'public' || s.who === 'admin') VEC_ACTIONS.admin.add(k); }
+async function vecMore(act, s, a) {
+  const args = { ...(s.args ? s.args(a) : {}) };
+  const here = cur?.vec?.chat_id;
+  if (s.channel) { const ch = String(a.channel_id || (s.here ? here : '') || ''); if (!ch) throw new Error('which channel? channel_id'); args.channel_id = ch; }
+  if (s.community) { const c = vecCommunityFor(a, args.channel_id); if (!c) throw new Error('which community? community_id (action communities lists them)'); args.community_id = c; }
+  if (s.npub) { const n = String(a.npub || a.to || '').trim(); if (!n) throw new Error('npub: the member acted on'); args.npub = vecTarget(n); }
+  if (s.voiceFile) {
+    const vp = String(a.path || ''); if (!vp || !vfs.isFile(vfs.norm(vp, '/'))) throw new Error('path: a WAV (or other audio) in your vault');
+    const bytes = vfs.readBytes(vfs.norm(vp, '/')); if (bytes.length > 25 * 1048576) throw new Error('files over 25 MB are not spoken');
+    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    Object.assign(args, { name: vfs.base(vp), base64: btoa(bin) });
+  }
+  const tool = s.unpin && a.unpin ? s.unpin : s.tool;
+  let out;
+  try { out = await vcall(tool, args, { timeoutMs: s.heard || s.voiceFile ? 60000 : 90000 }); }
+  catch (e) {
+    if (/unknown tool|no such tool|not found|method not found|-32601|tool .* not/i.test(String(e.message || e))) throw new Error(`your Vector bridge doesn't offer ${act} (${tool}). It comes with her Vector bridge on Lucky's SDK, the one her home host runs.`);
+    throw e;
+  }
+  if (/community|channel|admin|categor|role/.test(tool)) vecRefreshCommunities().catch(() => {});
+  if (s.heard) {
+    // what people said in the call: into her vault, one WAV each, and the list of them to her (no transcription here)
+    const r = vjson(out, {}) || {};
+    const heard = (Array.isArray(r.heard) ? r.heard : []).map((h, i) => {
+      const at = new Date(Date.parse(h.at) || Date.now()); const day = at.toISOString().slice(0, 10);
+      const vp = `/attachments/vector/voice/${day}/${at.toISOString().slice(11, 19).replace(/:/g, '')}-${i}-${String(h.npub || 'someone').slice(5, 13).replace(/[^\w]/g, '')}.wav`;
+      vfs.write(vp, Uint8Array.from(atob(String(h.base64 || '')), c => c.charCodeAt(0)), { mkdirs: true });
+      return { from: h.npub || null, seconds: h.seconds ?? null, at: at.toISOString(), path: vp };
+    });
+    return JSON.stringify({ hearing: !!r.hearing, heard }, null, 1);
+  }
+  return truncateHead(String(out));
+}
 async function vectorTool(a) {
   const act = String(a.action || '').toLowerCase(); const sc = vecScope();
   if (!S.vecOn) throw new Error('Vector messenger is off (Config → Vector messenger)');
@@ -428,15 +516,46 @@ async function vectorTool(a) {
     }
     case 'xdc_read': { const t = String(a.topic); return (await vcall('xdc_read', { topic: t, wait_ms: Math.min(+a.wait_ms || 0, 20000) }, { timeoutMs: 60000 })) || '[]'; }
     case 'xdc_send': { const t = String(a.topic); if (sc === 'public' && VEC.xdc[t]?.chat_id !== here) throw new Error('not a session in this chat'); return await vcall('xdc_send', { topic: t, text: typeof a.frame === 'object' ? JSON.stringify(a.frame) : String(a.frame ?? a.text ?? '') }); }
-    case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; return await vcall('xdc_leave', { topic: t }); }
+    case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; if (XDC.link && XDC.link.topic === t) XDC.link = null; return await vcall('xdc_leave', { topic: t }); }
+    // play a Mini App the way a person does: its own screen in her Atelier, linked to the session on Vector
+    case 'xdc_play': {
+      const mid = String(a.message_id || ''); if (!mid) throw new Error('message_id: the message that carries the Mini App');
+      let topic = Object.keys(VEC.xdc).find(t => VEC.xdc[t].message_id === mid);
+      if (!topic) {
+        const r = vjson(await vcall('xdc_join', { message_id: mid }, { timeoutMs: 120000 }));
+        if (!r?.topic) throw new Error('could not join'); if (sc === 'public' && r.chat_id !== here) { await vcall('xdc_leave', { topic: r.topic }).catch(() => {}); throw new Error('that app is in another chat'); }
+        VEC.xdc[r.topic] = { chat_id: r.chat_id, role: cur?.vecScope || (r.chat_id === S.vecOwner ? 'owner' : 'public'), message_id: mid }; topic = r.topic;
+      }
+      // the app itself, from the message, installed in her Atelier once (an app runs sandboxed there: no internet)
+      await xdcRefresh(); let app = XDC.apps.find(x => x.origin === 'vector:' + mid);
+      if (!app) {
+        let bytes = null, name = 'Mini App';
+        for (let i = 0; i < 3 && !bytes; i++) {
+          const d = vjson(await vcall('download_attachment', { message_id: mid, index: i, max_mb: 16 }, { timeoutMs: 120000 }).catch(() => '{}'), {});
+          if (d?.base64 && (/\.xdc$/i.test(d.name || '') || /^xdc$/i.test(d.extension || ''))) { bytes = Uint8Array.from(atob(d.base64), c => c.charCodeAt(0)); name = String(d.name || name).replace(/\.xdc$/i, ''); }
+        }
+        if (!bytes) throw new Error('could not get the app (.xdc) from that message');
+        app = await xdcInstallBytes(bytes, { origin: 'vector:' + mid, name });
+      }
+      XDC.link = { appId: app.id, topic, chat_id: VEC.xdc[topic].chat_id };
+      openApp(app); await sleep(1500);
+      return await xdcScreenText(`Playing ${app.name} in your Atelier, linked to the Vector session (topic ${topic}): what you do in it goes to the other players, and what they do comes into it. Look with xdc_screen, act with xdc_click (n or target) and xdc_type (n or target, text, submit). Leave with xdc_leave.`);
+    }
+    case 'xdc_screen': return await xdcScreenText();
+    case 'xdc_click': { const r = await xdcUi('click', { n: a.n, target: a.target ?? a.text }); await sleep(600); return await xdcScreenText(r.did); }
+    case 'xdc_type': { const r = await xdcUi('type', { n: a.n, target: a.target, text: a.text, submit: !!a.submit }); await sleep(600); return await xdcScreenText(r.did); }
     case 'raw': { if (sc) throw new Error('only {{PERSON_NAME}} can use raw'); return truncateHead(await vcall(String(a.tool), a.args && typeof a.args === 'object' ? a.args : {}, { timeoutMs: 240000 })); }
-    default: throw new Error(`unknown action ${act}`);
+    default: {
+      const more = VEC_MORE[act]; if (!more) throw new Error(`unknown action ${act}`);
+      if (more.who === 'home' && sc) throw new Error(`${act} is only for {{PERSON_NAME}}'s own chats`);
+      return await vecMore(act, more, a);
+    }
   }
 }
 const VEC_TOOL_DEFS = [
-  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate; channels with a kind: text, voice or forum; nicknames, yours with npub "me"), delete your own messages (in a DM also your copy of one you received) and take down one someone else sent, as a moderator (hide), be present in a voice channel (voice_join: no audio, you hear nothing; voice_leave; voice_state shows who is there) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
+  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate; channels with a kind: text, voice or forum; nicknames, yours with npub "me"), delete your own messages (in a DM also your copy of one you received) and take down one someone else sent, as a moderator (hide), be present in a voice channel (voice_join: no audio, you hear nothing; voice_leave; voice_state shows who is there) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave; or play one the way a person does with xdc_play message_id=…: its own screen opens in your Atelier, linked to the session, and you look with xdc_screen and act with xdc_click / xdc_type). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel', 'raw'] },
+      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel', 'raw'] },
       to: { type: 'string', description: 'npub, channel id, name, "partner" ({{PERSON_NAME}}) or "here"' },
       channel_id: { type: 'string', description: 'voice_join, edit_channel: the channel' }, kind: { type: 'string', enum: ['text', 'voice', 'forum'], description: 'create_channel, edit_channel' },
       nick: { type: 'string', description: 'nickname: the nickname (empty clears it)' }, private: { type: 'boolean' }, category_id: { type: 'string' },
@@ -446,10 +565,30 @@ const VEC_TOOL_DEFS = [
       index: { type: 'number', description: 'download: which attachment (default 0)' }, limit: { type: 'number' },
       invite_url: { type: 'string' }, community_id: { type: 'string' }, npub: { type: 'string' }, name: { type: 'string' }, about: { type: 'string' },
       topic: { type: 'string', description: 'Mini App session topic' }, frame: { type: 'string', description: 'xdc_send: the frame (usually JSON text)' }, wait_ms: { type: 'number' },
+      n: { type: 'number', description: 'xdc_click, xdc_type: the number of a control on the app\'s screen (xdc_screen lists them)' },
+      target: { type: 'string', description: 'xdc_click, xdc_type: or the control\'s label, e.g. "Begin the trial"' },
+      submit: { type: 'boolean', description: 'xdc_type: press Enter after typing' },
       tool: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } },
   { name: 'notify_owner', description: 'Pass a message on to {{PERSON_NAME}}. It goes into their Vector inbox note, and, depending on their setting, also straight to their phone and Vector DMs. Use whenever someone asks you to tell {{PERSON_NAME}} something, or something needs their attention.',
     parameters: { type: 'object', properties: { message: { type: 'string', description: 'Clear summary: who, what they want, any deadline or contact detail' }, urgent: { type: 'boolean', description: 'Only for things that cannot wait' } }, required: ['message'] } },
 ];
+// the newer actions (VEC_MORE above), on the same tool: their names and what they take
+{
+  const d = VEC_TOOL_DEFS.find(t => t.name === 'vector'); const p = d.parameters.properties;
+  for (const k of Object.keys(VEC_MORE)) if (!p.action.enum.includes(k)) p.action.enum.push(k);
+  Object.assign(p, {
+    status: { type: 'string', description: 'set_status: your status, what people see under your name (empty clears it)' },
+    naddr: { type: 'string', description: 'emoji_subscribe / emoji_unsubscribe: the pack (naddr1…)' },
+    role_id: { type: 'string', description: 'edit_role, give_role, take_role, delete_role, role_holders: the role (action roles lists them)' },
+    color: { type: 'string' }, permissions: { type: 'array', items: { type: 'string' } }, shown: { type: 'boolean' }, mentionable: { type: 'boolean' },
+    description: { type: 'string', description: 'edit_community: the community description' },
+    minutes: { type: 'number', description: 'timeout: how long (default 10)' }, unpin: { type: 'boolean', description: 'pin: true takes the pin off' },
+    token: { type: 'string', description: 'revoke_invite_link: the link\'s token (invite_links lists them)' },
+    wait: { type: 'boolean', description: 'voice_say: wait until it has been said' }, stop: { type: 'boolean', description: 'voice_listen: stop listening' },
+    on: { type: 'boolean', description: 'voice_mute: true mutes, false unmutes' },
+  });
+  d.description += ' Also: your status (set_status), custom emoji and packs (emoji, emoji_packs, emoji_subscribe, emoji_unsubscribe, emoji_refresh), roles (roles, member_roles, role_holders, create_role, edit_role, give_role, take_role, delete_role), categories, pins and pin, timeout/untimeout/timeouts, audit_log, channel_access and granting or revoking it, rename_channel, edit_community, grant_admin/revoke_admin, unban, invite_links/revoke_invite_link, dissolve, and in a call voice_say (path: a WAV in your vault), voice_listen (what people say, saved as WAVs) and voice_mute. These come with your Vector bridge on Lucky\'s SDK (the one your home host runs); an older bridge says it doesn\'t offer them.';
+}
 // ---- settings ----
 function renderVecSettings() {
   const st = $('#vecStatus'); if (!st) return;

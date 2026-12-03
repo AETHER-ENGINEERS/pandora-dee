@@ -19,7 +19,7 @@ async function hostFetchVia(srv, url, init = {}) {
   const others = !!((typeof vecScope === 'function' && vecScope()) || (typeof dcScope === 'function' && dcScope()));
   const h = init.headers instanceof Headers ? Object.fromEntries(init.headers.entries()) : { ...(init.headers || {}) };
   const body = init.body == null ? undefined : String(init.body);
-  const r = await srv.client.request('tools/call', { name: 'host_fetch', arguments: { url: String(url), method: init.method || 'GET', headers: h, ...(body !== undefined ? { body } : {}), redirect: init.redirect === 'manual' ? 'manual' : 'follow', outside_only: others } }, { timeoutMs: 130000 });
+  const r = await srv.client.request('tools/call', { name: 'host_fetch', arguments: { url: String(url), method: init.method || 'GET', headers: h, ...(body !== undefined ? { body } : {}), redirect: init.redirect === 'manual' ? 'manual' : 'follow', outside_only: others, ...(init.timeoutMs ? { timeout: Math.ceil(init.timeoutMs / 1000) } : {}) } }, { timeoutMs: (init.timeoutMs || 120000) + 10000 });
   const text = (r?.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   if (r?.isError) throw new Error(text || 'your host could not fetch that');
   const j = JSON.parse(text);
@@ -33,7 +33,7 @@ Object.assign(window, { hostOrFetch, hostFetchServer, hostFetchVia }); // (for t
 """
 
 rep("async function httpRequest(args) {", VIA_HOST + "async function httpRequest(args) {")
-rep("try { r = await fetch(url, { method, headers, body, signal: ctrl.signal,", "try { r = await hostOrFetch(url, { method, headers, body, signal: ctrl.signal,")
+rep("try { r = await fetch(url, { method, headers, body, signal: ctrl.signal,", "try { r = await hostOrFetch(url, { method, headers, body, signal: ctrl.signal, timeoutMs: timeout,")   # her own timeout, kept through the host too
 
 # web_fetch and web_search: every fetch inside them goes the same way
 def via_host_in(fn_start):

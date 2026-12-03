@@ -44,5 +44,12 @@ ok(asRes.sent && asRes.sent.name === undefined && asRes.sent.url === 'https://ex
 const errored = await E(async () => { try { await hostFetchVia({ client: { request: async () => ({ isError: true, content: [{ type: 'text', text: 'Not fetched: timeout' }] }) } }, 'https://example.org'); return false; } catch (e) { return /timeout/.test(e.message); } });
 ok(errored, "the host's refusal or failure comes back as an error she can read");
 ok(await E(() => hostFetchServer() === null), 'with no host connected, nothing routes: the browser fetches as before');
+const timed = await E(async () => {
+  let sent = null, opts = null;
+  const fake = { client: { request: async (m, p, o) => { sent = p.arguments; opts = o; return { content: [{ type: 'text', text: JSON.stringify({ status: 200, headers: {}, base64: '' }) }] }; } } };
+  await hostFetchVia(fake, 'https://example.org', { timeoutMs: 30000 });
+  return { timeout: sent.timeout, wait: opts.timeoutMs };
+});
+ok(timed.timeout === 30 && timed.wait === 40000, 'her own http_request timeout goes to the host too: ' + JSON.stringify(timed));
 
 await done();

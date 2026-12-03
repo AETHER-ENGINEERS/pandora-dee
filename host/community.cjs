@@ -18,7 +18,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { execFile, spawn: spawnReal } = require('node:child_process');
+const { execFile, execFileSync, spawn: spawnReal } = require('node:child_process');
 
 const PINS = {
   sdk: { pkg: 'vector-sdk-py', url: 'git+https://github.com/lucky-edgelord/vector-sdk-py@3c628ccd9eb50fd522a9ec665407ddbf93bc6a82' },
@@ -136,6 +136,8 @@ function createCommunity(opts) {
         [vpy, ['-m', 'pip', 'install', `${PINS.sdk.pkg} @ ${PINS.sdk.url}`], 'the Vector SDK (compiling its Rust core: several minutes)', 3600000],
         // (tzdata: Python on Windows has no time-zone database of its own, and Vectiq reads its events' zones)
         [vpy, ['-m', 'pip', 'install', `${PINS.vectiq.pkg} @ ${PINS.vectiq.url}`, `${PINS.vdbridge.pkg} @ ${PINS.vdbridge.url}`, 'tzdata'], 'Vectiq and vdbridge', 3600000],
+        // vdbridge's names and topics fitted to Vector's caps (host/vdbridge_fit.py), until upstream fits them itself
+        [vpy, [path.join(__dirname, 'vdbridge_fit.py')], "fitting vdbridge's names to Vector's caps", 120000],
       ];
       for (const [cmd, args, label, timeout] of steps) {
         job = { ...job, step: label };
@@ -252,6 +254,11 @@ function createCommunity(opts) {
   };
   let cloning = null; // { state, at, out?, why? }
   /** Clone only: one run that copies the Discord server into a Vector Community and prints its invite. */
+  /** vdbridge's names fitted to Vector's caps (host/vdbridge_fit.py): quick, and nothing when already done; never stops a start. */
+  function fitNames() {
+    try { const out = execFileSync(vpy, [path.join(__dirname, 'vdbridge_fit.py')], { timeout: 30000, windowsHide: true, encoding: 'utf8' }); log('community.vdbridge.fit', { said: String(out).trim().slice(0, 200) }); }
+    catch { /* the clone or run says what's wrong, if anything */ }
+  }
   function clone() {
     const why = vdReady(); if (why) throw new Error(why);
     if (cloning && cloning.state === 'cloning') return cloning;
@@ -260,6 +267,7 @@ function createCommunity(opts) {
     const s = settings().vdbridge;
     const args = ['--env', path.join(vd, '.env'), 'clone', ...(s.history ? ['--history', String(s.history)] : [])];
     log('community.vdbridge.clone', { history: s.history });
+    fitNames();
     let out = '';
     let c; try { c = spawn(bin('vdbridge'), args, { cwd: vd, env: vdEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { cloning = { state: 'failed', at: Date.now(), why: String(e.message || e) }; return cloning; }
     const keep = (d) => { out = (out + d).slice(-8000); };
@@ -279,6 +287,7 @@ function createCommunity(opts) {
     const why = vdReady(); if (why) { log('community.vdbridge.waiting', { why }); timer = setTimeout(startBridge, 5 * 60000); if (timer.unref) timer.unref(); return; }
     fs.mkdirSync(vd, { recursive: true });
     const s = settings().vdbridge;
+    fitNames();
     const c = spawn(bin('vdbridge'), ['--env', path.join(vd, '.env'), 'run', ...(s.history ? ['--history', String(s.history)] : [])], { cwd: vd, env: vdEnv(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     bridging = c; const began = Date.now();
     log('community.vdbridge.started', {});

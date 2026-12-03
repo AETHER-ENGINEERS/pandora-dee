@@ -26,6 +26,19 @@ Provider keys and integration tokens are kept in app storage. Do not place secre
 
 **Backups need inspection even with Include keys off.** Current exclusions do not cover every possible credential location, including the Android inbound API token. See [backup coverage](backup-and-storage.md).
 
+**Her wallet's key stays out of her context.** On her home host, the `wallet` tool reads her key file only at the moment it signs a send. The key is never shown, logged or put in a model's context. Sending is refused while she's answering someone else, so a message or a page can't steer her money. Balance and history need only her address.
+
+**Connection details stay out of sight.** The Atelier never shows a home or tailnet address, a login inside a URL, or a user's folder name in the model chip, hints or errors (the chip says HOME). Those are the places that reach screenshots, streams and her context. Only the Settings field where it's typed keeps it. The host's startup lines show the user's folder as `~` (`--show-paths` prints paths in full).
+
+## The toddler tool-lock
+
+With little ones about, an adult can put her tools to sleep from the 🌙 chip beside the model chip:
+- **While it's on,** every tool asks for the adult passcode first: a model turn's, a flow's, a script's or a bridge turn's tools, and the shell and script runners themselves.
+- **The right passcode** wakes her tools for 15 minutes.
+- **A wrong or cancelled one** runs nothing, and she's told her tools are sleeping.
+
+The passcode is kept only as a salted SHA-256 hash, and is typed into a masked box of its own. The lock is separate from the host's nap mode. To change the passcode, turn the lock off with the old one, then choose "Forget the passcode".
+
 ## Code and prompt injection
 
 - Shell/JavaScript/Python/SQLite execute in browser workers/WebAssembly on virtual files, not host processes.

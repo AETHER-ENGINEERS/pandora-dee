@@ -6,7 +6,7 @@ const { page, ok, done } = await start();
 const E = (fn, a) => page.evaluate(fn, a);
 
 // set the lock as the moon chip would: a salt, the hash, lock on
-await E(async () => { S.toddlerSalt = 'testsalt'; S.toddlerHash = await toddlerHash('tide-4242', 'testsalt'); S.toddlerLock = true; __toddler.until = 0; toddlerChip(); });
+await E(async () => { S.toddlerSalt = 'testsalt'; S.toddlerHash = await toddlerHash('tide-4242', 'testsalt'); S.toddlerLock = true; toddlerSleepNow(); });
 ok(await E(() => toddlerSleeping() && /TOOLS SLEEPING/.test(document.querySelector('#chipToddler').textContent)), 'lock on: her tools are sleeping, and the moon chip says so');
 ok(await E(() => !JSON.stringify(S).includes('tide-4242')), 'the passcode itself is never kept, only its salted hash');
 
@@ -26,7 +26,7 @@ ok(await right === 'ran' && await E(() => !toddlerSleeping()), 'the right passco
 ok(await E(async () => { await toddlerGate('write'); return !document.querySelector('input[aria-label="passcode"]'); }), 'awake: the next tool runs without asking again');
 
 // several tools at once while sleeping: one passcode box, not one each
-await E(() => { __toddler.until = 0; });
+await E(() => { toddlerSleepNow(); });
 const many = E(async () => Promise.all([1, 2, 3].map(() => toddlerGate('read').then(() => 'ran', () => 'no'))));
 await page.waitForSelector('input[aria-label="passcode"]');
 ok(await E(() => document.querySelectorAll('input[aria-label="passcode"]').length === 1), 'tools asked for together share one passcode box');
@@ -34,7 +34,7 @@ await page.fill('input[aria-label="passcode"]', 'tide-4242'); await page.keyboar
 ok((await many).every((r) => r === 'ran'), 'and one right passcode lets them all run');
 
 // lock off: nothing asks
-await E(() => { S.toddlerLock = false; __toddler.until = 0; toddlerChip(); });
+await E(() => { S.toddlerLock = false; toddlerSleepNow(); });
 ok(await E(async () => { await toddlerGate('read'); return !toddlerSleeping() && !document.querySelector('input[aria-label="passcode"]'); }), 'lock off: tools run, nothing asks');
 
 await done();

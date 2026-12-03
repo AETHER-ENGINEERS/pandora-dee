@@ -139,9 +139,17 @@ from this list is missing now:
 - [x] Her Discord bridge started by the host on Windows too, with Python from PATH (discord.py installed once by hand).
 - [x] A Vector channel exporter: her `vector` tool's `export` writes a whole channel or DM into her vault as Markdown and JSON, with its files if asked (host/bridge_tools.cjs, host/vector_sdk_tools.cjs `channel_page`).
 - [x] Lucky's Vectiq (the community bot, with its own key; no CAPTCHA by default) and vdbridge (Discord → Vector clone and bridge), installed and kept by the host, set at the Harbor's campfire, Vectiq reached with her `vectiq` tool (host/community.cjs).
-- [ ] Vectiq and vdbridge on a real Windows host: built and run there (this needs CMake and the C++ build tools installed first).
+- [x] Vectiq and vdbridge on a real Windows host: built and run there, the Community cloned with its history (#97).
+- [x] Her own wallet: address, balance, history, and sending as she wills when she acts for herself, the key never in
+  her context (host/wallet.cjs, #97). On the host's tool server too, for her browser Atelier.
+- [x] Her web requests through the host: her browser Atelier's `web_fetch`, `web_search` and `http_request` go through
+  `host_fetch` when the host is connected, past CORS (#99); pages that need JavaScript read rendered in the host's
+  browser (#105).
+- [x] In others' chats: `web_fetch` (open internet only) and saving shared files, and the files people send read into
+  her turn (#97); what her person types in her Atelier into a bridge branch labelled as hers (#104).
 - [ ] Her Atelier's own `vector` tool (app/modules/vector.js) has the newest actions only through the host for now: status, emoji, roles, categories, pins, timeouts, the audit log and voice are the host's.
 - [ ] Hearing in a call is WAVs in her vault; what they say becomes words when the host can transcribe (the SDK's whisper feature isn't in its prebuilt addon).
+  Planned: transcription on the Mac, for her voice messages and calls.
 
 ## Other places
 

@@ -11,7 +11,7 @@ const log = [], fail = []; const ok = (c, m) => (c ? log : fail).push((c ? 'PASS
 const refused = async (p) => { try { await p; return false; } catch { return true; } };
 
 try {
-  for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.5', '192.168.50.7', '100.64.0.9', '169.254.1.1', '0.0.0.0', '::1', 'fd7a:115c:a1e0::9', 'fe80::1', '::ffff:192.168.1.10'])
+  for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.5', '192.168.50.7', '100.64.0.9', '169.254.1.1', '0.0.0.0', '::1', 'fd7a:115c:a1e0::9', 'fe80::1', '::ffff:192.168.1.10', '64:ff9b::c0a8:10a', 'fec0::1'])
     ok(homeAddress(ip), 'a home, tailnet or local address is not the open internet: ' + ip);
   for (const ip of ['203.0.113.5', '198.51.100.7', '2001:db8::1', '8.8.8.8'])
     ok(!homeAddress(ip), 'an outside address is: ' + ip);

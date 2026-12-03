@@ -1,6 +1,41 @@
 # Changelog
 
 ## Unreleased
+- **Her own wallet** (`host/wallet.cjs`, #97). Her `wallet` tool reads her address, balance and history from the
+  chain, and sends as she chooses whenever she acts for herself (her Atelier, her own chats, her schedules), never
+  while answering someone else. Her key is read only to sign, never shown, logged or put in her context; each send is
+  noted in `wallet-log.jsonl` in her wallet folder. DMD Diamond v4 by default; any EVM chain through `net`. On the
+  host's tool server too, so her browser Atelier has it.
+- **Her web requests through her host** (`host/host_fetch.cjs`, `app/via_host.py`, #99). A browser can't read most
+  sites (CORS) or the house's own network; her host can. With her host connected as a tool server, her `web_fetch`,
+  `web_search` backends and `http_request` go through it; with none, they fetch in the browser as before.
+- **Pages that need JavaScript, read rendered** (`app/render_pages.py`, #105). When `web_fetch` gets back an empty app
+  shell, her host opens the page in its own browser, waits for its scripts and reads it, while the keeper has that
+  browser on (Harbor).
+- **What she can do in others' chats** (#97). On Vector and Discord, with people other than her person, she now has
+  `web_fetch` (on the open internet only, never the house) and saves files people share (8 MB, her attachments folder
+  only). Text, markdown, code, PDFs and Mini Apps people send her come into her turn as their contents. Each turn there
+  says she's the same her as in her Atelier, and which tools she has.
+- **Where a message came from** (`app/where_from.py`, #104). In a branch that belongs to a Vector or Discord chat, what
+  her person types in her Atelier reaches her marked as from her Atelier, with her answer staying there unless she sends
+  it. Community messages keep their own header.
+- **Connection details out of sight** (`app/conn_redact.py`, #98). Home and tailnet addresses, logins inside URLs and
+  user folders no longer show in the model chip, hints or errors (the chip says HOME); the host's startup lines show the
+  user's folder as `~` (`--show-paths` for full paths).
+- **The toddler tool-lock** (`app/toddler_lock.py`, #101). An adult can put her tools to sleep from the 🌙 chip: every
+  tool asks for the adult passcode first, and the right one wakes them for 15 minutes. The passcode is kept only as a
+  salted hash.
+- **The Harbor map** (`app/harbor_map.py`, #102). An ⚓ chip (or Alt+Shift+H) shows how she stands with her home host:
+  awake or napping, her model, switches, bridges, what waits on each, paired devices, and a button to the Harbor.
+- **Big vaults open smoothly** (`app/big_vaults.py`, #103). On a vault on disk, the shell's startup check copied every
+  file first, freezing a page with tens of thousands of files for minutes; now it copies none. Shell commands leave
+  `node_modules` and `.git` contents out unless they name them.
+- **Her host keeps her messages straight** (#97): tool-call text a model writes into a message never goes out; her
+  browser Atelier counts as present while it uses her bridges through the host; and her quiet list keeps a sender's
+  messages (vdbridge copying a server's history) out of her turns, on file in the host's folder.
+- **Vectiq and vdbridge on a real Windows host** (#97): what the first build and run needed (MSVC Rust, CMake on PATH,
+  tzdata, a key minted when none is given), up to 100,000 messages of history per channel, and the C++ build tools'
+  installer opened rather than run silently.
 - **A Vector channel exporter.** Her `vector` tool's `export` writes a whole channel or DM into her vault under
   `/exports/vector/`: Markdown with a heading per day and who said what by name, JSON with every message, and its
   attachments with `files: true`; `limit` and `since` keep it to what's wanted. Her bridge pages back through history,

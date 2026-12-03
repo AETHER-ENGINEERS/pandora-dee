@@ -6,20 +6,12 @@
 'use strict';
 const dns = require('node:dns').promises;
 const net = require('node:net');
-
-const v4 = (ip) => ip.split('.').reduce((n, p) => n * 256 + Number(p), 0);
-const in4 = (ip, base, bits) => (v4(ip) >>> 0) >>> (32 - bits) === (v4(base) >>> 0) >>> (32 - bits);
-const HOME4 = [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
-  ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]];
+// one list of the house's own addresses for the whole host: her browser's guard keeps it (host/browser.cjs)
+const { homeAddress: houseAddress } = require('./browser.cjs');
 
 /** True for an address that belongs to a home, a tailnet, this computer, or no one (not the open internet). */
 function homeAddress(ip) {
-  const s = String(ip).toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
-  if (net.isIPv4(s)) return HOME4.some(([b, n]) => in4(s, b, n));
-  if (!net.isIPv6(s)) return true;
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
-  if (mapped) return homeAddress(mapped[1]);
-  return s === '::' || s === '::1' || /^f[cd]/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s);
+  return houseAddress(String(ip).toLowerCase().replace(/^\[|\]$/g, ''));
 }
 
 const HOME_NAMES = /(^|\.)(localhost|local|lan|home|internal|intranet|corp|ts\.net|home\.arpa)$/i;

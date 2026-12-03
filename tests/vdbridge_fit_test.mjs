@@ -26,13 +26,45 @@ try {
     '    return a, kw, topic', '',
   ].join('\n'));
   fs.writeFileSync(path.join(pkg, 'store.py'), 'class Store: pass\n');
+  // and relay.py's two lines the mention pings attach to, as in the pinned vdbridge
+  fs.writeFileSync(path.join(pkg, 'relay.py'), [
+    'import discord', '',
+    'class Relay:',
+    '    async def vector_to_discord(self, message, dch, hook):',
+    '        text = self._discord_text(message, dch.guild, with_name=hook is None)',
+    '        chunks = fmt.split_discord(text) if text else [""]',
+    '        none = discord.AllowedMentions.none()',
+    '        return chunks, none', '',
+  ].join('\n'));
 
   const first = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
   const after = fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8');
-  ok(/vdbridge-fit: applied/.test(first.stdout) && /def _fit\(text, cap=64\)/.test(after), 'applied to the installed cloner.py: ' + first.stdout.trim());
+  const relay = fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8');
+  ok(/names: applied/.test(first.stdout) && /mentions: applied/.test(first.stdout) && /def _fit\(text, cap=64\)/.test(after), 'both applied to the installed vdbridge: ' + first.stdout.trim());
   ok(/call\(_fit\(guild\.name\), description=guild\.description, first_channel=_fit\(first\.name\)/.test(after) && /dict\(name=_fit\(role\.name\)/.test(after) && /_fit\(getattr\(ch, "topic", None\), 1024\)/.test(after), 'the guild, first channel and role names are fitted, and the topic to 1024');
+  ok(/_mention_pings\(self, message, dch\.guild, text\)/.test(relay) && /AllowedMentions\(everyone=False, roles=_ping_roles, users=_ping_users\)/.test(relay) && /def _mention_pings\(/.test(relay), 'relayed messages from Vector may ping the roles and people they mention, never @everyone');
   const second = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
-  ok(/already applied/.test(second.stdout) && fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8') === after, 'a second run changes nothing');
+  ok(/names: already applied/.test(second.stdout) && /mentions: already applied/.test(second.stdout) && fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8') === after && fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8') === relay, 'a second run changes nothing');
+
+  // the pings themselves, with a stand-in Discord server
+  const pings = py(['-c', [
+    'import types',
+    "src = open('vector_discord_bridge/relay.py', encoding='utf-8').read(); ns = {}; exec(src[src.index('def _mention_pings('):], ns); f = ns['_mention_pings']",
+    'class R:',
+    '    def __init__(s, i, n, d=False): s.id, s.name, s._d = i, n, d',
+    "    mention = property(lambda s: '<@&%d>' % s.id)",
+    '    def is_default(s): return s._d',
+    'class M:',
+    '    def __init__(s, i, n): s.id, s.name, s.display_name, s.global_name = i, n, n, None',
+    "    mention = property(lambda s: '<@%d>' % s.id)",
+    "g = types.SimpleNamespace(roles=[R(1, '@everyone', True), R(11, 'AICords')], members=[M(21, 'Nebula')])",
+    'g.get_role = lambda i: next((r for r in g.roles if r.id == i), None)',
+    "b = types.SimpleNamespace(store=types.SimpleNamespace(discord_id=lambda k, v: {'v1': 11}.get(v)))",
+    "m = types.SimpleNamespace(role_mention_ids=['v1'], _community=types.SimpleNamespace(roles=[types.SimpleNamespace(id='v1', name='AICords')]))",
+    "t, r, u = f(b, m, g, 'hey @AICords and @Nebula, not @everyone')",
+    'print(t, [x.id for x in r], [x.id for x in u])',
+  ].join('\n')]);
+  ok(pings.stdout.trim() === 'hey <@&11> and <@21>, not @everyone [11] [21]', 'a mentioned role and person ping on Discord; @everyone stays plain: ' + (pings.stdout.trim() || pings.stderr.slice(-300)));
 
   const r = py(['-c', [
     'from vector_discord_bridge.cloner import _fit',

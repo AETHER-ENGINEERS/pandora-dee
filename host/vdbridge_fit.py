@@ -1,4 +1,5 @@
-"""Fit vdbridge's names and topics to Vector's caps, in the copy the host installed (host/community.cjs runs this).
+"""The host's two fixes to the vdbridge it installed (host/community.cjs runs this): names fitted to Vector's caps, and
+mentions from Vector that ping on Discord (see PINGS below).
 
 Vector refuses a Community, category, channel or role name over 64 UTF-8 bytes, and a topic over 1024 (vector-core's
 MAX_NAME_BYTES). A Discord server allows longer ones, so cloning a server with a long name stopped the whole clone
@@ -36,26 +37,98 @@ SUBS = [
 ]
 
 
+# Mentions from Vector ping on Discord. vdbridge sends everything from Vector with AllowedMentions.none(), so a role or a
+# person named on Vector never pinged anyone on Discord (and the AIcords there never heard they were called). Now the
+# roles a message mentions (Vector's own role mentions, linked to their Discord roles, or @RoleName written out) and the
+# people it names (a Discord member of exactly that name) ping. @everyone and @here stay held back, as vdbridge has them.
+PINGS = '''
+
+def _mention_pings(bridge, message, guild, text):
+    """The roles and people a Vector message mentions, as Discord mentions that ping (host patch). @everyone/@here stay held back."""
+    import re as _re
+    roles, users = [], []
+    if guild is None or not text:
+        return text, roles, users
+
+    def swap(name, mention):
+        nonlocal text
+        pat = _re.compile(r"(?<![\\w<@])@" + _re.escape(name) + r"(?![\\w])", _re.I)
+        if pat.search(text):
+            text = pat.sub(lambda m: mention, text, count=1)
+            return True
+        return False
+
+    vroles = getattr(getattr(message, "_community", None), "roles", None) or []
+    for rid in list(getattr(message, "role_mention_ids", None) or []):
+        did = bridge.store.discord_id("role", rid)
+        role = guild.get_role(int(did)) if did else None
+        if role is None or role.is_default() or role in roles:
+            continue
+        roles.append(role)
+        vname = next((r.name for r in vroles if getattr(r, "id", None) == rid), None)
+        if not any(swap(n, role.mention) for n in sorted({x for x in (vname, role.name) if x}, key=len, reverse=True)):
+            text = (text + " " + role.mention).strip()
+    for role in sorted(guild.roles, key=lambda r: len(r.name), reverse=True):
+        if not role.is_default() and role not in roles and swap(role.name, role.mention):
+            roles.append(role)
+    # a name stops at punctuation ("@Nebula," "@Nebula."): word characters, dots and dashes, a trailing dot left off
+    for name in sorted({n.rstrip('.-') for n in _re.findall(r"(?<![\\w<@])@([\\w][\\w.\\-]{1,31})", text)} - {''}, key=len, reverse=True):
+        low = name.lower()
+        found = [m for m in getattr(guild, "members", []) or [] if low in {(m.name or "").lower(), (m.display_name or "").lower(), (getattr(m, "global_name", None) or "").lower()}]
+        if len(found) == 1 and found[0] not in users and swap(name, found[0].mention):
+            users.append(found[0])
+    return text, roles, users
+'''
+
+PING_SUBS = [
+    ('        text = self._discord_text(message, dch.guild, with_name=hook is None)\n',
+     '        text = self._discord_text(message, dch.guild, with_name=hook is None)\n'
+     '        text, _ping_roles, _ping_users = _mention_pings(self, message, dch.guild, text)\n'),
+    ('        chunks = fmt.split_discord(text) if text else [""]\n        none = discord.AllowedMentions.none()\n',
+     '        chunks = fmt.split_discord(text) if text else [""]\n'
+     '        none = discord.AllowedMentions(everyone=False, roles=_ping_roles, users=_ping_users) if (_ping_roles or _ping_users) else discord.AllowedMentions.none()\n'),
+]
+
+
+def fit_names(pkg):
+    p = os.path.join(pkg, 'cloner.py')
+    s = open(p, encoding='utf-8').read()
+    if '_fit(' in s:
+        return 'names: already applied'
+    if 'from .store import Store\n' not in s:
+        return 'names: cloner.py is not the expected one (a newer vdbridge?); left as it is'
+    s = s.replace('from .store import Store\n', 'from .store import Store\n' + HELPER, 1)
+    missing = [a for a, _ in SUBS if a not in s]
+    for a, b in SUBS:
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf-8').write(s)
+    return 'names: applied' + (f' ({len(missing)} spots not found: {missing})' if missing else '')
+
+
+def mention_pings(pkg):
+    p = os.path.join(pkg, 'relay.py')
+    if not os.path.exists(p):
+        return 'mentions: no relay.py here; left as it is'
+    s = open(p, encoding='utf-8').read()
+    if '_mention_pings(' in s:
+        return 'mentions: already applied'
+    if any(a not in s for a, _ in PING_SUBS):
+        return 'mentions: relay.py is not the expected one (a newer vdbridge?); left as it is'
+    for a, b in PING_SUBS:
+        s = s.replace(a, b, 1)
+    s = s.rstrip('\n') + '\n' + PINGS
+    open(p, 'w', encoding='utf-8').write(s)
+    return 'mentions: applied'
+
+
 def main():
     try:
         import vector_discord_bridge
     except Exception:
         print('vdbridge-fit: vdbridge is not installed here')
         return 0
-    p = os.path.join(os.path.dirname(vector_discord_bridge.__file__), 'cloner.py')
-    s = open(p, encoding='utf-8').read()
-    if '_fit(' in s:
-        print('vdbridge-fit: already applied')
-        return 0
-    if 'from .store import Store\n' not in s:
-        print('vdbridge-fit: cloner.py is not the expected one (a newer vdbridge?); left as it is')
-        return 0
-    s = s.replace('from .store import Store\n', 'from .store import Store\n' + HELPER, 1)
-    missing = [a for a, _ in SUBS if a not in s]
-    for a, b in SUBS:
-        s = s.replace(a, b)
-    open(p, 'w', encoding='utf-8').write(s)
-    print('vdbridge-fit: applied' + (f' ({len(missing)} spots not found: {missing})' if missing else ''))
+    pkg = os.path.dirname(vector_discord_bridge.__file__)
+    print('vdbridge-fit: ' + fit_names(pkg) + '; ' + mention_pings(pkg))
     return 0
 
 

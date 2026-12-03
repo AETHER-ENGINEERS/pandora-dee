@@ -207,7 +207,8 @@ ${m.chat}`;
       log(e.code === 'NAPPING' || e.code === 'OFF' ? 'queue.kept' : 'turn.failed', { seq: m.seq, bridge: m.bridge, chat: m.chat });
       return false; // the error itself never goes to the bridge
     }
-    try { if (!(await sendOut(bridge, 'send_message', { chat_id: String(m.chat), content: reply, ...(m.id != null ? { replied_to: String(m.id) } : {}) }))) return false; }
+    // (a reply that was nothing but tool-call text sends nothing: the message keeps waiting, rather than counting as answered)
+    try { const went = await sendOut(bridge, 'send_message', { chat_id: String(m.chat), content: reply, ...(m.id != null ? { replied_to: String(m.id) } : {}) }); if (!went || went.isError) { if (went && went.isError) log('turn.empty', { seq: m.seq, bridge: m.bridge, chat: m.chat }); return false; } }
     catch (e) { log(e.code ? 'queue.kept' : 'bridge.send.failed', { seq: m.seq, bridge: m.bridge, chat: m.chat }); return false; }
     queue.done(m.seq);
     return true;

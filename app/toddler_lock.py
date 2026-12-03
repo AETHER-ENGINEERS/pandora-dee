@@ -74,7 +74,10 @@ function toddlerChip() {
   c.title = !toddlerOn() ? 'Toddler lock: off (click to set it up)' : toddlerSleeping() ? 'Toddler lock: on. Her tools sleep until an adult passcode is given.' : 'Toddler lock: on, tools awake for a while after the passcode';
 }
 setTimeout(toddlerChip, 0); setInterval(toddlerChip, 30000);
-Object.assign(window, { toddlerGate, toddlerHash, toddlerSleeping, toddlerChip, __toddler: TODDLER }); // (for tests: tests/toddler_lock_test.mjs)
+// for the tests (tests/toddler_lock_test.mjs). Only ever puts her tools back to sleep: nothing on the page can wake them
+// without the passcode, so the lock's own state stays private.
+const toddlerSleepNow = () => { TODDLER.until = 0; toddlerChip(); };
+Object.assign(window, { toddlerGate, toddlerHash, toddlerSleeping, toddlerChip, toddlerSleepNow });
 """
 
 rep("async function runTool(name, args, ui) {\n  const P = p => vfs.norm(p || '', '/');",

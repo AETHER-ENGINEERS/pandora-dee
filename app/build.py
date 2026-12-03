@@ -2538,6 +2538,7 @@ exec(open(os.path.join(D, 'render_pages.py'), encoding='utf-8').read())   # page
 exec(open(os.path.join(D, 'toddler_lock.py'), encoding='utf-8').read())   # the toddler tool-lock: her tools sleep until an adult's passcode
 exec(open(os.path.join(D, 'harbor_map.py'), encoding='utf-8').read())     # the Harbor map: how she stands with her home host
 exec(open(os.path.join(D, 'big_vaults.py'), encoding='utf-8').read())     # big vaults open smoothly: a shell run that needs no files gets none
+exec(open(os.path.join(D, 'style_lens.py'), encoding='utf-8').read())     # her reply style and her lenses, in her own chats
 exec(open(os.path.join(D, 'where_from.py'), encoding='utf-8').read())     # in a bridge branch, what her person types in her Atelier says so
 for bad in ['showPreview', 'schedulePreview', 'prevFrame', 'btnPrevBack', 'btnFilePreview', 'btnFileSave', 'inlineAssets']:
     if bad in s: print('WARN leftover', bad, s.count(bad))

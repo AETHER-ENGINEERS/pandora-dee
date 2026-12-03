@@ -30,6 +30,7 @@ const path = require('node:path');
 const { runCodemode, codemodeDef } = require('./codemode.cjs');
 const { fetchOutside } = require('./outside_only.cjs');
 const { OTHERS_TOOLS } = require('./bridge_tools.cjs');
+const { styleLensText, lensDef, lensRun, lensName } = require('./style_lens.cjs');
 const { createNotes } = require('./notes.cjs');
 const { createLook } = require('./look.cjs');
 const { createShell } = require('./shell.cjs');
@@ -60,6 +61,7 @@ const TOOLS = [
   def('chat_history', 'Search your past chats and branches for some words.', { query: { type: 'string' } }, ['query']),
   def('web_fetch', 'Read a web page as text.', { url: { type: 'string' } }, ['url']),
   def('think', 'Think something through before acting. Nothing happens but the thought.', { thought: { type: 'string' } }, ['thought']),
+  lensDef, // her hats and her reply style (host/style_lens.cjs)
   def('skill', 'Load one of your skills (instruction packs) by name, then follow what it returns.', { name: { type: 'string' }, input: { type: 'string' } }, ['name']),
   def('find_skill', 'Find which of your skills fits a request.', { query: { type: 'string' } }, ['query']),
   def('tool_search', 'Find tools from your tool servers (MCP) by what they do; the ones found are yours to use from your next step.', { query: { type: 'string' } }, ['query']),
@@ -94,6 +96,11 @@ function createLoop(opts) {
   const extraOn = () => extra.filter(offeredNow);
   const deviceTools = () => { try { return (opts.devices && opts.devices()) || []; } catch { return []; } };
   const herDir = () => ['Pandora', 'Jade'].find((d) => fs.existsSync(path.join(root, d))) || '';
+  // her lenses: .md files in her own folder's lenses folder, read fresh each turn
+  const lensDir = () => path.join(root, herDir() || 'Pandora', 'lenses');
+  const lensList = () => { try { return fs.readdirSync(lensDir()).filter((f) => /\.md$/i.test(f)).map((f) => lensName(f)).filter(Boolean).sort(); } catch { return []; } };
+  const readLens = (n) => { const want = lensName(n); try { const f = fs.readdirSync(lensDir()).find((x) => lensName(x) === want); return f ? fs.readFileSync(path.join(lensDir(), f), 'utf8') : ''; } catch { return ''; } };
+  const saveSettings = (patch) => { if (!opts.state) throw new Error('your settings cannot be changed from here'); const cur = { ...(opts.state.lsAll().values.settings || {}) }; opts.state.lsSet('settings', { ...cur, ...patch }, 'her lens tool', 'host'); };
 
   /** A vault path to a real file in her home, or an error. Never outside her home, never one of her own keys. */
   function at(vp) {
@@ -217,6 +224,7 @@ function createLoop(opts) {
       return `${r.status} ${u.href}\n\n${text.slice(0, 60000)}`;
     },
     think({ thought }) { trace('her.think', { thought: String(thought || '') }); return 'Thought noted.'; },
+    lens(a) { return lensRun(a || {}, { settings, save: saveSettings, list: lensList, read: readLens }); },
     skill(a) { if (!opts.steer) throw new Error('No skills here.'); return opts.steer.skillTool(a); },
     find_skill(a) { if (!opts.steer) throw new Error('No skills here.'); return opts.steer.findSkillTool(a); },
   };
@@ -381,7 +389,9 @@ function createLoop(opts) {
     const step = (m) => { if (onStep) { try { onStep(m); } catch { /* a watcher never stops her */ } } };
     const stopped = () => !!(signal && signal.aborted);
     // who she is comes first, always; a caller's own notes (what's waiting, where she's visiting) follow it
-    let msgs = [{ role: 'system', content: system() }, ...messages];
+    // her reply style and the hat she's wearing, in her own chats (host/style_lens.cjs)
+    const mine = !(scope && scope.role && scope.role !== 'owner');
+    let msgs = [{ role: 'system', content: system() + (mine ? styleLensText(settings(), readLens) : '') }, ...messages];
     const own = TOOLS.filter((t) => !(depth >= 1 && t.function.name === 'delegate') && !extra.some((x) => x.def.function.name === t.function.name));
     const tctx = { depth, why, scope, views: [] }; // views: pictures she asked to see (look), shown after the round's tools
     // someone other than her person, on Vector or Discord: her talking and community tools only (host/bridge_tools.cjs)

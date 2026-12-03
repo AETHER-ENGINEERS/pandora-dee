@@ -92,6 +92,8 @@ async function vecPoll() {
     if (S.vecXdcWake !== false) for (const [topic, x] of Object.entries(VEC.xdc)) {
       const fr = vjson(await vcall('xdc_read', { topic, wait_ms: 0 }).catch(e => { if (/Not in that session/.test(e.message)) delete VEC.xdc[topic]; return '[]'; }), []) || [];
       const mine = fr.filter(f => !(f.type === 'data' && f.from === VEC.npub));
+      // a session she's playing in her Atelier (xdc_play): the other players' frames go into the app, not into turns
+      if (mine.length && typeof xdcLinkDeliver === 'function' && XDC.link && XDC.link.topic === topic && XDC.session && XDC.session.app.id === XDC.link.appId) { for (const f of mine) if (f.type === 'data') xdcLinkDeliver(topic, f); continue; }
       if (mine.length) vecEnqueue({ kind: 'xdc', chat_id: x.chat_id, is_group: !vecIsDm(x.chat_id), topic, frames: mine, role: x.role || 'public', sender: x.chat_id });
     }
     if (VEC.error) { VEC.error = ''; renderVecSettings(); }
@@ -313,8 +315,8 @@ function vecTarget(to) {
   throw new Error(`no Vector contact or channel called "${t}" (use an npub or channel id; vector action=chats or communities lists them)`);
 }
 const VEC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'download', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync',
     'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel']),
 };
 // Vector 0.5.2: channel views are chat, forum and voice (Discord's word "text" means chat)
@@ -428,15 +430,42 @@ async function vectorTool(a) {
     }
     case 'xdc_read': { const t = String(a.topic); return (await vcall('xdc_read', { topic: t, wait_ms: Math.min(+a.wait_ms || 0, 20000) }, { timeoutMs: 60000 })) || '[]'; }
     case 'xdc_send': { const t = String(a.topic); if (sc === 'public' && VEC.xdc[t]?.chat_id !== here) throw new Error('not a session in this chat'); return await vcall('xdc_send', { topic: t, text: typeof a.frame === 'object' ? JSON.stringify(a.frame) : String(a.frame ?? a.text ?? '') }); }
-    case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; return await vcall('xdc_leave', { topic: t }); }
+    case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; if (XDC.link && XDC.link.topic === t) XDC.link = null; return await vcall('xdc_leave', { topic: t }); }
+    // play a Mini App the way a person does: its own screen in her Atelier, linked to the session on Vector
+    case 'xdc_play': {
+      const mid = String(a.message_id || ''); if (!mid) throw new Error('message_id: the message that carries the Mini App');
+      let topic = Object.keys(VEC.xdc).find(t => VEC.xdc[t].message_id === mid);
+      if (!topic) {
+        const r = vjson(await vcall('xdc_join', { message_id: mid }, { timeoutMs: 120000 }));
+        if (!r?.topic) throw new Error('could not join'); if (sc === 'public' && r.chat_id !== here) { await vcall('xdc_leave', { topic: r.topic }).catch(() => {}); throw new Error('that app is in another chat'); }
+        VEC.xdc[r.topic] = { chat_id: r.chat_id, role: cur?.vecScope || (r.chat_id === S.vecOwner ? 'owner' : 'public'), message_id: mid }; topic = r.topic;
+      }
+      // the app itself, from the message, installed in her Atelier once (an app runs sandboxed there: no internet)
+      await xdcRefresh(); let app = XDC.apps.find(x => x.origin === 'vector:' + mid);
+      if (!app) {
+        let bytes = null, name = 'Mini App';
+        for (let i = 0; i < 3 && !bytes; i++) {
+          const d = vjson(await vcall('download_attachment', { message_id: mid, index: i, max_mb: 16 }, { timeoutMs: 120000 }).catch(() => '{}'), {});
+          if (d?.base64 && (/\.xdc$/i.test(d.name || '') || /^xdc$/i.test(d.extension || ''))) { bytes = Uint8Array.from(atob(d.base64), c => c.charCodeAt(0)); name = String(d.name || name).replace(/\.xdc$/i, ''); }
+        }
+        if (!bytes) throw new Error('could not get the app (.xdc) from that message');
+        app = await xdcInstallBytes(bytes, { origin: 'vector:' + mid, name });
+      }
+      XDC.link = { appId: app.id, topic, chat_id: VEC.xdc[topic].chat_id };
+      openApp(app); await sleep(1500);
+      return await xdcScreenText(`Playing ${app.name} in your Atelier, linked to the Vector session (topic ${topic}): what you do in it goes to the other players, and what they do comes into it. Look with xdc_screen, act with xdc_click (n or target) and xdc_type (n or target, text, submit). Leave with xdc_leave.`);
+    }
+    case 'xdc_screen': return await xdcScreenText();
+    case 'xdc_click': { const r = await xdcUi('click', { n: a.n, target: a.target ?? a.text }); await sleep(600); return await xdcScreenText(r.did); }
+    case 'xdc_type': { const r = await xdcUi('type', { n: a.n, target: a.target, text: a.text, submit: !!a.submit }); await sleep(600); return await xdcScreenText(r.did); }
     case 'raw': { if (sc) throw new Error('only {{PERSON_NAME}} can use raw'); return truncateHead(await vcall(String(a.tool), a.args && typeof a.args === 'object' ? a.args : {}, { timeoutMs: 240000 })); }
     default: throw new Error(`unknown action ${act}`);
   }
 }
 const VEC_TOOL_DEFS = [
-  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate; channels with a kind: text, voice or forum; nicknames, yours with npub "me"), delete your own messages (in a DM also your copy of one you received) and take down one someone else sent, as a moderator (hide), be present in a voice channel (voice_join: no audio, you hear nothing; voice_leave; voice_state shows who is there) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
+  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate; channels with a kind: text, voice or forum; nicknames, yours with npub "me"), delete your own messages (in a DM also your copy of one you received) and take down one someone else sent, as a moderator (hide), be present in a voice channel (voice_join: no audio, you hear nothing; voice_leave; voice_state shows who is there) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave; or play one the way a person does with xdc_play message_id=…: its own screen opens in your Atelier, linked to the session, and you look with xdc_screen and act with xdc_click / xdc_type). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PERSON_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PERSON_NAME}}).',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel', 'raw'] },
+      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'xdc_play', 'xdc_screen', 'xdc_click', 'xdc_type', 'hide', 'nicknames', 'nickname', 'voice_join', 'voice_leave', 'voice_state', 'create_channel', 'edit_channel', 'raw'] },
       to: { type: 'string', description: 'npub, channel id, name, "partner" ({{PERSON_NAME}}) or "here"' },
       channel_id: { type: 'string', description: 'voice_join, edit_channel: the channel' }, kind: { type: 'string', enum: ['text', 'voice', 'forum'], description: 'create_channel, edit_channel' },
       nick: { type: 'string', description: 'nickname: the nickname (empty clears it)' }, private: { type: 'boolean' }, category_id: { type: 'string' },
@@ -446,6 +475,9 @@ const VEC_TOOL_DEFS = [
       index: { type: 'number', description: 'download: which attachment (default 0)' }, limit: { type: 'number' },
       invite_url: { type: 'string' }, community_id: { type: 'string' }, npub: { type: 'string' }, name: { type: 'string' }, about: { type: 'string' },
       topic: { type: 'string', description: 'Mini App session topic' }, frame: { type: 'string', description: 'xdc_send: the frame (usually JSON text)' }, wait_ms: { type: 'number' },
+      n: { type: 'number', description: 'xdc_click, xdc_type: the number of a control on the app\'s screen (xdc_screen lists them)' },
+      target: { type: 'string', description: 'xdc_click, xdc_type: or the control\'s label, e.g. "Begin the trial"' },
+      submit: { type: 'boolean', description: 'xdc_type: press Enter after typing' },
       tool: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } },
   { name: 'notify_owner', description: 'Pass a message on to {{PERSON_NAME}}. It goes into their Vector inbox note, and, depending on their setting, also straight to their phone and Vector DMs. Use whenever someone asks you to tell {{PERSON_NAME}} something, or something needs their attention.',
     parameters: { type: 'object', properties: { message: { type: 'string', description: 'Clear summary: who, what they want, any deadline or contact detail' }, urgent: { type: 'boolean', description: 'Only for things that cannot wait' } }, required: ['message'] } },

@@ -7,7 +7,7 @@
    ===================================================================== */
 const XDC_USER = () => ({ addr: 'you@jade.vault', name: (S.userName || 'You') });
 const XDC_JADE = { addr: 'jade@jade.vault', name: 'Jade' };
-const XDC = { session: null, apps: [], listeners: new Set() };
+const XDC = { session: null, apps: [], listeners: new Set(), link: null }; // link: { appId, topic, chat_id } while she plays a Vector session here
 const XdcDB = (() => {
   let dbp;
   const open = () => dbp ??= new Promise((res, rej) => { try { const r = indexedDB.open('jade-xdc', 1); r.onupgradeneeded = () => { r.result.createObjectStore('apps', { keyPath: 'id' }); r.result.createObjectStore('updates', { keyPath: ['app', 'serial'] }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
@@ -165,7 +165,46 @@ window.addEventListener('message', (e) => {
   else if (m.t === 'listen-done') { ready.splice(0).forEach(r => r()); }
   else if (m.t === 'reply') { const w = waits.get(m.id); if (w) { waits.delete(m.id); m.error ? w.rej(new Error(m.error)) : w.res(m.data); } }
   else if (m.t === 'realtime') { rtL && rtL(new Uint8Array(m.data)); }
+  else if (m.t === 'ui') { let data, error; try { data = UI[m.op](m.arg || {}); } catch (err) { error = String(err && err.message || err); } post({ t: 'ui-done', id: m.id, data, error }); }
 });
+// her eyes and hands in the app (the page can't reach into this sandboxed frame): what's on screen, with the things she
+// can use numbered; a click or typing by number or by label; then the screen again (app/modules/xdc.js xdcUi)
+const UI = (() => {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  // a box is named by its label, never by what's typed in it (so it can still be found after typing); a button by its text
+  const boxed = (el) => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(button|submit|reset)$/i.test(el.type || '');
+  const ownLabel = (el) => { try { if (el.labels && el.labels[0]) return el.labels[0].innerText; } catch (e) {} return ''; };
+  const label = (el) => (boxed(el)
+    ? (el.getAttribute('aria-label') || ownLabel(el) || el.placeholder || el.title || el.name || el.id || '')
+    : (el.getAttribute('aria-label') || el.innerText || el.value || el.title || el.alt || el.name || el.id || '')).replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const kind = (el) => el.tagName.toLowerCase() + (boxed(el) && el.tagName === 'INPUT' && el.type && el.type !== 'text' ? ':' + el.type : '');
+  const now = (el) => (boxed(el) && el.value ? ' = "' + String(el.type === 'password' ? '••••' : el.value).slice(0, 60) + '"' : '');
+  const usable = () => [...document.querySelectorAll('button, a[href], input, select, textarea, [role=button], [onclick], [tabindex]:not([tabindex="-1"])')].filter(vis);
+  const screen = () => {
+    const els = usable(); els.forEach((el, i) => el.setAttribute('data-xdc-n', String(i + 1)));
+    const text = (document.body ? document.body.innerText : '').replace(/\\n{3,}/g, '\\n\\n').trim();
+    return { title: document.title || '', text: text.slice(0, 6000) + (text.length > 6000 ? '\\n[…]' : ''), controls: els.map((el, i) => '[' + (i + 1) + '] ' + kind(el) + ' "' + label(el) + '"' + now(el) + (el.disabled ? ' (disabled)' : '')) };
+  };
+  const find = (a) => {
+    const els = usable();
+    if (a.n != null && String(a.n).trim() !== '') { const el = document.querySelector('[data-xdc-n="' + Number(a.n) + '"]') || els[Number(a.n) - 1]; if (el) return el; }
+    const want = String(a.target || '').trim().toLowerCase(); if (!want) throw new Error('which one? its number (n) or its label (target)');
+    return els.find((el) => label(el).toLowerCase() === want) || els.find((el) => label(el).toLowerCase().includes(want)) || (() => { throw new Error('nothing on screen called "' + a.target + '"'); })();
+  };
+  const fire = (el, type, Ctor, init) => el.dispatchEvent(new Ctor(type, Object.assign({ bubbles: true, cancelable: true, view: window }, init || {})));
+  return {
+    screen,
+    click(a) { const el = find(a); el.scrollIntoView({ block: 'center' }); for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) fire(el, t, t.startsWith('pointer') ? PointerEvent : MouseEvent); el.click(); return { did: 'clicked "' + label(el) + '"' }; },
+    type(a) {
+      const el = find(a); el.focus();
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      const set = Object.getOwnPropertyDescriptor(proto, 'value'); set && set.set ? set.set.call(el, String(a.text ?? '')) : (el.value = String(a.text ?? ''));
+      fire(el, 'input', Event); fire(el, 'change', Event);
+      if (a.submit) { for (const t of ['keydown', 'keypress', 'keyup']) fire(el, t, KeyboardEvent, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13 }); if (el.form) { if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit(); } }
+      return { did: 'typed into "' + label(el) + '"' + (a.submit ? ' and pressed Enter' : '') };
+    },
+  };
+})();
 let rtL = null;
 const local = (u) => { if (typeof u !== 'string') u = String(u && u.url || u); if (/^(data|blob|javascript):/i.test(u)) return null; let s = u.replace(/^about:srcdoc/, '').replace(/^https?:\\/\\/[^/]*\\.localhost\\//, '').split('#')[0].split('?')[0]; if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return null; s = s.replace(/^\\.?\\//, ''); try { s = decodeURIComponent(s); } catch (e) {} return CFG.files.includes(s) ? s : null; };
 window.webxdc = {
@@ -214,7 +253,30 @@ function openApp(idOrName) {
   XdcDB.edit(app.id, a => { a.opened = Date.now(); }).catch(() => {});
   return sess;
 }
-function closeApp(quiet) { const s = XDC.session; if (!s) return; s.ov.remove(); XDC.session = null; if (!quiet) xdcRefresh(); }
+function closeApp(quiet) { const s = XDC.session; if (!s) return; s.ov.remove(); XDC.session = null; if (XDC.link && XDC.link.appId === s.app.id) XDC.link = null; if (!quiet) xdcRefresh(); }
+// ---- playing a Vector Mini App session here (vector xdc_play): the link, and her eyes and hands in the app ----
+const XDC_UI = new Map(); let xdcUiSeq = 0;
+/** Ask the open app's frame: op 'screen' (what's on it), 'click' { n | target }, 'type' { n | target, text, submit }. */
+function xdcUi(op, arg = {}) {
+  const s = XDC.session; if (!s) return Promise.reject(new Error('no Mini App is open in your Atelier (vector xdc_play opens one)'));
+  return new Promise((res, rej) => {
+    const id = ++xdcUiSeq; const t = setTimeout(() => { XDC_UI.delete(id); rej(new Error('the app did not answer')); }, 8000);
+    XDC_UI.set(id, { res: (d) => { clearTimeout(t); res(d); }, rej: (e) => { clearTimeout(t); rej(e); } });
+    s.post({ t: 'ui', id, op, arg });
+  });
+}
+/** A frame from the other players of the linked session, into the open app as realtime data. */
+function xdcLinkDeliver(topic, frame) {
+  const L = XDC.link, s = XDC.session; if (!L || L.topic !== topic || !s || s.app.id !== L.appId) return false;
+  const bytes = frame.text != null ? new TextEncoder().encode(String(frame.text)) : frame.base64 ? Uint8Array.from(atob(frame.base64), c => c.charCodeAt(0)) : null;
+  if (bytes) s.post({ t: 'realtime', data: Array.from(bytes) });
+  return true;
+}
+/** What she sees after acting: the screen, as text. */
+async function xdcScreenText(prefix) {
+  const r = await xdcUi('screen');
+  return `${prefix ? prefix + '\n\n' : ''}${r.title ? `# ${r.title}\n` : ''}${r.text || '(nothing written on screen)'}\n\nWhat you can use:\n${r.controls.length ? r.controls.join('\n') : '(nothing to click)'}`;
+}
 window.addEventListener('message', async (e) => {
   const s = XDC.session; if (!s || e.source !== s.frame.contentWindow || !e.data?.__xdc) return; const m = e.data;
   const reply = (data, error) => s.post({ t: 'reply', id: m.id, data, error });
@@ -231,6 +293,9 @@ window.addEventListener('message', async (e) => {
     }
     else if (m.t === 'rt-join') { s.rt = true; if (XWAKE.cur === s.app.id) xdcRealtime(s.app.id, { jade: 'thinking' }); }
     else if (m.t === 'rt-leave') { s.rt = false; }
+    // a session on Vector she's playing here (vector xdc_play): what the app sends goes to the other players
+    else if (m.t === 'rt-send') { const L = XDC.link; if (L && L.appId === s.app.id && typeof vcall === 'function') await vcall('xdc_send', { topic: L.topic, text: new TextDecoder().decode(new Uint8Array(m.data || [])) }); }
+    else if (m.t === 'ui-done') { const w = XDC_UI.get(m.id); if (w) { XDC_UI.delete(m.id); m.error ? w.rej(new Error(m.error)) : w.res(m.data); } }
     else if (m.t === 'open') { if (/^https?:/i.test(m.url)) window.open(m.url, '_blank', 'noopener'); }
   } catch (err) { if (m.id) reply(null, String(err.message || err)); else toast(`${esc(s.app.name)}: ${esc(err.message || err)}`, 'err'); }
 });

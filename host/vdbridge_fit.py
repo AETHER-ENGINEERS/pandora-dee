@@ -1,5 +1,5 @@
-"""The host's two fixes to the vdbridge it installed (host/community.cjs runs this): names fitted to Vector's caps, and
-mentions from Vector that ping on Discord (see PINGS below).
+"""The host's three fixes to the vdbridge it installed (host/community.cjs runs this): names fitted to Vector's caps,
+mentions from Vector that ping on Discord (see PINGS below), and senders shown by their own names (see NAMES below).
 
 Vector refuses a Community, category, channel or role name over 64 UTF-8 bytes, and a topic over 1024 (vector-core's
 MAX_NAME_BYTES). A Discord server allows longer ones, so cloning a server with a long name stopped the whole clone
@@ -90,6 +90,57 @@ PING_SUBS = [
 ]
 
 
+# Senders by their own names. vdbridge's Vector library loads a sender's profile in the background, so a message that
+# arrives before it's loaded went to Discord under a shortened npub with no picture (looking like the bot), while the
+# same person's later messages showed as "Name (Vector)". Now the bridge waits a few seconds for the profile first.
+NAMES = '''
+
+async def _await_profile(bridge, author):
+    """Wait (a few seconds at most) for a Vector sender's profile, so Discord shows their name and picture (host patch)."""
+    import asyncio as _aio
+    prof = getattr(author, "_profile", None)
+    npub = getattr(author, "npub", None)
+    if not npub or prof is None or getattr(prof, "raw", None):
+        return
+    try:
+        st = bridge.vector._connection
+        await _aio.wait_for(st.ensure_profile(npub), 3)
+        if getattr(author, "_profile", None) is not None and author._profile.raw:
+            return
+        task = st._profile_tasks.get(npub)
+        if task is not None and not task.done():
+            await _aio.wait_for(_aio.shield(task), 5)
+        if not author._profile.raw:
+            data = await _aio.wait_for(st.native.fetch_profile(npub), 5)
+            if data:
+                from vector.user import Profile as _Profile
+                author._profile = _Profile(data)
+    except Exception:
+        pass  # sent as before, under the short npub
+'''
+
+NAME_SUBS = [
+    ('        hook = await self.webhook_for(dch)\n        text = self._discord_text(',
+     '        await _await_profile(self, message.author)\n        hook = await self.webhook_for(dch)\n        text = self._discord_text('),
+]
+
+
+def sender_names(pkg):
+    p = os.path.join(pkg, 'relay.py')
+    if not os.path.exists(p):
+        return 'senders: no relay.py here; left as it is'
+    s = open(p, encoding='utf-8').read()
+    if '_await_profile(' in s:
+        return 'senders: already applied'
+    if any(a not in s for a, _ in NAME_SUBS):
+        return 'senders: relay.py is not the expected one (a newer vdbridge?); left as it is'
+    for a, b in NAME_SUBS:
+        s = s.replace(a, b, 1)
+    s = s.rstrip('\n') + '\n' + NAMES
+    open(p, 'w', encoding='utf-8', newline='').write(s)
+    return 'senders: applied'
+
+
 def fit_names(pkg):
     p = os.path.join(pkg, 'cloner.py')
     s = open(p, encoding='utf-8').read()
@@ -101,7 +152,7 @@ def fit_names(pkg):
     missing = [a for a, _ in SUBS if a not in s]
     for a, b in SUBS:
         s = s.replace(a, b)
-    open(p, 'w', encoding='utf-8').write(s)
+    open(p, 'w', encoding='utf-8', newline='').write(s)
     return 'names: applied' + (f' ({len(missing)} spots not found: {missing})' if missing else '')
 
 
@@ -117,7 +168,7 @@ def mention_pings(pkg):
     for a, b in PING_SUBS:
         s = s.replace(a, b, 1)
     s = s.rstrip('\n') + '\n' + PINGS
-    open(p, 'w', encoding='utf-8').write(s)
+    open(p, 'w', encoding='utf-8', newline='').write(s)
     return 'mentions: applied'
 
 
@@ -128,7 +179,7 @@ def main():
         print('vdbridge-fit: vdbridge is not installed here')
         return 0
     pkg = os.path.dirname(vector_discord_bridge.__file__)
-    print('vdbridge-fit: ' + fit_names(pkg) + '; ' + mention_pings(pkg))
+    print('vdbridge-fit: ' + fit_names(pkg) + '; ' + mention_pings(pkg) + '; ' + sender_names(pkg))
     return 0
 
 

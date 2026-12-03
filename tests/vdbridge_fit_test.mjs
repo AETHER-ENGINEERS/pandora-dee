@@ -30,7 +30,8 @@ try {
   fs.writeFileSync(path.join(pkg, 'relay.py'), [
     'import discord', '',
     'class Relay:',
-    '    async def vector_to_discord(self, message, dch, hook):',
+    '    async def vector_to_discord(self, message, dch):',
+    '        hook = await self.webhook_for(dch)',
     '        text = self._discord_text(message, dch.guild, with_name=hook is None)',
     '        chunks = fmt.split_discord(text) if text else [""]',
     '        none = discord.AllowedMentions.none()',
@@ -40,11 +41,34 @@ try {
   const first = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
   const after = fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8');
   const relay = fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8');
-  ok(/names: applied/.test(first.stdout) && /mentions: applied/.test(first.stdout) && /def _fit\(text, cap=64\)/.test(after), 'both applied to the installed vdbridge: ' + first.stdout.trim());
+  ok(/names: applied/.test(first.stdout) && /mentions: applied/.test(first.stdout) && /senders: applied/.test(first.stdout) && /def _fit\(text, cap=64\)/.test(after), 'both applied to the installed vdbridge: ' + first.stdout.trim());
   ok(/call\(_fit\(guild\.name\), description=guild\.description, first_channel=_fit\(first\.name\)/.test(after) && /dict\(name=_fit\(role\.name\)/.test(after) && /_fit\(getattr\(ch, "topic", None\), 1024\)/.test(after), 'the guild, first channel and role names are fitted, and the topic to 1024');
   ok(/_mention_pings\(self, message, dch\.guild, text\)/.test(relay) && /AllowedMentions\(everyone=False, roles=_ping_roles, users=_ping_users\)/.test(relay) && /def _mention_pings\(/.test(relay), 'relayed messages from Vector may ping the roles and people they mention, never @everyone');
   const second = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
-  ok(/names: already applied/.test(second.stdout) && /mentions: already applied/.test(second.stdout) && fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8') === after && fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8') === relay, 'a second run changes nothing');
+  ok(/names: already applied/.test(second.stdout) && /mentions: already applied/.test(second.stdout) && /senders: already applied/.test(second.stdout) && fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8') === after && fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8') === relay, 'a second run changes nothing');
+
+  ok(/await _await_profile\(self, message\.author\)\n        hook = await self\.webhook_for\(dch\)/.test(relay), 'the sender\'s profile is waited for before sending');
+  // the wait: a sender whose profile is still loading in the background is sent under their name once it arrives
+  const names = py(['-c', [
+    'import asyncio, types',
+    "src = open('vector_discord_bridge/relay.py', encoding='utf-8').read(); ns = {}; exec(src[src.index('async def _await_profile('):], ns); f = ns['_await_profile']",
+    'class P:',
+    '    def __init__(s, raw=None): s.raw = raw or {}',
+    'async def main():',
+    "    a = types.SimpleNamespace(npub='npub1x', _profile=P())",
+    '    async def later():',
+    "        await asyncio.sleep(0.2); a._profile = P({'name': 'Nebula'})",
+    '    t = asyncio.ensure_future(later())',
+    '    async def ensure(n): return None',
+    "    st = types.SimpleNamespace(ensure_profile=ensure, _profile_tasks={'npub1x': t}, native=None)",
+    '    await f(types.SimpleNamespace(vector=types.SimpleNamespace(_connection=st)), a)',
+    "    b = types.SimpleNamespace(npub='npub1y', _profile=P())",
+    '    async def boom(n): raise RuntimeError("relay down")',
+    '    await f(types.SimpleNamespace(vector=types.SimpleNamespace(_connection=types.SimpleNamespace(ensure_profile=boom))), b)',
+    "    print(a._profile.raw.get('name'), b._profile.raw)",
+    'asyncio.run(main())',
+  ].join('\n')]);
+  ok(names.stdout.trim() === 'Nebula {}', 'a profile still loading is waited for; a failed load sends as before: ' + (names.stdout.trim() || names.stderr.slice(-300)));
 
   // the pings themselves, with a stand-in Discord server
   const pings = py(['-c', [

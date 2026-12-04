@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- **Bursts, big files, and who spent what, on Vector and Discord** (`app/bridge_guard.py`). A post in many parts was a
+  turn (and a reply) per part, and every shared text file or PDF came into her turn whole, up to 30,000 characters,
+  each time it was sent. Now one person's messages in one chat, sent close together, come as one turn (Bursts: wait 8
+  seconds, never more than a minute; 0 turns it off). A file over 6,000 characters comes as its opening and an outline,
+  kept whole in her vault (`/attachments/shared/`); her new `shared_file` tool reads on from any point or searches it,
+  in the people's chats too (there, only that chat's files). The same file sent again is one line saying when it came
+  before. A file over 8 MB says so instead of being left out silently. And a ledger: per person, turns, messages and
+  tokens in and out, in total and for the last 7 days, in `/Bridges/Usage.md` and her `bridge_usage` tool (her person
+  sees everyone; anyone else only their own line). The sizes are in Settings, beside the Vector digest.
 - **Her own wallet** (`host/wallet.cjs`, #97). Her `wallet` tool reads her address, balance and history from the
   chain, and sends as she chooses whenever she acts for herself (her Atelier, her own chats, her schedules), never
   while answering someone else. Her key is read only to sign, never shown, logged or put in her context; each send is

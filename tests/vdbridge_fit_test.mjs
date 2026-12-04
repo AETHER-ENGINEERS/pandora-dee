@@ -1,4 +1,4 @@
-// vdbridge's names fitted to Vector's caps (host/vdbridge_fit.py): applied to the installed cloner.py once, recognized
+// vdbridge's fixes (host/vdbridge_fit.py): names fitted to Vector's caps: applied to the installed cloner.py once, recognized
 // after that, and cutting a name at the last whole character within 64 UTF-8 bytes (topics 1024). A made-up cloner.py
 // with the same spots as the pinned vdbridge; Python from PATH.
 import fs from 'node:fs';
@@ -82,6 +82,31 @@ try {
     'asyncio.run(main())',
   ].join('\n')]);
   ok(names.stdout.trim() === "Nebula Lucky Lucky '' ['npub1blank', 'npub1none'] 8a221a81", "a loading profile is waited for, a blank kept one is found on Vector's relays once and remembered, none found sends as before: " + (names.stdout.trim() || names.stderr.slice(-400)));
+
+  // one @ per mention: Vector writes "@npub1…", which reached Discord as "@@Name"; npubs inside links stay as they are
+  fs.writeFileSync(path.join(pkg, 'formatting.py'), [
+    'import re',
+    '_NPUB = re.compile(r"(?:nostr:)?(npub1[0-9a-z]{58})")',
+    'def to_discord(content, resolve_npub=lambda n: None):',
+    '    def npub(m):',
+    '        name = resolve_npub(m.group(1))',
+    '        return f"@{name}" if name else f"@{m.group(1)[:12]}…"',
+    '    return _NPUB.sub(npub, content or "")', '',
+  ].join('\n'));
+  const at1 = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
+  const at2 = py([path.join(ROOT, 'host', 'vdbridge_fit.py')]);
+  const N = 'npub1' + 'q'.repeat(58);
+  const atr = py(['-c', [
+    'import sys; sys.stdout.reconfigure(encoding="utf-8")',
+    'from vector_discord_bridge.formatting import to_discord',
+    `N = "${N}"`,
+    'r = lambda n: {N: "Lucky"}.get(n)',
+    'print(to_discord("hi @" + N + " and nostr:" + N, resolve_npub=r))',
+    'print(to_discord("see https://njump.me/" + N, resolve_npub=r))',
+    'print(to_discord("@" + N, resolve_npub=lambda n: "@Mrrowr"))',
+  ].join('\n')]);
+  ok(/mentions @: applied/.test(at1.stdout) && /mentions @: already applied/.test(at2.stdout), 'the one-@ fix applies once: ' + at1.stdout.trim().split('; ').pop());
+  ok(atr.stdout.replace(/\r/g, '').trim() === `hi @Lucky and @Lucky\nsee https://njump.me/${N}\n@Mrrowr`, 'a mention from Vector reaches Discord with one @, and a link keeps its npub: ' + (atr.stdout.trim() || atr.stderr.slice(-300)));
 
   // the pings themselves, with a stand-in Discord server
   const pings = py(['-c', [

@@ -1,5 +1,6 @@
-"""The host's three fixes to the vdbridge it installed (host/community.cjs runs this): names fitted to Vector's caps,
-mentions from Vector that ping on Discord (see PINGS below), and senders shown by their own names (see NAMES below).
+"""The host's fixes to the vdbridge it installed (host/community.cjs runs this): names fitted to Vector's caps,
+mentions from Vector that ping on Discord (see PINGS below), senders shown by their own names (see NAMES below), and
+one @ per mention (see AT_SUBS below).
 
 Vector refuses a Community, category, channel or role name over 64 UTF-8 bytes, and a topic over 1024 (vector-core's
 MAX_NAME_BYTES). A Discord server allows longer ones, so cloning a server with a long name stopped the whole clone
@@ -222,6 +223,32 @@ def sender_names(pkg):
     return 'senders: applied'
 
 
+# One @ per mention. Vector writes a mention as "@npub1…", and vdbridge turned the npub into "@Name" and kept the @
+# before it, so every mention from Vector reached Discord as "@@Name". The same swap reached into links ("…/npub1…"),
+# breaking them. Now the @ in front is part of the mention, a name never brings a second one, and npubs inside links
+# stay as they are (vector_discord_bridge/formatting.py).
+AT_SUBS = [
+    ('_NPUB = re.compile(r"(?:nostr:)?(npub1[0-9a-z]{58})")\n',
+     '_NPUB = re.compile(r"(?<![\\w/=])@?(?:nostr:)?(npub1[0-9a-z]{58})")  # host patch: one @ per mention, links left alone\n'),
+    ('return f"@{name}" if name else', 'return f"@{name.lstrip(\'@\')}" if name else'),
+]
+
+
+def one_at(pkg):
+    p = os.path.join(pkg, 'formatting.py')
+    if not os.path.exists(p):
+        return 'mentions @: no formatting.py here; left as it is'
+    s = open(p, encoding='utf-8').read()
+    if 'host patch: one @ per mention' in s:
+        return 'mentions @: already applied'
+    if any(a not in s for a, _ in AT_SUBS):
+        return 'mentions @: formatting.py is not the expected one (a newer vdbridge?); left as it is'
+    for a, b in AT_SUBS:
+        s = s.replace(a, b, 1)
+    open(p, 'w', encoding='utf-8', newline='').write(s)
+    return 'mentions @: applied'
+
+
 def fit_names(pkg):
     p = os.path.join(pkg, 'cloner.py')
     s = open(p, encoding='utf-8').read()
@@ -260,7 +287,7 @@ def main():
         print('vdbridge-fit: vdbridge is not installed here')
         return 0
     pkg = os.path.dirname(vector_discord_bridge.__file__)
-    print('vdbridge-fit: ' + fit_names(pkg) + '; ' + mention_pings(pkg) + '; ' + sender_names(pkg))
+    print('vdbridge-fit: ' + fit_names(pkg) + '; ' + mention_pings(pkg) + '; ' + sender_names(pkg) + '; ' + one_at(pkg))
     return 0
 
 

@@ -48,27 +48,40 @@ try {
   ok(/names: already applied/.test(second.stdout) && /mentions: already applied/.test(second.stdout) && /senders: already applied/.test(second.stdout) && fs.readFileSync(path.join(pkg, 'cloner.py'), 'utf8') === after && fs.readFileSync(path.join(pkg, 'relay.py'), 'utf8') === relay, 'a second run changes nothing');
 
   ok(/await _await_profile\(self, message\.author\)\n        hook = await self\.webhook_for\(dch\)/.test(relay), 'the sender\'s profile is waited for before sending');
-  // the wait: a sender whose profile is still loading in the background is sent under their name once it arrives
+  // senders by name: a profile still loading is waited for; a blank one the library kept counts as missing and comes
+  // from Vector's relays (stood in for here), remembered after; nothing found sends as before
+  fs.mkdirSync(path.join(tmp, 'vector'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'vector', '__init__.py'), '');
+  fs.writeFileSync(path.join(tmp, 'vector', 'user.py'), [
+    'class Profile:',
+    '    def __init__(s, d=None):',
+    '        d = d or {}; s.raw = d; s.name = d.get("name") or ""; s.display_name = d.get("display_name") or ""; s.nickname = d.get("nickname") or ""', '',
+  ].join('\n'));
   const names = py(['-c', [
     'import asyncio, types',
-    "src = open('vector_discord_bridge/relay.py', encoding='utf-8').read(); ns = {}; exec(src[src.index('async def _await_profile('):], ns); f = ns['_await_profile']",
-    'class P:',
-    '    def __init__(s, raw=None): s.raw = raw or {}',
+    'from vector.user import Profile as P',
+    "src = open('vector_discord_bridge/relay.py', encoding='utf-8').read(); ns = {}; exec(src[src.index('_K0_RELAYS = '):], ns); f = ns['_await_profile']",
+    'asked = []',
+    'async def relays(npub, wait=6):',
+    "    asked.append(npub); return {'name': 'Lucky', 'display_name': ''} if npub == 'npub1blank' else None",
+    "ns['_k0_from_relays'] = relays",
+    'async def ensure(n): return None',
+    'def bridge(tasks={}): return types.SimpleNamespace(vector=types.SimpleNamespace(_connection=types.SimpleNamespace(ensure_profile=ensure, _profile_tasks=tasks)))',
     'async def main():',
     "    a = types.SimpleNamespace(npub='npub1x', _profile=P())",
     '    async def later():',
     "        await asyncio.sleep(0.2); a._profile = P({'name': 'Nebula'})",
-    '    t = asyncio.ensure_future(later())',
-    '    async def ensure(n): return None',
-    "    st = types.SimpleNamespace(ensure_profile=ensure, _profile_tasks={'npub1x': t}, native=None)",
-    '    await f(types.SimpleNamespace(vector=types.SimpleNamespace(_connection=st)), a)',
-    "    b = types.SimpleNamespace(npub='npub1y', _profile=P())",
-    '    async def boom(n): raise RuntimeError("relay down")',
-    '    await f(types.SimpleNamespace(vector=types.SimpleNamespace(_connection=types.SimpleNamespace(ensure_profile=boom))), b)',
-    "    print(a._profile.raw.get('name'), b._profile.raw)",
+    "    await f(bridge({'npub1x': asyncio.ensure_future(later())}), a)",
+    "    b = types.SimpleNamespace(npub='npub1blank', _profile=P({'name': '', 'avatar': ''}))",
+    '    await f(bridge(), b)',
+    "    b2 = types.SimpleNamespace(npub='npub1blank', _profile=P({'name': ''}))",
+    '    await f(bridge(), b2)',
+    "    c = types.SimpleNamespace(npub='npub1none', _profile=P())",
+    '    await f(bridge(), c)',
+    "    print(a._profile.name, b._profile.name, b2._profile.name, repr(c._profile.name), asked, ns['_npub_hex']('npub13g3p4qt5crm2nkgsptqdtjtu63tucm2cs2sl2843qetktxdrvtvsh7ffhv')[:8])",
     'asyncio.run(main())',
   ].join('\n')]);
-  ok(names.stdout.trim() === 'Nebula {}', 'a profile still loading is waited for; a failed load sends as before: ' + (names.stdout.trim() || names.stderr.slice(-300)));
+  ok(names.stdout.trim() === "Nebula Lucky Lucky '' ['npub1blank', 'npub1none'] 8a221a81", "a loading profile is waited for, a blank kept one is found on Vector's relays once and remembered, none found sends as before: " + (names.stdout.trim() || names.stderr.slice(-400)));
 
   // the pings themselves, with a stand-in Discord server
   const pings = py(['-c', [

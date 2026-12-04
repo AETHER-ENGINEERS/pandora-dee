@@ -90,31 +90,107 @@ PING_SUBS = [
 ]
 
 
-# Senders by their own names. vdbridge's Vector library loads a sender's profile in the background, so a message that
-# arrives before it's loaded went to Discord under a shortened npub with no picture (looking like the bot), while the
-# same person's later messages showed as "Name (Vector)". Now the bridge waits a few seconds for the profile first.
+# Senders by their own names. Messages from Vector went to Discord under a shortened npub with no picture (looking like
+# the bot) for many people. vdbridge's Vector library looks a profile up once, and when that comes back empty it keeps
+# the empty one as found and never asks again, though Vector's own relays hold everyone's name. Now a profile with no
+# name counts as missing: the bridge asks the library again and then Vector's relays directly (kind 0; the first relay
+# that has it answers), remembering what it found (and asking again after 10 minutes when it found nothing).
 NAMES = '''
 
+_K0_RELAYS = ("wss://jskitty.com/nostr", "wss://asia.vectorapp.io/nostr", "wss://relay.ditto.pub", "wss://nostr.computingcache.com")
+_k0_seen = {}
+
+
+def _named(prof):
+    return prof is not None and bool(getattr(prof, "name", "") or getattr(prof, "display_name", "") or getattr(prof, "nickname", ""))
+
+
+def _npub_hex(npub):
+    alphabet = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+    acc, bits, out = 0, 0, []
+    for ch in npub[npub.rindex("1") + 1:][:-6]:
+        acc, bits = (acc << 5) | alphabet.index(ch), bits + 5
+        while bits >= 8:
+            bits -= 8
+            out.append((acc >> bits) & 255)
+    return bytes(out).hex()
+
+
+async def _k0_from_relays(npub, wait=6):
+    """The newest kind-0 profile for an npub from Vector's relays, as the library's profile fields (or None)."""
+    import asyncio as _aio, json as _json
+    try:
+        import websockets as _ws
+    except Exception:
+        return None
+    who = _npub_hex(npub)
+
+    async def one(url):
+        try:
+            async with _ws.connect(url, open_timeout=wait) as ws:
+                await ws.send(_json.dumps(["REQ", "k0", {"kinds": [0], "authors": [who], "limit": 1}]))
+                best = None
+                while True:
+                    m = _json.loads(await _aio.wait_for(ws.recv(), wait))
+                    if m[0] == "EOSE" or m[0] == "CLOSED":
+                        return best
+                    if m[0] == "EVENT" and m[2].get("pubkey") == who and (best is None or m[2]["created_at"] > best["created_at"]):
+                        best = m[2]
+        except Exception:
+            return None
+
+    # the first relay that has it answers (a laggy or dropped relay doesn't hold the message up)
+    tasks = [_aio.ensure_future(one(u)) for u in _K0_RELAYS]
+    ev = None
+    try:
+        for fut in _aio.as_completed(tasks):
+            ev = await fut
+            if ev:
+                break
+    finally:
+        for t in tasks:
+            t.cancel()
+    if not ev:
+        return None
+    try:
+        c = _json.loads(ev["content"] or "{}")
+    except Exception:
+        return None
+    if not isinstance(c, dict):
+        return None
+    return {"name": c.get("name") or "", "display_name": c.get("display_name") or c.get("displayName") or "",
+            "avatar": c.get("picture") or "", "banner": c.get("banner") or "", "about": c.get("about") or "",
+            "website": c.get("website") or "", "nip05": c.get("nip05") or "", "lud16": c.get("lud16") or "",
+            "bot": bool(c.get("bot"))}
+
+
 async def _await_profile(bridge, author):
-    """Wait (a few seconds at most) for a Vector sender's profile, so Discord shows their name and picture (host patch)."""
-    import asyncio as _aio
-    prof = getattr(author, "_profile", None)
+    """A Vector sender's name and picture for Discord: the library's profile, or Vector's relays when that's empty (host patch)."""
+    import asyncio as _aio, time as _time
     npub = getattr(author, "npub", None)
-    if not npub or prof is None or getattr(prof, "raw", None):
+    if not npub or _named(getattr(author, "_profile", None)):
         return
     try:
-        st = bridge.vector._connection
-        await _aio.wait_for(st.ensure_profile(npub), 3)
-        if getattr(author, "_profile", None) is not None and author._profile.raw:
+        from vector.user import Profile as _Profile
+        seen = _k0_seen.get(npub)
+        if seen and (seen[1] or _time.time() - seen[0] < 600):
+            if seen[1]:
+                author._profile = _Profile(seen[1])
             return
-        task = st._profile_tasks.get(npub)
-        if task is not None and not task.done():
-            await _aio.wait_for(_aio.shield(task), 5)
-        if not author._profile.raw:
-            data = await _aio.wait_for(st.native.fetch_profile(npub), 5)
-            if data:
-                from vector.user import Profile as _Profile
-                author._profile = _Profile(data)
+        try:
+            st = bridge.vector._connection
+            await _aio.wait_for(st.ensure_profile(npub), 3)
+            task = st._profile_tasks.get(npub)
+            if not _named(author._profile) and task is not None and not task.done():
+                await _aio.wait_for(_aio.shield(task), 4)
+        except Exception:
+            pass
+        if _named(author._profile):
+            return
+        data = await _k0_from_relays(npub)
+        _k0_seen[npub] = (_time.time(), data if data and (data["name"] or data["display_name"]) else None)
+        if _k0_seen[npub][1]:
+            author._profile = _Profile(data)
     except Exception:
         pass  # sent as before, under the short npub
 '''
@@ -130,8 +206,13 @@ def sender_names(pkg):
     if not os.path.exists(p):
         return 'senders: no relay.py here; left as it is'
     s = open(p, encoding='utf-8').read()
-    if '_await_profile(' in s:
+    if '_k0_from_relays(' in s:
         return 'senders: already applied'
+    if '\nasync def _await_profile(' in s:
+        # the first version of this fix (it waited for the library only): replaced by this one, which is always last
+        s = s[:s.index('\n\nasync def _await_profile(')].rstrip('\n') + '\n' + NAMES
+        open(p, 'w', encoding='utf-8', newline='').write(s)
+        return 'senders: updated'
     if any(a not in s for a, _ in NAME_SUBS):
         return 'senders: relay.py is not the expected one (a newer vdbridge?); left as it is'
     for a, b in NAME_SUBS:

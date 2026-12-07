@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.10.12
+- **A catch-up guard for Vector and Discord.** Coming back after being away (the app closed, the phone asleep, a session
+  used up, a lost connection), a big pile of missed messages used to come in as live turns, and a burst of them could use
+  up a session in minutes. Now, after an absence (the first check after the app opens, or after a gap longer than the away
+  time), a pile of more than 8 messages is held as read-only history instead, and so is a single message dated older
+  than the away time; on normal checks nothing is ever held for its date, since a sender's clock may be off. Nothing is
+  answered or posted for what is held. Her new `backlog` tool gives a digest first (one entry per chat: how many, when,
+  who, what about; direct messages and mentions first, then chats she was in, then the rest) and loads a chat 50 at a
+  time. A chat of more than about 50 messages, or with more than 5 dense posts (very long, code blocks, long posts in a
+  row), says its size first and waits for "load the rest", "skip" or "a note instead"; dense posts go to a catch-up note
+  (`/Catch-up/`) rather than into the chat. If the guard itself fails, the whole pile is held and she asks for it. Only
+  her own chats have the tool. When Discord and Vector mirror each other, a Vector sender whose messages begin with a
+  bold name line (three or more) is taken for the bridge: the digest labels its messages "relayed from Discord, reply on
+  Vector" (and the Discord side "also on Vector"), and they don't count towards the size pause. Labels only: nothing is
+  hidden or merged. Settings → Vector and Discord → "catching up after being away": the size that counts as a
+  pile (0 turns the guard off) and how long a gap counts as away.
+- **A mirrored server is heard once.** When a Discord server is mirrored into Vector by a bridge, the same message
+  reached her twice (once on each side), with two chats and two answers. New setting, Discord → "Servers mirrored on
+  Vector": one entry per server (a name or id, empty by default), optionally paired with its Vector community as
+  `Server name = Community name`, never a channel, and you can pick both from the servers and communities she has
+  already seen. The mirror switches itself on only when she can actually hear the community on Vector: Vector is connected, a
+  community is known (named, or learned from the first relayed copy), she is a member of it, and her Vector channel
+  whitelist has it (by id, or by a one-word name). Until then the server is heard on Discord as usual, so there is
+  never a deaf gap, and the state is shown under the setting, per server ("Active" or why it is waiting), and updates
+  by itself when she joins or is removed. Once active, that server's group messages are ignored on Discord, the owner's
+  included (DMs and other servers are unchanged), and she hears and answers them on Vector, where the reply goes back
+  over. If a Discord message's copy
+  never shows on Vector (about 45 seconds), one inbox line says so ("Vector mirror missing …: review?"), collapsed and
+  at most one in a quarter hour; a copy that arrives late drops it. With a community known (named, or learned from
+  the first relayed copy), only that community's messages count as the copy, a bridge account is trusted only there,
+  and a Vector-only channel in it is just a Vector channel. On Vector, messages from a bridge account (set under
+  "Bridge accounts", or learned from three posts that begin with a bold name line) are shown under the real author's
+  name, marked "(bridged)". That is display only: the role stays the bridge account's limited one, and anyone else's
+  bold line is just text; a bridge message with no such line, or an odd one, is shown as it came.
+- **User messages could look blank at some display scalings.** Your own messages were drawn with a chamfered clip-path
+  that some browsers paint empty (the text was there but invisible, and appeared at a different page zoom). They are
+  now drawn with rounded corners in the same two places instead, which never hides the text.
+
 ## 2.10.11
 - **Fallback models on the same provider.** One Ollama can serve cloud models (through your Ollama account) and local
   ones, but a fallback used to have to be another *provider*. Config → Model provider now takes a list of fallback

@@ -2286,6 +2286,7 @@ exec(open(os.path.join(D, 'chat_peek.py'), encoding='utf-8').read())      # read
 exec(open(os.path.join(D, 'search_hint.py'), encoding='utf-8').read())    # web_search says why it failed
 exec(open(os.path.join(D, 'vector_digest.py'), encoding='utf-8').read())  # Vector: a digest of the rest
 exec(open(os.path.join(D, 'spark_clusters.py'), encoding='utf-8').read()) # curiosity: one thread clustered, loops halted
+exec(open(os.path.join(D, 'backlog_guard.py'), encoding='utf-8').read())  # Vector/Discord: after an absence, a big pile is held, not forwarded
 exec(open(os.path.join(D, 'parallel_tools.py'), encoding='utf-8').read()) # read-only tools asked for together run at once
 exec(open(os.path.join(D, 'queue_edit.py'), encoding='utf-8').read())     # a queued message can be taken back and fixed
 exec(open(os.path.join(D, 'branch_search.py'), encoding='utf-8').read())  # search the branches by what was said in them

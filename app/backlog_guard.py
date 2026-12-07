@@ -362,7 +362,7 @@ rep('<input id="sVecDigest" type="number" min="5" max="1440" class="field mt-1" 
 s = s.replace(ANCHOR, "setTimeout(() => { try { blSettingsInit(); } catch (e) { console.warn('catch-up settings', e); } }, 0);\n" + ANCHOR, 1)
 
 # a mirrored server's group messages are ignored on Discord (DMs and the rest unchanged): no queue, no branch, no turn
-rep("  let answer = false, why = '';\n  if (!isGroup) {\n    const pol = S.dcDm", "  if (isGroup) { const me = blEntryFor(m.guild_id); if (me) { if (blMirrorState(me, m.guild_id).active) { mirrorExpect(m); return; } if (!blPairedFor(m.guild_id)) mirrorLearnNote(m); } }   // an active mirror: heard on Vector instead, the owner too; a waiting one: heard here as usual\n  let answer = false, why = '';\n  if (!isGroup) {\n    const pol = S.dcDm")
+rep("  let answer = false, why = '';\n  if (!isGroup) {\n    const pol = S.dcDm", "  if (isGroup) { const me = blEntryFor(m.guild_id); if (me) { if (blMirrorState(me, m.guild_id).active) { mirrorExpect(m); return; } if (!blPairedFor(m.guild_id)) mirrorLearnNote(m); } }   // an active mirror: heard on Vector instead, whoever wrote it; a waiting one: heard here as usual\n  let answer = false, why = '';\n  if (!isGroup) {\n    const pol = S.dcDm")
 # a trusted bridge account's message is shown under the real author's name (display only; the role stays the bridge account's)
 rep("  const sender = m.npub || (m.is_group ? '' : m.chat_id);\n  const role = vecRole(sender);", "  const sender = m.npub || (m.is_group ? '' : m.chat_id);\n  const role = vecRole(sender);\n  m = blBridged(m, sender);")
 rep("let p = `message ${m.id}${m.replied_to ?", "let p = `message ${m.id}${m._bridged ? ` from ${m._bridged} (bridged)` : ''}${m.replied_to ?")

@@ -1,6 +1,6 @@
 # Discord bridge and connector
 
-**Pandora Dee 2.10.11** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.12** · [Documentation index](README-docs.md)
 
 Connect Pandora to Discord to answer DMs and channel messages, react, share files, and take messages for you. Discord support requires Jade Vault **2.8.0 or later** and a bridge running on a separate computer.
 
@@ -183,3 +183,5 @@ For general connection and model problems, see [Troubleshooting](troubleshooting
 - [Vector messenger](vector.md) for the other supported messenger connector.
 - [Backups and storage](backup-and-storage.md) for preserving chat and bridge data.
 - [Security and privacy](security-and-privacy.md) for credential and data-sharing precautions.
+
+**Servers mirrored on Vector.** A server that a bridge mirrors into Vector can be listed under "Servers mirrored on Vector" (a name or id, optionally `Server name = Community name`; or pick from the ones she has seen): the mirror switches on only when she is a member of the paired Vector community, her Vector channel whitelist has it, and Vector is connected (the state is shown under the setting); then its group messages are ignored here, the owner's too, and she answers them on Vector. Until then she hears the server here as usual. DMs and other servers are unaffected. See [vector.md](vector.md).

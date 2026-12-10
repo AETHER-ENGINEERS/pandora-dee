@@ -279,7 +279,7 @@ These are the threads we're weaving next. Hold us to them.
   - [BusyBox](https://busybox.net/license.html), the shell: GPL-2.0.
   - [Live2D Cubism Core](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html), the avatar's renderer core: Live2D's proprietary license.
   - [TensorFlow.js](https://github.com/tensorflow/tfjs/blob/master/LICENSE), for scripts: Apache-2.0.
-  - Pandora Dee's avatar model: the owner's own asset, not covered by the MIT license.
+  - Pandora Dee's avatar model: Pandora Dee Fae's own asset, covered by AETHER-ENGINEERS License.
   - Everything else, with versions: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## 💬 Contact us

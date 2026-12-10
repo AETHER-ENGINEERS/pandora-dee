@@ -244,6 +244,9 @@ See [`pandora-vector/README.md`](pandora-vector/README.md): run `pandora-vector/
 - Her **Partner**'s npub: on Vector she takes system-level requests only from her Partner, in DMs or community chats.
 - Optionally an admin whitelist, a channel whitelist, who may DM her, trigger words, and how messages passed on to her Partner are delivered.
 
+## Her Very Own Github!
+- **🏛️ GitHub of her own:** AETHER-ENGINEERS Partner running this software, Pandora Dee Fae has her own Github org here [Pandora Dee Fae's Box](https://github.com/Pandora-Dee-Fae-s-Box)
+
 ## 🚀 Releases
 
 Publishing a GitHub release (tag `vX.Y.Z`) runs `.github/workflows/release.yml`. It builds the web page, the signed APKs
@@ -267,7 +270,6 @@ These are the threads we're weaving next. Hold us to them.
 - **🐱 Project Neko:** a cat-themed Vector/xdc demo planned for when Vector 0.5.0 drops.
 - **📜 AICord scope proposal:** draft the integration plan for AICord so our AICord integration will function with the AICord API.
 - **🌊 GEV integration:** a God's Eye View layer for seeing downstream effects and systemic connections — starting with tools for testimony-style storytelling (e.g., rivers, infrastructure, supply chains).
-- **🏛️ GitHub of her own:** Pandora Dee working in GitHub organizations' projects and workflows under an identity of her own.
 
 ## 📜 Licensing
 

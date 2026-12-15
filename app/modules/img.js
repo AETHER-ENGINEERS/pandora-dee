@@ -84,7 +84,7 @@ document.addEventListener('click', e => {
 // opening an image file from the vault shows the picture
 function showImageFile(p) {
   const body = $('#noteBody'); body.dataset.mode = 'read'; $('#mdTools').hidden = true;
-  const st = vfs.stat?.(p)?.size ?? vfs.nodes.get(p)?.data?.length ?? 0;
+  const st = vfs.stat?.(p)?.size ?? 0;
   const box = document.createElement('div'); box.className = 'md note-md image-file';
   box.innerHTML = `<img class="md-img" alt=""><p class="mono text-xs text-dim mt-2"></p><p class="hint">Embed it in a note with <code></code></p>`;
   const img = box.querySelector('img'); img.src = vaultBlobUrl(p); img.dataset.path = p;

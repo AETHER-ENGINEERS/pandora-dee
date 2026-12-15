@@ -65,7 +65,8 @@ const hbIsAck = (text) => {
 async function runHeartbeat({ manual = false } = {}) {
   if (HB.running) return;
   const body = heartbeatBody();
-  if (!body) { HB.last = Date.now(); ls.set('hbLast', HB.last); hbSetStatus('skipped (HEARTBEAT.md is empty)'); if (manual) toast('HEARTBEAT.md has nothing to check yet. Add a line under “Check”.'); return; }
+  const round = typeof sisRoundDue === 'function' && sisRoundDue();   // the daily round of the sisters (sisters.js)
+  if (!body && !round) { HB.last = Date.now(); ls.set('hbLast', HB.last); hbSetStatus('skipped (HEARTBEAT.md is empty)'); if (manual) toast('HEARTBEAT.md has nothing to check yet. Add a line under “Check”.'); return; }
   if (!S.model && !(S.hbProv && S.hbModel)) { hbSetStatus('skipped: no model connected'); return; }
   HB.running = true; HB.last = Date.now(); ls.set('hbLast', HB.last); hbSetStatus('running…');
   const prevCur = cur; const reuse = S.hbChat === 'current' && cur;
@@ -77,11 +78,12 @@ async function runHeartbeat({ manual = false } = {}) {
       cur._hb = true;
     }
     const before = cur.messages.length;
-    const prompt = `[Heartbeat · ${new Date().toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}]\n${S.hbPrompt?.trim() || HB_DEFAULT_PROMPT}\n\nHEARTBEAT.md:\n${body}`;
+    const prompt = `[Heartbeat · ${new Date().toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}]\n${S.hbPrompt?.trim() || HB_DEFAULT_PROMPT}\n\nHEARTBEAT.md:\n${body || '(nothing in it today)'}${round ? sisRoundText() : ''}`;
     if (!cur.messages.length) chatEl.innerHTML = '';
-    cur.messages.push({ role: 'user', content: prompt, display: '♥ Heartbeat check', _hb: true });
+    cur.messages.push({ role: 'user', content: prompt, display: '♥ Heartbeat check', _hb: true, ts: Date.now() });
     chatEl.appendChild(userBlock('♥ Heartbeat check', cur.messages.length - 1)); saveSession();
     await withModel(S.hbProv, S.hbModel || S.modelBy?.[S.hbProv], () => agentLoop());
+    if (round) sisRoundDone();
     const fresh = cur.messages.slice(before);
     const err = fresh.find(m => m._error); const tools = fresh.filter(m => m.role === 'tool').length;
     const reply = [...fresh].reverse().find(m => m.role === 'assistant' && m.content?.trim())?.content || '';
@@ -105,7 +107,7 @@ async function runHeartbeat({ manual = false } = {}) {
 }
 function hbTick() {
   renderHbStatus();
-  if (!S.hbOn || HB.running || running || Sched.draining || (typeof compacting !== 'undefined' && compacting)) return;
+  if (!S.hbOn || HB.running || running || Sched.draining || (typeof SIS !== 'undefined' && SIS.busy) || (typeof compacting !== 'undefined' && compacting)) return;
   if (Date.now() - HB.last < hbEveryMs() || !inActiveHours()) return;
   // don't yank the screen away from someone who is typing or tapping right now
   if (!document.hidden && (Date.now() - HB.lastActive < 90000 || input.value.trim() || document.activeElement === input || !$('#settings').hidden)) return;

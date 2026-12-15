@@ -58,4 +58,16 @@ const sub = await E(async () => {
 const sa = sub.log.find(x => x.k === 'fetch:a'), sb = sub.log.find(x => x.k === 'fetch:b');
 ok(sa && sb && sb.t0 < sa.t1 && sa.t0 < sb.t1, 'the sub-agent fetches both at the same time: ' + JSON.stringify(sub.log.map(x => x.k)));
 ok(!sub.x && /Sub-agent done/.test(sub.out), 'a read-only sub-agent still cannot write: ' + sub.out.slice(-60));
+
+// the tool-round counter: quiet in the first half of the limit, then one line on the last result of the round; HUD shows n / max
+ok(await E(() => roundNote(3, 40) === '' && roundNote(20, 40) === '\n[Tool round 20 of 40 this turn]' && roundNote(5, 0) === ''), 'roundNote is empty before halfway and one short line from halfway on');
+model.chatReply = (msgs) => /sub-agent/.test(msgs[0]?.content || '') ? null : msgs.filter(m => m.role === 'tool').length >= 3 ? { content: 'Paced.' }
+  : { content: '', tool_calls: [{ function: { name: 'read', arguments: { path: '/par/c.md' } } }, { function: { name: 'read', arguments: { path: '/par/c.md' } } }] };
+await E(() => { newSession(); window.__mt = S.maxTurns; S.maxTurns = 4; });
+await page.fill('#input', 'read it twice, twice'); await E(() => document.querySelector('#btnSend').click());
+await page.waitForFunction(() => !running && cur.messages.some(m => m.role === 'assistant' && m.content === 'Paced.'), null, { timeout: 20000 });
+const rc = await E(() => { const t = cur.messages.filter(m => m.role === 'tool').map(m => m.content); S.maxTurns = window.__mt; return { t, hud: document.querySelector('#hudTurn').textContent }; });
+ok(!/Tool round/.test(rc.t[0]) && !/Tool round/.test(rc.t[1]), 'round 1 of 4: no counter line');
+ok(!/Tool round/.test(rc.t[2]) && /\[Tool round 2 of 4 this turn\]$/.test(rc.t[3]), 'round 2 of 4: the last result of the round says so, the first does not: ' + JSON.stringify(rc.t.map(x => x.slice(-36))));
+ok(rc.hud === '3 / 4', 'the HUD shows the round out of the limit: ' + rc.hud);
 await done('parallel_tools_test');

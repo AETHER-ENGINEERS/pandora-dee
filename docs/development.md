@@ -1,6 +1,6 @@
 # Development and architecture
 
-**Pandora Dee 2.10.12** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
 
 ## Requirements
 
@@ -16,9 +16,12 @@ The app is a generated HTML application, not a conventional React/Vite frontend 
 
 | Path | Role |
 | --- | --- |
-| `app/base/pi-netrunner-mobile.html` | Base UI, shell, and agent page |
-| `app/build.py` | Ordered exact-match transformations that assemble Jade Vault |
-| `app/modules/` | Feature source fragments inserted/replaced by the build |
+| `app/page/page.html` | The page: markup, styles, and markers for the script and payloads |
+| `app/page/assets/` | Big one-line payloads (Live2D model and texture, BusyBox WebAssembly, PixiJS, Cubism) |
+| `app/core/` | The core script, one file per section, in the order the page runs them; `INDEX.md` maps functions to files |
+| `app/build.py` | Stitches the page together (markers → files) and writes `dist/pandora-dee.html` |
+| `app/tools/core_index.py` | Rewrites `app/core/INDEX.md` (`--check` to test it's current) |
+| `app/modules/` | Features, each put in where a core file marks it |
 | `app/modules/node_prelude.js` | Worker JavaScript compatibility/runtime layer |
 | `app/tools/twbuild.mjs` | Tailwind compilation |
 | `app/tools/build_index.py` | Android/static page with core dependencies inlined |
@@ -46,7 +49,7 @@ The app is a generated HTML application, not a conventional React/Vite frontend 
 - Connectivity: `mcp.js`, `net.js`, `api.js`, `vector.js`, `discord.js`, `xdc.js`, `xdcwake.js`.
 - UI/settings/backup: `settings_tabs.js`, `replybar.js`, `extras.js`.
 
-Inspect `app/build.py` to determine which fragment is actually inserted. `app/modules/main.js` contains a large parallel source snapshot; it is not a normal JavaScript module entry point imported by a bundler. Do not assume changing a similarly named function there changes generated output.
+What's in these files is what ships: `app/build.py` doesn't edit anything, it only replaces markers with files. `/*@@include modules/x.js@@*/` in a core file is where a module goes; `/*@@gen name@@*/` pieces are made from `app/vendor/`, `node_modules` or `dist/` (see `GEN` in `app/build.py`). Until 2.10.13 the page was the pi-netrunner base plus ~2,300 lines of exact-match edits applied at build time; those were folded into these files with the output checked byte for byte, and the old layers are in git history.
 
 ## Install and build
 
@@ -62,11 +65,11 @@ Use `npm install`; the repository does not include a root package lockfile. The 
 ### Build pipeline
 
 1. Package `apps/jade-link` as `dist/jade-link.xdc`.
-2. `app/build.py` reads the base page, applies transformations/inserts feature fragments and embedded assets, and writes `dist/pandora-dee.html`.
+2. `app/build.py` reads `app/page/page.html`, fills its markers with the core files, modules, assets and generated pieces, and writes `dist/pandora-dee.html`.
 3. Compile Tailwind into `dist/tw.css`.
 4. `app/tools/build_index.py` writes `android/proj/assets/index.html` with core rendering dependencies inlined.
 
-The exact-match build deliberately fails with `MISSING`, `AMBIGUOUS`, or `RANGE MISSING` when assumptions drift. Fix the source/transformation pair rather than bypassing a failed assertion. Never edit generated HTML to implement a source feature.
+The build fails on an unknown or unfilled marker. Change the source files, never the generated HTML. After moving or renaming functions, run `python3 app/tools/core_index.py`.
 
 ## Run locally
 

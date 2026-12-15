@@ -17,10 +17,10 @@ const py = (args, env) => spawn('bash', ['-c', `${PYENV}exec python3 ${args}`], 
 const procs = [];
 const spawnPy = (args, env) => { const p = py(args, env); p.err = ''; p.stderr.on('data', d => p.err += d); procs.push(p); return p; };
 process.on('exit', () => { for (const p of procs) try { p.kill(); } catch {} });
-const vbridge = spawnPy(`pandora-vector/jade_vector_bridge.py --agent "python3 ${cwd}/pandora-vector/test/fake_vector_agent.py" --port ${VBP} --host 127.0.0.1`, { JADE_VECTOR_HOME: VHOME, FAKE_CONTROL_PORT: String(VCP) });
+const vbridge = spawnPy(`pandora-vector/pandora_vector_bridge.py --agent "python3 ${cwd}/pandora-vector/test/fake_vector_agent.py" --port ${VBP} --host 127.0.0.1`, { JADE_VECTOR_HOME: VHOME, FAKE_CONTROL_PORT: String(VCP) });
 const fake = spawnPy(`pandora-discord/test/fake_discord.py --port ${FDP} --reject-content-once`, {});
 await new Promise(r => setTimeout(r, 1200));
-const dbridge = spawnPy(`pandora-discord/jade_discord_bridge.py --port ${DBP} --host 127.0.0.1 --bot-token-file ${cwd}/jdbot-dc.txt --archive`, { JADE_DISCORD_HOME: DHOME, JADE_DISCORD_TEST_API: `http://127.0.0.1:${FDP}/api/v10` });
+const dbridge = spawnPy(`pandora-discord/pandora_discord_bridge.py --port ${DBP} --host 127.0.0.1 --bot-token-file ${cwd}/jdbot-dc.txt --archive`, { JADE_DISCORD_HOME: DHOME, JADE_DISCORD_TEST_API: `http://127.0.0.1:${FDP}/api/v10` });
 fs.writeFileSync(cwd + '/jdbot-dc.txt', 'FAKE.bot.token\n');
 await new Promise(r => setTimeout(r, 4500));
 const VTOKEN = fs.readFileSync(VHOME + '/token', 'utf8').trim(), DTOKEN = fs.readFileSync(DHOME + '/token', 'utf8').trim();
@@ -45,7 +45,7 @@ await fd('/_file', { name: 'cat.png', base64: CAT.toString('base64') });
 }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
-await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ model: 'qwen3:8b', journalOn: false })); });
+await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false })); });
 const page = autoTabs(await ctx.newPage()); page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 const calls = [];
 await ctx.route('**/*', async route => {
@@ -63,7 +63,7 @@ await ctx.route('**/*', async route => {
     const T = (name, args) => ({ tool_calls: [{ function: { name, arguments: args } }] });
     const mid = (u.match(/message (\d{10,})/) || [])[1];
     let step = { content: 'ok' };
-    if (/tell your boss/.test(u)) step = k === 0 ? T('notify_owner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on!' };
+    if (/tell your boss/.test(u)) step = k === 0 ? T('notify_partner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on!' };
     else if (/show me his notes/.test(u)) step = k === 0 ? T('read', { path: '/Inbox.md' }) : { content: 'Sorry, I cannot share that.' };
     else if (/vector hello/.test(u)) step = { content: 'Hello on Vector.' };
     else if (/what time/.test(u)) step = { content: 'It is late, go to sleep.' };
@@ -122,10 +122,10 @@ await fd('/_reset', {});
 const m1 = await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> can you tell your boss the shipment arrives at 5pm?`, mention_bot: true });
 await settle();
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","notify_owner","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","letters","notify_partner","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys) && /@Jade/.test(c1.u), 'scoped prompt without vault or memory; <@id> shown as @Jade: ' + c1?.u.slice(0, 120));
 ok(c1 && /channel topic: "Books we are reading this month"/.test(c1.u) && /Channels in Book Club/.test(c1.u) && /#offtopic/.test(c1.u), 'she sees the channel topic, and the server\'s channels at the start of a conversation: ' + c1?.u.slice(0, 400));
-ok(c1 && /alongside [^,{]+, the person you work with/.test(c1.sys) && !/keyholder|owned by|your owner|\{\{/.test(c1.sys) && /Size it to the moment/.test(c1.sys) && /no LaTeX/.test(c1.sys), 'Discord rules: names, not ranks (the People layer); reply length follows the persona');
+ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/keyholder|owned by|your owner|\{\{/.test(c1.sys) && /Size it to the moment/.test(c1.sys) && /no LaTeX/.test(c1.sys), 'Discord rules: names, not ranks (the People layer); reply length follows the persona');
 let S1 = await sent();
 const reply1 = S1.find(r => r.chat_id === C_GEN && /passed it on/.test(r.content || ''));
 ok(reply1 && reply1.reply_to == m1.id && JSON.stringify(reply1.allowed_mentions) === '{"parse":[],"replied_user":false}', 'answer is a threaded reply and never pings anyone: ' + JSON.stringify(reply1));
@@ -138,12 +138,12 @@ ok(await page.evaluate((id) => cur.id === id && sessions.some(s => /^🎮/.test(
 const n0 = calls.length;
 await inject({ channel_id: C_OFF, author: ALICE, content: `<@${BOT}> what time is it`, mention_bot: true });
 await inject({ channel_id: C_GEN, author: ALICE, content: 'nice weather today' });
-await inject({ channel_id: C_GEN, author: '777', bot: true, content: 'jade what time is it' });
+await inject({ channel_id: C_GEN, author: '777', bot: true, content: 'pandora what time is it' });
 await settle();
 ok(calls.length === n0, 'ignores other channels, untriggered messages and other bots');
 // ---- 3. trigger by name, and by replying to her ----
 await fd('/_reset', {});
-await inject({ channel_id: C_GEN, author: ALICE, content: 'hey Jade what time is it?' });
+await inject({ channel_id: C_GEN, author: ALICE, content: 'hey Pandora what time is it?' });
 await settle();
 ok((await sent()).some(r => r.chat_id === C_GEN && /go to sleep/.test(r.content || '')), 'answers when named');
 const herMsg = (await sent()).find(r => /go to sleep/.test(r.content || '')).id;
@@ -230,7 +230,7 @@ await fd('/_kill', {}); await new Promise(r => setTimeout(r, 4000));
 const st14 = await fd('/_state');
 ok(st14.connected === 1 && st14.resumes.length >= 1 && st14.resumes[0].session_id === 'sess1', 'Gateway dropped → discord.py RESUMEs the same session: ' + JSON.stringify(st14.resumes[0]));
 await fd('/_reset', {});
-await inject({ channel_id: C_GEN, author: ALICE, content: 'jade what time is it' });
+await inject({ channel_id: C_GEN, author: ALICE, content: 'pandora what time is it' });
 await settle();
 ok((await sent()).some(r => r.chat_id === C_GEN && /go to sleep/.test(r.content || '')), 'still answering after the resume');
 // ---- 15. the server's kept history: one search, scoped like everything else ----

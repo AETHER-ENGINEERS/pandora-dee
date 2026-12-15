@@ -20,7 +20,7 @@ await E(async (flow) => {
   for (const k of [...vfs.nodes.keys()]) if (k === '/Pandora' || k.startsWith('/Pandora/')) vfs.nodes.delete(k);
   const put = (p, t) => vfs.write(p, t, { mkdirs: true });
   put('/Jade/SOUL.md', '# SOUL\n\nYou are Pandora, a kitty-hearted mad scientist.\n');
-  put('/Jade/Memory.md', '# Memory\n\n## Facts\n- The Partner is Mrrowr-murrr\n');
+  put('/Jade/Memory.md', '# Memory\n\n## Facts\n- The Partner is Sam Rivers\n');
   put('/Jade/Journal/2026-10-01.md', '# 2026-10-01\n\nWe moved house.\n');
   put('/Jade/Journal.md', '# Journal\n');
   put('/Jade/skills/purr/SKILL.md', '---\nname: purr\ndescription: Purr on request\n---\nPurr.\n');
@@ -43,14 +43,14 @@ st = await E(() => ({
   hb: vfs.read('/Pandora/HEARTBEAT.md'), aside: vfs.isFile('/Pandora/HEARTBEAT (from Jade Vault).md') && vfs.read('/Pandora/HEARTBEAT (from Jade Vault).md'),
   tpl: S.tplDir, log: vfs.isFile(MIGRATION_LOG) ? vfs.read(MIGRATION_LOG) : '',
 }));
-ok(!st.jade.length && /kitty-hearted/.test(st.soul) && /Mrrowr-murrr/.test(st.mem) && st.journal && st.skill && st.mcp && st.cron === 'old line\n', 'boot: her SOUL, memory, journal, skills, MCP config and logs move from /Jade to /Pandora: ' + JSON.stringify({ ...st, log: undefined }).slice(0, 300));
+ok(!st.jade.length && /kitty-hearted/.test(st.soul) && /Sam Rivers/.test(st.mem) && st.journal && st.skill && st.mcp && st.cron === 'old line\n', 'boot: her SOUL, memory, journal, skills, MCP config and logs move from /Jade to /Pandora: ' + JSON.stringify({ ...st, log: undefined }).slice(0, 300));
 ok(st.ritual, 'boot: /Jade/Flows/Digest.flow.json becomes /Pandora/Rituals/Digest.ritual.json');
 ok(/new one/.test(st.hb) && /old one/.test(st.aside || ''), 'boot: when /Pandora already has a different file, both are kept (the old one "from Jade Vault")');
 ok(st.tpl === '/Pandora/Templates', 'boot: a setting that pointed into /Jade follows the files: ' + st.tpl);
 ok(/boot: moved \/Jade\/SOUL\.md → \/Pandora\/SOUL\.md/.test(st.log) && /Digest\.flow\.json → \/Pandora\/Rituals\/Digest\.ritual\.json/.test(st.log) && /kept as \/Pandora\/HEARTBEAT \(from Jade Vault\)\.md/.test(st.log) && /setting tplDir/.test(st.log) && /moving day done, 10 file/.test(st.log), 'boot: every move is written to /Pandora/Logs/migration.log:\n' + st.log.split('\n').slice(-4).join('\n'));
 st = await E(async () => { await flowRecordsLoad(); const f = flowFind('Digest'); return { f: f?._path, runs: FlowRuns.recent.filter(r => r.path === f?._path).length, sys: systemPrompt() }; });
 ok(st.f === '/Pandora/Rituals/Digest.ritual.json' && st.runs === 1, 'boot: the ritual loads and keeps its run history: ' + JSON.stringify({ f: st.f, runs: st.runs }));
-ok(/kitty-hearted/.test(st.sys) && /Mrrowr-murrr/.test(st.sys) && /Purr on request/.test(st.sys), 'boot: her prompt reads SOUL, memory and skills from /Pandora');
+ok(/kitty-hearted/.test(st.sys) && /Sam Rivers/.test(st.sys) && /Purr on request/.test(st.sys), 'boot: her prompt reads SOUL, memory and skills from /Pandora');
 const logBefore = await read('/Pandora/Logs/migration.log');
 await page.reload(); await reloaded();
 ok(await read('/Pandora/Logs/migration.log') === logBefore, 'boot: nothing to do (and nothing logged) once /Jade is gone');
@@ -58,7 +58,7 @@ ok(await read('/Pandora/Logs/migration.log') === logBefore, 'boot: nothing to do
 // ---------- old paths still work ----------
 let r = await sh('cat /Jade/SOUL.md; echo hi >> /Jade/Logs/mine.log; ls /Jade/Flows; cd /Jade && pwd');
 ok(/kitty-hearted/.test(r.out) && /Digest\.ritual\.json/.test(r.out) && /\/Pandora\n?$/.test(r.out) && (await read('/Pandora/Logs/mine.log')) === 'hi\n', 'shell: /Jade/... reads and writes /Pandora/...: ' + JSON.stringify(r.out.slice(-120)));
-r = await sh(`node -e "const fs = require('fs'); console.log(fs.readFileSync('/Jade/Memory.md', 'utf8').includes('Mrrowr')); fs.writeFileSync('/Jade/Logs/node.log', 'from node');"`);
+r = await sh(`node -e "const fs = require('fs'); console.log(fs.readFileSync('/Jade/Memory.md', 'utf8').includes('Sam Rivers')); fs.writeFileSync('/Jade/Logs/node.log', 'from node');"`);
 ok(/true/.test(r.out) && (await read('/Pandora/Logs/node.log')) === 'from node' && !(await E(() => vfs.exists('/Jade'))), 'node scripts: /Jade/... reads and writes /Pandora/...: ' + r.out + r.err);
 r = await sh('flow run Digest');
 ok(/ok|yes/.test(r.out), 'the migrated ritual runs from the shell: ' + r.out.slice(0, 120));

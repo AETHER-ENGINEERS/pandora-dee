@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A tiny fake Discord (REST + Gateway) so the Jade Discord bridge can be tested with the real discord.py, offline.
+"""A tiny fake Discord (REST + Gateway) so the Pandora Dee Discord bridge can be tested with the real discord.py, offline.
 
     python3 fake_discord.py --port 8790 [--reject-content-once]
 

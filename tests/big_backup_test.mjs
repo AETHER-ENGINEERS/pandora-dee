@@ -1,4 +1,4 @@
-// Big backups are written and read in pieces (app/big_backups.py). The browser's string limit is lowered to 50 MB here
+// Big backups are written and read in pieces (app/modules/extras.js: backupStream, readBackupLines). The browser's string limit is lowered to 50 MB here
 // (JSON.stringify / JSON.parse fail above it, as they do at ~0.5–1 GB for real), and a ~120 MB vault is exported and
 // read back. A failure says why, never "undefined".
 import { start } from './_harness.mjs';
@@ -53,6 +53,20 @@ const back = await E(async () => {
 ok(back.app === 'jade-vault' && back.kind === 'full' && back.n >= 62, `read back in full: ${back.n} files`);
 ok(back.part && back.uni === 'Line one\nLine "two" \\ ✓ 🌊\n' && back.bin > 300000, 'big text, quotes, backslashes, emoji and a binary file come back exactly');
 ok(back.chats >= 1, `chats come back too (${back.chats})`);
+
+// one binary file bigger than the string limit once it's base64 (2.10.13: "allocation size overflow" in Firefox):
+// written in slices, read back a slice at a time, every byte the same
+const huge = await E(async () => {
+  const n = 45e6, bin = new Uint8Array(n); for (let i = 0; i < n; i += 4096) bin[i] = (i / 4096) & 255; bin[n - 1] = 42;
+  vfs.write('/big/huge.bin', bin, { mkdirs: true });
+  const stats = {}; const blob = await backupBlob('full', false, stats);
+  const data = await readBackupFile(new File([blob], 'h.json'));
+  const back = data.vault.files['/big/huge.bin']; const u = back?.bytes;
+  let same = !!u && u.length === n; if (same) for (let i = 0; i < n; i += 4096) if (u[i] !== bin[i]) { same = false; break; }
+  vfs.rm('/big/huge.bin');
+  return { same: same && u[n - 1] === 42, files: stats.files, chats: stats.chats, mb: blob.size / 1e6 };
+});
+ok(huge.same, `a 45 MB binary file (60 MB as base64, past the limit) goes out and comes back byte for byte (${huge.mb.toFixed(0)} MB file, ${huge.files} files, ${huge.chats} chats)`);
 
 // the same through gzip (as the scheduled backup to a server writes it)
 const gz = await E(async () => {

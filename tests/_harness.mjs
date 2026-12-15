@@ -6,6 +6,8 @@ import { autoTabs } from './_tabs.mjs';
 const { chromium } = pw;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
+// Her Live2D figure is off unless a suite asks for it (settings: { jadeShow: true }): headless Chromium has no GPU and
+// draws WebGL in software (SwiftShader), which keeps whole CPU cores busy for nothing.
 export async function start({ settings = {} } = {}) {
   const URL_ = process.argv[2] || 'file://' + process.env.JV_WEB;
   const css = fs.readFileSync('tw.css', 'utf8');
@@ -15,7 +17,7 @@ export async function start({ settings = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript((settings) => {
     try { if (window !== window.top) return; } catch {}
-    if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ model: 'qwen3:8b', journalOn: false, ollayaOn: true, ollayaModel: 'judge-1', ollayaHost: 'http://localhost:9911', ...settings }));
+    if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false, ollayaOn: true, ollayaModel: 'judge-1', ollayaHost: 'http://localhost:9911', ...settings }));
     window.__notes = []; window.__apiWait = {};
     window.NetrunnerAndroid = {
       notify(t, b) { window.__notes.push([t, b]); }, requestNotifications() {}, keepAlive() { return true; }, batteryOptimized() { return false; }, openBatterySettings() {},

@@ -134,3 +134,117 @@ function setSecretHosts(k, text) {
   const local = $('#sHttpLocal'); if (local) local.onchange = () => { S.httpLocalHosts = hostList(local.value).join(', '); saveSettings(); renderSecrets(); };
   renderSecrets();
 })();
+
+/* =====================================================================
+   BRIDGE GUARD — the last check before text leaves for Vector or Discord.
+   Provider error text never goes to a bridge: an error becomes a short fixed note in her own voice, and the
+   details stay here in the Atelier. Every outgoing message is also run through bridgeRedact, a backstop that
+   takes out this computer's and the home network's addresses, the provider addresses and keys set in Config,
+   and anything shaped like a key, so a model that repeats one can't post it to other people. (Same patterns as
+   the home host's host/redact.cjs.) Patterns can't catch a paraphrase: the main protection is not sending.
+   ===================================================================== */
+const BRIDGE_HIDDEN = '[hidden]';
+const BRIDGE_PATTERNS = [
+  ['address', /\b(?:https?:\/\/)?(?:localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?::\d{2,5})?(?:\/[^\s)\]>"']*)?/gi], // this computer, home networks, the tailnet
+  ['address', /\b(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::\d{2,5})?(?:\/[^\s)\]>"']*)?/gi], // tailnet names
+  ['address', /\[?\bf[cd][0-9a-f]{2}:[0-9a-f:]{2,}\]?(?::\d{2,5})?/gi], // private IPv6
+  ['address', /\b(?:https?:\/\/)?[a-z0-9.-]+:11434\b(?:\/[^\s)\]>"']*)?/gi], // anything on Ollama's port
+  ['key', /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g],
+  ['key', /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}/g],
+  ['key', /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
+  ['key', /\bAIza[0-9A-Za-z_-]{30,}/g],
+  ['key', /\bnsec1[02-9ac-hj-np-z]{20,}/g],
+  ['key', /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g],
+  ['key', /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g],
+];
+/** Exact strings from Config to hide: every key and token, and provider hosts that are private (a public one like ollama.com isn't a secret). */
+function bridgeKnown() {
+  const words = new Set();
+  let s = {}; try { s = S || {}; } catch {}
+  for (const [k, v] of Object.entries(s)) {
+    if (typeof v !== 'string' || v.trim().length < 4) continue;
+    if (/(Key|Token|key|token|Secret|secret|Pass|pass)$/.test(k)) words.add(v.trim());
+    else if (/(^host$|Host$)/.test(k)) { let h = v.trim(); try { h = new URL(/^\w+:\/\//.test(h) ? h : 'http://' + h).hostname; } catch {} if (h.length >= 4 && isPrivateHost(h)) words.add(h); }
+  }
+  for (const v of Object.values(secretsMap())) if (v && String(v).length >= 4) words.add(String(v));
+  return [...words];
+}
+/** → { text, hits: { address, key, known } }. Never returns what it hid. */
+function bridgeRedact(text) {
+  let t = String(text ?? ''); const hits = {};
+  const count = k => () => { hits[k] = (hits[k] || 0) + 1; return BRIDGE_HIDDEN; };
+  for (const [kind, re] of BRIDGE_PATTERNS) t = t.replace(re, count(kind));
+  const known = bridgeKnown().sort((a, b) => b.length - a.length);
+  for (const w of known) if (t.includes(w)) t = t.split(w).join((count('known'))());
+  return { text: t, hits };
+}
+/** What goes out instead of an error: a fixed note by kind, never the error's own text. */
+function bridgeErrorNote(err) {
+  const m = String(err || '');
+  if (/usage limit|session limit|weekly limit|quota|rate.?limit|too many requests|\b429\b/i.test(m)) return "⚠ My model is resting for now (a usage limit). I'll answer once it's back.";
+  if (/Failed to fetch|NetworkError|Load failed|could not reach|did not answer|timed? ?out|ECONN|HTTP 5\d\d|\b50[234]\b|overloaded|unavailable|offline/i.test(m)) return "⚠ I can't reach my model right now. I'll answer once it's back.";
+  return '⚠ Something went wrong on my side before I could answer. The details are in the Atelier.';
+}
+/**
+ * Quiet after errors: one note per chat per 10 minutes, and after 3 failed turns in a row no notes anywhere
+ * until a turn works again, so a dead provider can't fill a channel with warnings. One state per bridge.
+ */
+const BRIDGE_QUIET_MS = 10 * 60 * 1000, BRIDGE_QUIET_AFTER = 3;
+function bridgeTurnDone(st, ok) { st.streak = ok ? 0 : st.streak + 1; }
+function bridgeMayNote(st, chatId) {
+  if (st.streak >= BRIDGE_QUIET_AFTER) return false;
+  const last = st.notedAt[chatId] || 0; if (Date.now() - last < BRIDGE_QUIET_MS) return false;
+  st.notedAt[chatId] = Date.now(); return true;
+}
+/** Outgoing message arguments with their text redacted (content, and a file's caption). */
+const BRIDGE_SENDS = new Set(['send_message', 'edit_message', 'send_file_bytes']);
+function bridgeOut(name, args, where) {
+  if (!BRIDGE_SENDS.has(name) || typeof args?.content !== 'string') return args;
+  const r = bridgeRedact(args.content); const n = Object.values(r.hits).reduce((a, b) => a + b, 0);
+  if (n) console.warn(`${where}: hid ${n} detail(s) in an outgoing message`, r.hits);
+  return n ? { ...args, content: r.text } : args;
+}
+/* =====================================================================
+   WHO A MESSAGE IS FOR (her Partner's note, 2026-12-11)
+   In a Vector community or a Discord server many people talk at once: to the room, to each other, to other bots.
+   Each message she's shown says whether it was to her, to someone else, or to the room, so she doesn't read a
+   channel as everyone talking to her, or as people reaching {{PARTNER_NAME}} through her. Her names count as
+   addressing her; the channel's trigger words (Config) count too.
+   ===================================================================== */
+const BRIDGE_MY_NAMES = ['pandora', 'pandora dee'];
+function bridgeNamesMe(text, words) {
+  const t = String(text || '').toLowerCase();
+  const names = [...new Set([...BRIDGE_MY_NAMES, ...String(words || '').split(/[,;\n]+/).map(w => w.trim().toLowerCase()).filter(Boolean)])];
+  return names.some(w => new RegExp(`(^|[^\\p{L}\\p{N}_@])@?${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'u').test(t));
+}
+/** The words for who a message is for, from what's known: `me` (a reply to her or her mention), `replyTo` (the
+ *  name of whoever it replies to, when that's someone else), `mentions` (names of others it mentions). */
+function bridgeForLine({ dm, me, named, replyTo, mentions }) {
+  if (dm) return 'to you (a direct message)';
+  if (me) return 'to you';
+  if (replyTo) return `a reply to ${replyTo}`;
+  if (mentions?.length) return `to ${mentions.slice(0, 3).join(', ')}`;
+  if (named) return 'names you';
+  return 'to the room';
+}
+/** What she's asked to do with a batch, by whether any of it was for her. */
+function bridgeTail({ dm, owner, forMe, who = 'this chat' }) {
+  if (owner && (dm || forMe)) return `(Your plain-text answer is sent to ${who} as a reply to the last message. Answer NO_REPLY to stay silent. This is {{PARTNER_NAME}}: you have every tool.)`;
+  // she's a participant like anyone there: she may chime in on any thread. What the note guards against is taking
+  // ownership of messages that weren't hers (answering them as if they were said to her), not speaking up.
+  if (owner) return `(This is {{PARTNER_NAME}} talking in the channel, to others rather than to you. Join in if you have something to add, as anyone there might; answer NO_REPLY if not. It goes to ${who}. You have every tool.)`;
+  return '(This was said in the channel, not to you in particular. You\'re part of this community like anyone else: chime in when you have something to offer: a thought, an answer, something it reminds you of. Speak as one voice among several rather than as if it was said to you, and leave a thread to the people in it when you have nothing to add (NO_REPLY).)';
+}
+/** A branch that a Vector or Discord chat started keeps its link, so her tools can answer "here". When
+ *  {{PARTNER_NAME}} types into such a branch in the Atelier instead, it's for her, between the two of them, not for
+ *  the channel (her Partner, 2026-12-11). Their own DMs with her are left as they are: that's one conversation. */
+function bridgeAtelierNote() {
+  try {
+    const v = cur?.vec, d = cur?.dc;
+    if (v?.chat_id && !(S.vecOwner && v.chat_id === String(S.vecOwner).trim()))
+      return `({{PARTNER_NAME}} wrote this here in the Atelier, not in the Vector chat this branch belongs to (${VEC.chans?.[v.chat_id]?.label || (v.is_group ? 'a channel' : 'a direct message')}). It's between the two of you: answer here, and post to that chat only if {{PARTNER_NAME}} asks you to.)`;
+    if (d?.chat_id && !(!d.is_group && S.dcOwner && String(d.sender) === String(S.dcOwner).trim()))
+      return `({{PARTNER_NAME}} wrote this here in the Atelier, not in the Discord chat this branch belongs to (${DC.chans?.[d.chat_id]?.label || (d.is_group ? 'a channel' : 'a direct message')}). It's between the two of you: answer here, and post to that chat only if {{PARTNER_NAME}} asks you to.)`;
+  } catch {}
+  return '';
+}

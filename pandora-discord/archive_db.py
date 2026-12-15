@@ -9,7 +9,7 @@ Nothing is thrown away. Noise (join notices, "lol", emoji-only replies, bot comm
 search unless asked for. Deleted messages are flagged too, and never returned.
 
 Each channel knows whether everyone in the server can see it ("public"). A search in the "public" scope only
-looks at those channels: what a character may bring up with anyone. The "all" scope (the keyholder) sees every
+looks at those channels: what a character may bring up with anyone. The "all" scope (her Partner) sees every
 channel the archive kept, including DMs when they are archived.
 
 Standard library only. Used by the Discord bridge, and on its own:

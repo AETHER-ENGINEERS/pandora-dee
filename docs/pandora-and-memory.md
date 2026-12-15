@@ -1,6 +1,6 @@
 # Pandora, memory, and skills
 
-**Pandora Dee 2.10.12** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
 
 ## Working safely with the agent
 
@@ -27,9 +27,16 @@ The search box above the **Branches** list finds branches by what was said in th
 | --- | --- |
 | `/Pandora/Memory.md` | Durable facts/preferences included in context |
 | `/Pandora/Journal.md` | Entry point for the journal |
-| `/Pandora/Journal/` | Daily notes summarizing earlier chats |
+| `/Pandora/Journal/` | Daily notes summarizing earlier chats, each entry tagged with its room (the Atelier, a DM, a channel) |
+| `/Pandora/Chronicle.md` | Your own messages from every branch, word for word |
+| `/Pandora/Storybook/` | One book per branch, when the Storybook is on |
+| `/Pandora/Letters.md` | Letters to you from the sisters ([The sisters](sisters.md)) |
 
-Ask `Remember that I prefer short weekly reviews` or use the memory tool's save, list, search, and forget actions. Memory is editable Markdown: review it for stale, incorrect, or sensitive facts. Journal generation is model-assisted and can use the configured provider; it is not a perfect transcript or guaranteed factual record.
+Ask `Remember that I prefer short weekly reviews` or use the memory tool's save, list, search, and forget actions. Memory is editable Markdown: review it for stale, incorrect, or sensitive facts. Journal generation is model-assisted and can use the configured provider; it is not a perfect transcript or guaranteed factual record. That's why the record itself is kept whole: the Chronicle keeps your words as you said them, and `chat_history` reads any branch's actual messages (with `since`, everything from a moment on).
+
+**What every prompt carries, in fixed sizes** (about 20 KB in all, whatever the model): Memory.md's `## Open threads that still pull`, `## Notes to self` and `## Projects & people`, word for word (a long section keeps its top lines); recent changes from the last 7 days' journal and `/Pandora/Handoffs/Coordination Log.md` headings; her own branch's journal entries from the last four days; the "Still open" lines from her book; the Coordination Log's last 7 days; today's Chronicle; and the letters waiting for her. Everything else is reached when needed: memory search, `read` (a long file shows its first and last 50 lines unless `full=true`), `chat_history`, the journal by date. Any tool result over 5 KB comes in as its beginning and end unless the call says `full=true`, and `/context` shows each part, the running total, and what the last turn's tools added.
+
+In a vault without those three Memory.md headings, what each branch sees of the journal is shared fairly: the newest entries from the Atelier, from DMs and from channels in turn, so a busy channel can't crowd out the rest. Its size comes from the model's context window (a tenth of it, at least 2,400 characters). Before each turn, entries from earlier days that match what was just said come back on their own (**Recall from the journal**, by keywords, and by meaning with embeddings on). A Vector or Discord branch is journaled once it has been quiet for 20 minutes, as one entry for the stretch. All three have settings in Config → Long-term memory.
 
 ### Optional BM25 memory retrieval
 
@@ -38,7 +45,7 @@ Under **Config → Memory → Long-term memory**, enable **Rank memories with BM
 - Ranking runs locally with no embedding service or external vector database.
 - It matches memory bullets against the last two user messages (up to the last 1,500 characters), not against every note in the vault.
 - If no bullets match, it falls back to the five newest memory lines.
-- Recent journal text is added separately; use memory search to retrieve older journal content.
+- Recent journal text and journal recall are added separately.
 - With BM25 disabled, the normal memory block is still budgeted (approximately 2,600 characters), so it does not necessarily include every stored fact.
 
 Save the setting, then ask about a topic represented in your memory bullets. For important facts, explicitly ask Pandora to search/read the relevant source rather than assuming it is present in the current prompt.
@@ -94,7 +101,11 @@ For a faster embedding server, three fields set how a build runs: **Texts per re
 
 ## Context and trajectories
 
-Context guard compacts/trims history when needed. Use `/context` (or `/ctx`) in the app chat to inspect context usage; those slash commands are not available over the Android HTTP API. Chat prompts include device-local date/timezone information and message timestamps, so keep the device clock correct. Important durable facts belong in memory or notes, not only a long chat.
+Context guard keeps every request inside the model's window. When a branch's window fills, the older part of the conversation is folded away and she writes the next chapter of her book about it (`/Pandora/Storybook/<branch>.md`), in her own voice, with the app's record of what she did in that stretch. Her prompt carries her book's latest pages as her memory of what came before, and as much recent chat as fits in about a third of the window stays word for word. Each run is logged in `/Pandora/Logs/compaction.log`.
+
+### Her memory on disk
+
+With an MCP server that has the Fae-library tools connected (pandora-mcp's `fae_write_text_file` and friends, see [Integrations](integrations.md)), every text file under `/Pandora` (books, journal, Memory.md, the Chronicle, letters, logs, her core files) is written to the library too, in `Atelier/Pandora/…` (the folder is a setting). Files this browser is missing come back from the library when it connects. Config → Long-term memory has the switch, the folder, and a status line. Use `/context` (or `/ctx`) in the app chat to inspect context usage; those slash commands are not available over the Android HTTP API. Chat prompts include device-local date/timezone information and message timestamps, so keep the device clock correct. Important durable facts belong in memory or notes, not only a long chat.
 
 The trajectory log records model-visible runs in a separate `jade-traj` IndexedDB database. In Config, export JSONL in OpenAI chat-with-tools or ShareGPT format and filter by reply ratings (or type `/traj export`). The export says when it starts and, if it fails, why; a big log is saved in pieces. Compaction can split a run into multiple records. Exports may contain private prompt content, notes, and tool results: inspect before using them for training or sharing. Export trajectories separately from normal backups.
 

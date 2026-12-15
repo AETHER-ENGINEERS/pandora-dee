@@ -101,10 +101,10 @@ chatEl.addEventListener('click', e => {
 // take the pending attachments for a message being sent
 function takeAttachments() { const a = ATT.pending.filter(x => !(x.kind === 'pdf' && !x.note && !x.pdfError && !x.noText)); const waiting = ATT.pending.length - a.length; ATT.pending = ATT.pending.filter(x => !a.includes(x)); renderAttachBar(); if (waiting) toast('A PDF is still being read; it will go with your next message.'); return a; }
 
-// turn the user's text + pending attachments into the stored message
+// turn {{PARTNER_NAME}}'s text + pending attachments into the stored message
 function composeUserMessage(text, content) {
   const atts = takeAttachments(); const block = attachmentBlock(atts);
-  const msg = { role: 'user', content: (content || text || (atts.length ? 'Please look at the attached file' + (atts.length > 1 ? 's' : '') + '.' : '')) + block };
+  const msg = { ts: Date.now(), role: 'user', content: (content || text || (atts.length ? 'Please look at the attached file' + (atts.length > 1 ? 's' : '') + '.' : '')) + block };
   const disp = text || (atts.length ? '📎 ' + atts.map(a => a.name).join(', ') : '');
   if (disp !== msg.content) msg.display = disp;
   if (atts.length) {

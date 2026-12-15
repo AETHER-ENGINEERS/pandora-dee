@@ -1,6 +1,6 @@
 # Discord bridge and connector
 
-**Pandora Dee 2.10.12** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
 
 Connect Pandora to Discord to answer DMs and channel messages, react, share files, and take messages for you. Discord support requires Jade Vault **2.8.0 or later** and a bridge running on a separate computer.
 
@@ -10,7 +10,7 @@ Connect Pandora to Discord to answer DMs and channel messages, react, share file
 Jade Vault browser/Android app
   model, tools, roles, triggers, conversation sessions
        ↕ HTTP(S) /mcp + bridge bearer token
-Jade Discord bridge on an always-on computer
+Pandora Dee Discord bridge on an always-on computer
   discord.py, bot token, incoming-message queue
        ↕ Discord Gateway and REST API
 Discord
@@ -62,8 +62,8 @@ From `pandora-discord/`, in a trusted terminal:
 python3 -m venv "$HOME/.jade-discord-manual-venv"
 . "$HOME/.jade-discord-manual-venv/bin/activate"
 python3 -m pip install -r requirements.txt
-python3 jade_discord_bridge.py --set-token
-python3 jade_discord_bridge.py
+python3 pandora_discord_bridge.py --set-token
+python3 pandora_discord_bridge.py
 ```
 
 `--set-token` stores the bot token in the bridge state directory with mode 600. Requirements include `discord.py>=2.4` and `audioop-lts` on Python 3.13+. A manual foreground process must stay running; use a service/container for sustained operation.
@@ -112,15 +112,15 @@ Use the bridge computer's LAN/private-VPN address from a phone, not `localhost`.
 | Role | Implementation behavior |
 | --- | --- |
 | Partner | Full Pandora tool access, including vault and scripts |
-| Admin whitelist | Discord messaging/moderation actions, `discord_history` (public channels), `notify_owner`, and `web_search`; no vault, memory, shell, HTTP, MCP, or file tools |
-| Public | Current-chat actions such as replies, reactions, reading, editing/deleting through supported actions; `discord_history` (public channels), `notify_owner` and `web_search`; no general vault/tool access or cross-chat sends |
+| Admin whitelist | Discord messaging/moderation actions, `discord_history` (public channels), `notify_partner`, and `web_search`; no vault, memory, shell, HTTP, MCP, or file tools |
+| Public | Current-chat actions such as replies, reactions, reading, editing/deleting through supported actions; `discord_history` (public channels), `notify_partner` and `web_search`; no general vault/tool access or cross-chat sends |
 
 Tool lists are filtered and execution guards run again. Discord actions also have an action allowlist and public target restrictions; Discord itself enforces message ownership and server permissions. Non-Partner prompts omit ordinary private vault/memory context but include Pandora's SOUL persona, so do not place private facts in persona text expecting it to be Partner-only.
 
 The `discord` tool provides send/reply, typing, reaction, edit/delete, read/profile, server/channel lists, moderation, and Partner file-transfer capabilities. Use real IDs obtained from the service, not invented examples. Numeric user targets can be expressed as `user:<id>` to disambiguate from channels. Ordinary assistant replies in a Discord session are sent back automatically; avoid sending a duplicate explicit tool reply.
 
 - `discord_history` searches the bridge's archive database (bridge started with `--archive`): one call returns a few compact lines, so recalling the server's past costs no context or rate limit. The Partner searches every archived channel; everyone else only channels the whole server can see. Config → Discord → *What you call the archive* gives it your own name in the character's instructions. See the bridge README for the query syntax.
-- `notify_owner` in a Discord chat uses `/Pandora/Discord Inbox.md`, not Vector's inbox.
+- `notify_partner` in a Discord chat uses `/Pandora/Discord Inbox.md`, not Vector's inbox.
 - Notification settings control inbox-only versus immediate Partner notification/DM behavior; urgent requests are handled according to that policy.
 - Attachments saved to the vault use `/attachments/discord/<date>/...` by default. Image interpretation depends on a vision-capable model and image settings.
 - Outgoing vault file sends are limited to **8 MiB**.
@@ -184,4 +184,4 @@ For general connection and model problems, see [Troubleshooting](troubleshooting
 - [Backups and storage](backup-and-storage.md) for preserving chat and bridge data.
 - [Security and privacy](security-and-privacy.md) for credential and data-sharing precautions.
 
-**Servers mirrored on Vector.** A server that a bridge mirrors into Vector can be listed under "Servers mirrored on Vector" (a name or id, optionally `Server name = Community name`; or pick from the ones she has seen): the mirror switches on only when she is a member of the paired Vector community, her Vector channel whitelist has it, and Vector is connected (the state is shown under the setting); then its group messages are ignored here, the owner's too, and she answers them on Vector. Until then she hears the server here as usual. DMs and other servers are unaffected. See [vector.md](vector.md).
+**Servers mirrored on Vector.** A server that a bridge mirrors into Vector can be listed under "Servers mirrored on Vector" (a name or id, optionally `Server name = Community name`; or pick from the ones she has seen): the mirror switches on only when she is a member of the paired Vector community, her Vector channel whitelist has it, and Vector is connected (the state is shown under the setting); then its group messages are ignored here, her Partner's too, and she answers them on Vector. Until then she hears the server here as usual. DMs and other servers are unaffected. See [vector.md](vector.md).

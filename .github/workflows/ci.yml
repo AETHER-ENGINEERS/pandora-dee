@@ -71,6 +71,9 @@ jobs:
       - name: Names, not ranks (the People layer)
         if: env.CODE == 'true'
         run: python3 tests/people_check.py
+      - name: The core's index is current (app/core/INDEX.md)
+        if: env.CODE == 'true'
+        run: python3 app/tools/core_index.py --check
       - name: Tests
         if: env.CODE == 'true'
         run: npm test

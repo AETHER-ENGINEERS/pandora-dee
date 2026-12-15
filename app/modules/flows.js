@@ -351,7 +351,7 @@ function flowNoteOp(p) {
   else if (act === 'prepend') { const head = prev.slice(0, prev.length - splitFrontmatter(prev).body.length); vfs.write(full, head + text + (text.endsWith('\n') ? '' : '\n') + prev.slice(head.length), { mkdirs: true }); }
   else throw new Error('action must be read, write, append or prepend');
   if (editing === full && typeof openFile === 'function' && !$('#fileEd').matches(':focus')) { try { $('#fileEd').value = vfs.read(full); if ($('#noteBody').dataset.mode !== 'edit') renderNotePreview(); } catch {} }
-  return { path: full, bytes: vfs.nodes.get(full)?.data.length || 0 };
+  return { path: full, bytes: fsize(vfs.nodes.get(full) || { dir: true }) };
 }
 
 /* ---------- triggers: schedule, note change ---------- */
@@ -445,7 +445,7 @@ Available: $json (previous output), $input (what the ritual was started with), $
 A note trigger starts the ritual with {trigger, path, changed: [paths], removed: [paths], content} a few seconds after the leaf stops changing. A schedule trigger starts it with {trigger, at}.
 Step types (* = required):
 ${types}
-Errors: a failing step stops the ritual, unless "onError": "continue" (its output is then {"error": "…"}). "agent" steps cannot run while you are in a chat turn, so do not run such rituals with this tool; tell the user to run them from the Rituals tab or a schedule.
+Errors: a failing step stops the ritual, unless "onError": "continue" (its output is then {"error": "…"}). "agent" steps cannot run while you are in a chat turn, so do not run such rituals with this tool; tell {{PARTNER_NAME}} to run them from the Rituals tab or a schedule.
 Example:
 {"name": "Daily digest", "trigger": {"type": "schedule", "when": "every day at 18:00"}, "steps": [
  {"type": "js", "name": "Changed today", "code": "const out = []; for (const f of fs.readdirSync('/', {recursive: true})) { const p = '/' + f; if (p.endsWith('.md') && fs.statSync(p).mtimeMs > Date.now() - 864e5) out.push(p); } return out;"},
@@ -471,7 +471,7 @@ async function flowTool(a = {}) {
   if (act === 'create') {
     const f = parseFlow(); const errs = flowValidate(f); if (errs.length) throw new Error('not saved, fix these:\n- ' + errs.join('\n- '));
     if (flowFind(f.name)) throw new Error(`a ritual named "${f.name}" already exists: use update`);
-    const s = flowSave(f); return `Created ritual "${s.name}" (${s._path}) with ${flowCount(s.steps)} steps. Trigger: ${flowTriggerText(s)}. The user can see and edit it in the Rituals tab.`;
+    const s = flowSave(f); return `Created ritual "${s.name}" (${s._path}) with ${flowCount(s.steps)} steps. Trigger: ${flowTriggerText(s)}. {{PARTNER_NAME}} can see and edit it in the Rituals tab.`;
   }
   if (act === 'update') {
     const old = get(); const f = parseFlow(); if (!f.name) f.name = old.name;
@@ -481,7 +481,7 @@ async function flowTool(a = {}) {
   }
   if (act === 'delete') { const f = get(); flowDelete(f); return `Deleted ritual "${f.name}".`; }
   if (act === 'enable' || act === 'disable') { const f = get(); f.enabled = act === 'enable'; flowSave(f, f._path); return `${f.name} is ${act}d.`; }
-  if (act === 'run') { const f = get(); if (flowHasAgent(f.steps)) throw new Error('this ritual has a Pandora agent step, which cannot run inside your chat turn. Ask the user to run it from the Rituals tab.'); const run = await flowRun(f, a.input ?? null, { via: 'jade' }); return flowRunText(run); }
+  if (act === 'run') { const f = get(); if (flowHasAgent(f.steps)) throw new Error('this ritual has a Pandora agent step, which cannot run inside your chat turn. Ask {{PARTNER_NAME}} to run it from the Rituals tab.'); const run = await flowRun(f, a.input ?? null, { via: 'jade' }); return flowRunText(run); }
   if (act === 'runs') { await flowRecordsLoad(); const f = a.name ? get() : null; const list = FlowRuns.recent.filter(r => !f || r.path === f._path).slice(0, Math.min(50, +a.limit || 10)); return list.length ? list.map(r => `${new Date(r.started).toLocaleString()} ${r.flow}: ${r.status}${r.error ? ' (' + r.error.slice(0, 160) + ')' : ''} via ${r.via}, ${((r.ended - r.started) / 1000).toFixed(1)} s`).join('\n') : 'No runs yet.'; }
   throw new Error(`unknown action ${act}`);
 }
@@ -503,7 +503,7 @@ const FLOW_EXAMPLES = [
     { type: 'llm', name: 'Summary', prompt: 'In 3-6 bullets, what did I work on today? These notes changed:\n{{ $json.join("\\n") }}' },
     { type: 'note', name: 'Save', action: 'append', path: '/Journal/Digest.md', content: '## {{ $today }}\n{{ $json }}\n' }] },
   { name: 'Urgent check', description: 'Ollaya decides if a message is urgent; urgent ones notify you', trigger: { type: 'manual' }, steps: [
-    { type: 'decide', name: 'Urgent?', state: '{{ typeof $input === "string" ? $input : JSON.stringify($input) }}', question: 'Does this need the user\'s attention today?', kind: 'yesno' },
+    { type: 'decide', name: 'Urgent?', state: '{{ typeof $input === "string" ? $input : JSON.stringify($input) }}', question: 'Does this need {{PARTNER_NAME}}\'s attention today?', kind: 'yesno' },
     { type: 'if', name: 'Notify?', condition: '$json.result === true || $json.result === "yes"', then: [{ type: 'notify', title: 'Needs you today', body: '{{ $input }}' }] }] },
   { name: 'Folder backup', description: 'Copies /projects into a dated folder every night', trigger: { type: 'schedule', when: '@daily' }, enabled: false, steps: [
     { type: 'shell', name: 'Copy', command: 'mkdir -p /Backups && cp -r /projects /Backups/projects-$(date +%Y-%m-%d) && ls /Backups' }] },
@@ -608,7 +608,7 @@ function flowFieldHtml(st, sp, [k, label, kind, ph]) {
   else input = `<input id="${id}" class="field mt-1${kind === 'expr' ? ' mono' : ''}" data-f="${k}" value="${esc(v ?? '')}" placeholder="${esc(ph || '')}" autocapitalize="off" spellcheck="false">`;
   return `<div class="${tip}"><label class="lbl" for="${id}">${esc(label)}</label>${input}</div>`;
 }
-function flowToolDesc(name) { const t = TOOL_DEFS.find(x => x.name === name) || (typeof VEC_TOOL_DEFS !== 'undefined' ? VEC_TOOL_DEFS.find(x => x.name === name) : null) || (typeof DC_TOOL_DEFS !== 'undefined' ? DC_TOOL_DEFS.find(x => x.name === name) : null); if (!t) return name ? '' : 'Any of Jade\'s tools, with its arguments as JSON.'; const req = t.parameters?.required || []; return `${String(t.description || '').split(/(?<=\.)\s/)[0].slice(0, 160)}${Object.keys(t.parameters?.properties || {}).length ? ` Arguments: ${Object.keys(t.parameters.properties).map(p => req.includes(p) ? p + '*' : p).join(', ')}.` : ''}`; }
+function flowToolDesc(name) { const t = TOOL_DEFS.find(x => x.name === name) || (typeof VEC_TOOL_DEFS !== 'undefined' ? VEC_TOOL_DEFS.find(x => x.name === name) : null) || (typeof DC_TOOL_DEFS !== 'undefined' ? DC_TOOL_DEFS.find(x => x.name === name) : null); if (!t) return name ? '' : 'Any of your tools, with its arguments as JSON.'; const req = t.parameters?.required || []; return `${String(t.description || '').split(/(?<=\.)\s/)[0].slice(0, 160)}${Object.keys(t.parameters?.properties || {}).length ? ` Arguments: ${Object.keys(t.parameters.properties).map(p => req.includes(p) ? p + '*' : p).join(', ')}.` : ''}`; }
 function flowStepHtml(st, sp, i, n) {
   const T = FLOW_TYPES[st?.type]; const open = FUI.open.has(sp);
   if (!T) return `<div class="fl-step bad" data-sp="${sp}"><div class="fl-step-h"><span class="fl-ico">?</span><span class="fl-sname">unknown step type "${esc(st?.type)}"</span><span class="fl-acts"><button type="button" data-fa="rm" aria-label="Remove">✕</button></span></div></div>`;

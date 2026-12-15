@@ -9,13 +9,15 @@ const FLOW_MAX_DEPTH = 5;
 
 // what changed in the vault while a tool ran
 function vfsStamp() { const m = new Map(); for (const [p, n] of vfs.nodes) m.set(p, n.dir ? 'd' : n); return m; }
+function nodeBytes(n) { try { return n.data; } catch (e) { console.warn('vault: unreadable file', n && n.p, e.message); return null; } }
 function vfsChangesSince(before) {
   const files = {}, big = {}, deleted = [], dirs = [], rmdirs = [];
   for (const [p, n] of vfs.nodes) {
     const b = before.get(p);
     if (n.dir) { if (b !== 'd') dirs.push(p); continue; }
     if (b === n) continue;
-    if (isSqliteBytes(n.data)) files[p] = n.data; else if (n.data.length < 2e6) files[p] = dec.decode(n.data); else big[p] = n.data.length;
+    if (fsize(n) >= 2e6 && !(fsize(n) < 4e7 && /\.(db|sqlite3?)$/i.test(p))) { big[p] = fsize(n); continue; }
+    if (isSqliteBytes(n.data)) files[p] = n.data; else if (fsize(n) < 2e6) files[p] = dec.decode(n.data); else big[p] = fsize(n);
   }
   for (const [p, b] of before) if (!vfs.nodes.has(p)) (b === 'd' ? rmdirs : deleted).push(p);
   return Object.keys(files).length || Object.keys(big).length || deleted.length || dirs.length || rmdirs.length ? { files, big, deleted, dirs, rmdirs } : null;
@@ -32,15 +34,15 @@ const cloneSafe = v => { if (v === undefined) return null; try { return JSON.par
 
 /* Run JavaScript in the node sandbox. Used by the shell's `node`, flow JavaScript steps and note scripts.
    globals: names made available to the code ($json, …). readOnly: file writes are not saved.
-   bridge: allow jade.* calls; allow: only these jade ops; ui: jade.prompt/suggest may ask the user.
+   bridge: allow jade.* calls; allow: only these jade ops; ui: jade.prompt/suggest may ask {{PARTNER_NAME}}.
    Returns { out: [[kind, text]], code, ret }. */
 async function runNodeScript({ code, argv = ['[eval]'], cwd = '/', globals = null, timeoutMs = 60000, readOnly = false, bridge = true, bridgeWhy = '', allow = null, ui = false, noNet = false, signal = null, depth = 0, via = 'script', lineShift = 0, onErr = null } = {}) {
   code = String(code ?? '').replace(/^#!.*\n/, '');
   if (/^\s*(import|export)\s/m.test(code)) code = code.replace(/^\s*import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"];?/gm, 'const $1 = require("$2");').replace(/^\s*import\s+(\w+)\s+from\s+['"]([^'"]+)['"];?/gm, 'const $1 = require("$2");').replace(/^\s*import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?/gm, (x, a, b) => 'const {' + a.replace(/\s+as\s+/g, ': ') + '} = require("' + b + '");').replace(/^\s*import\s+['"]([^'"]+)['"];?/gm, 'require("$1");').replace(/^\s*export\s+(default\s+)?/gm, '');
-  const useSq = !noNet && (/sqlite/i.test(code) || [...vfs.nodes].some(([p, n]) => !n.dir && /\.[cm]?js$/.test(p) && n.data.length < 2e6 && /sqlite/i.test(dec.decode(n.data))));
+  const useSq = !noNet && (/sqlite/i.test(code) || [...vfs.nodes].some(([p, n]) => !n.dir && /\.[cm]?js$/.test(p) && fsize(n) < 2e6 && /sqlite/i.test(dec.decode(nodeBytes(n) || new Uint8Array()))));
   // files under 2 MB go to every script; a bigger one (a backup, say) only when the script names it, by path or file name, in its code or arguments
   const named = s => code.includes(s) || argv.some(a => String(a).includes(s)); let room = 64e6;
-  const files = {}, dirs = [], bins = {}, big = {}; for (const [p, n] of vfs.nodes) { if (n.dir) dirs.push(p); else if (isSqliteBytes(n.data)) { bins[p] = n.data; files[p] = n.data; } else if (n.data.length < 2e6) files[p] = dec.decode(n.data); else if (n.data.length <= room && (named(p) || named(vfs.base(p)))) { files[p] = dec.decode(n.data); room -= n.data.length; } else big[p] = n.data.length; }
+  const files = {}, dirs = [], bins = {}, big = {}; for (const [p, n] of vfs.nodes) { if (n.dir) dirs.push(p); else if (fsize(n) >= 2e6 && !(fsize(n) < 4e7 && /\.(db|sqlite3?)$/i.test(p)) && !(fsize(n) <= room && (named(p) || named(vfs.base(p))))) big[p] = fsize(n); else { const d = nodeBytes(n); if (!d) continue; if (isSqliteBytes(d)) { bins[p] = d; files[p] = d; } else if (fsize(n) < 2e6) files[p] = dec.decode(d); else if (fsize(n) <= room && (named(p) || named(vfs.base(p)))) { files[p] = dec.decode(d); room -= fsize(n); } else big[p] = fsize(n); } }
   let sqMod = null; if (useSq) { try { sqMod = await sqliteModule(); } catch (e) { onErr?.(`node: could not load SQLite (${e.message})\n`); } }
   // TensorFlow.js 4.22 (embedded): loaded when the script (or a local .js it may require) uses tf; not in note scripts
   const useTf = !noNet && tfUsed(code, argv[0] && String(argv[0]).startsWith('/') ? vfs.parent(argv[0]) : cwd);
@@ -235,13 +237,13 @@ async function askOnce(prompt, o = {}) {
 /* ---------- a full chat turn (shows up in the chat like a typed message) ---------- */
 async function runAgentPrompt(message, o = {}) {
   message = String(message ?? '').trim(); if (!message) throw new Error('the message is empty');
-  if (running || (typeof apiBusy !== 'undefined' && apiBusy)) throw new Error('Jade is busy in a chat right now, so an agent step cannot start (it also cannot run from inside her own chat turn)');
+  if (running || (typeof apiBusy !== 'undefined' && apiBusy)) throw new Error('Pandora Dee is busy in a chat right now, so an agent step cannot start (it also cannot run from inside her own chat turn)');
   if (!S.model) throw new Error('No model is selected (Config → Model provider).');
   const map = ls.get('agentChats', {}); const key = o.key || '';
   if (o.chat === 'same' && key && map[key] && sessions.some(x => x.id === map[key])) await openSession(map[key]);
   else { newSession(); if (o.title) { cur.title = String(o.title).slice(0, 60); cur._named = true; } if (o.chat === 'same' && key) { map[key] = cur.id; ls.set('agentChats', map); } }
   const sess = cur, n0 = sess.messages.length;
-  await send(message);
+  await send(message, { speaker: o.speaker || 'A flow or script (the app)' });
   const slice = sess.messages.slice(n0);
   const err = slice.find(m => m._error)?._error;
   const asst = slice.filter(m => m.role === 'assistant' && String(m.content || '').trim());

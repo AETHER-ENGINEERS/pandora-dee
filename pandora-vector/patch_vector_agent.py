@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the tools Jade needs to Vector's official vector-agent (MCP server):
+"""Add the tools Pandora Dee needs to Vector's official vector-agent (MCP server):
 send_message (DM or channel, threaded replies), react, send_typing, edit_message, delete_message,
 send_file_bytes (a file sent as base64, DM or channel), download_attachment (returns base64) and
 get_new_events (reactions, edits, deletes, community invites, removals).
@@ -341,7 +341,7 @@ HANDLER_METHODS = r'''
 def insert_before(text, anchor, block, what):
     i = text.find(anchor)
     if i < 0:
-        sys.exit(f'patch failed: could not find {what} ({anchor.strip()[:60]!r}). The vector-agent source changed; send this message to whoever maintains Jade Vault.')
+        sys.exit(f'patch failed: could not find {what} ({anchor.strip()[:60]!r}). The vector-agent source changed; send this message to whoever maintains Pandora Dee.')
     return text[:i] + block + text[i:]
 
 def insert_after(text, anchor, block, what):
@@ -358,7 +358,7 @@ def main():
         sys.exit(f'{root} does not look like crates/vector-agent (src/tools.rs and src/handler.rs missing)')
     t, h = tools.read_text(), handler.read_text()
     if MARK in t and MARK in h:
-        print('vector-agent is already patched for Jade.')
+        print('vector-agent is already patched for Pandora Dee.')
         return
     if MARK not in t:
         t = insert_before(t, '/// A Mini App session the agent joined', HELPERS, 'the Mini App session struct')

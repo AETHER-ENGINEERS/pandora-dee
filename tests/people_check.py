@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The People layer's check: the built pages name people instead of ranking them.
 Fails if a built page says keyholder, keybearer, secretary, "your owner", "the owner", "the user" or "AI assistant"
-anywhere a person or a model could read it. Internal names stay allowed (vecOwner, dcOwner, notify_owner, the API's
+anywhere a person or a model could read it. Internal names stay allowed (vecOwner, dcOwner, notify_partner, the API's
 'assistant' role, role === 'owner'), as do the bundled libraries' own messages.
   python3 tests/people_check.py [page.html ...]     (default: the built pages and docs/index.html)"""
 import os, re, sys

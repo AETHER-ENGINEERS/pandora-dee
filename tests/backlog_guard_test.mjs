@@ -222,10 +222,13 @@ const st = await E(() => {
   S.dcMirrored = 'Book Club = My Community';
   S.vecOn = false; VEC.connected = false; out.off = txt(e1());
   S.vecOn = true; VEC.connected = false; out.disc = txt(e1());
+  S.vecHearAll = false;   // (these states are the whitelist's: hearing every community she's in is tested below)
   S.vecOn = true; VEC.connected = true; VEC.communities = []; S.vecChannels = ''; out.member = txt(e1());
   VEC.communities = [{ community_id: 'cm1', name: 'My Community' }]; out.white = txt(e1());
   S.vecChannels = 'cm1'; out.activeById = txt(e1()); S.vecChannels = 'my community'; out.spaces = txt(e1());
   VEC.communities = [{ community_id: 'cm9', name: 'Space' }]; S.dcMirrored = 'Book Club = Space'; S.vecChannels = 'space'; out.activeByName = txt(e1()); S.dcMirrored = 'Book Club = My Community'; VEC.communities = [{ community_id: 'cm1', name: 'My Community' }];
+  // the default since 2.10.13: hearing every community she's in, membership alone makes the mirror active
+  delete S.vecHearAll; S.vecChannels = ''; out.hearAll = txt(e1()); S.vecHearAll = false;
   S.dcMirrored = 'Book Club'; out.pair = txt(e1());
   // an owner's Discord group message: answered here while waiting, ignored once active
   S.dcMirrored = 'Book Club = My Community'; S.vecChannels = ''; VEC.communities = [];
@@ -241,7 +244,7 @@ const st = await E(() => {
   S.dcMirrored = 'Book Club'; ls.set('blPairs', {}); MIR.learn = []; VEC.chans = { vc1: { community_id: 'cm1', community: 'My Community', name: 'general', label: '#general · My Community' } };
   dcIncoming(G('l1', '7', 'learn the pairing from this one'));
   mirrorSeen([{ chat_id: 'vc1', content: '**P7**\nlearn the pairing from this one' }]); out.learned = ls.get('blPairs', {}); out.afterLearn = txt(blPairList()[0]);
-  delete S.dcMirrored; ls.set('blPairs', {}); DC.busy = false; DC.q.length = 0;
+  delete S.dcMirrored; delete S.vecHearAll; ls.set('blPairs', {}); DC.busy = false; DC.q.length = 0;
   return out;
 });
 ok(st.off === "Waiting: Vector isn't connected" && st.disc === "Waiting: Vector isn't connected", 'waiting: Vector is off or not connected: ' + st.off);
@@ -249,6 +252,7 @@ ok(st.pair === 'Waiting: pair it with a community (or let the first relayed copy
 ok(st.member === 'Waiting: not a member of My Community yet', 'waiting: not a member yet: ' + st.member);
 ok(st.white.startsWith('Waiting: add My Community to the Vector channel whitelist'), 'waiting: not on the whitelist: ' + st.white);
 ok(st.activeById === 'Active: she answers from Vector' && st.activeByName === 'Active: she answers from Vector', 'active once she is a member and the whitelist has the community, by id or by a one-word name');
+ok(st.hearAll === 'Active: she answers from Vector', 'hearing every community she is in (the default), membership alone makes the mirror active, with no whitelist: ' + st.hearAll);
 ok(/\(by its id, cm1: a name with spaces can't be listed\)/.test(st.spaces), 'a community name with spaces can only be whitelisted by its id, and the state says so: ' + st.spaces);
 ok(st.waitingQ === 1 && st.activeQ === 0 && st.removedQ === 1, 'the owner\'s Discord message is answered here while waiting, ignored once active, and answered again after she is removed: ' + [st.waitingQ, st.activeQ, st.removedQ]);
 ok(st.pileWaiting === 12 && st.pileActive === 0, 'the guard skips a server\'s Discord pile only when the mirror is active: ' + [st.pileWaiting, st.pileActive]);

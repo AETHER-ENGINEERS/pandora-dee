@@ -12,7 +12,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const log = [], fail = []; const ok = (c, m) => (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-await ctx.addInitScript(() => { if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({
+await ctx.addInitScript(() => { if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false,
   provider: 'local', host: 'http://localhost:11434', model: 'kimi-k2.7-code:cloud', modelBy: { local: 'kimi-k2.7-code:cloud' },
   modelFallbacks: { local: ['qwen3.8:27b'] }, journalOn: false, memoryOn: false })); });
 const page = autoTabs(await ctx.newPage());
@@ -20,7 +20,7 @@ page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 
 let cloudOut = true, macDown = false; const asked = [];
 const ndjson = text => [{ message: { role: 'assistant', content: text }, done: false }, { message: { role: 'assistant', content: '' }, done: true, prompt_eval_count: 100, eval_count: 5, eval_duration: 1e8 }].map(x => JSON.stringify(x)).join('\n') + '\n';
-const limit = { status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: 'you (mrrowr) have reached your weekly usage limit, upgrade for higher limits' }) };
+const limit = { status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: 'you (someone) have reached your weekly usage limit, upgrade for higher limits' }) };
 await page.route('**/*', async route => {
   const req = route.request(); const url = req.url();
   if (url.startsWith('file://') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();

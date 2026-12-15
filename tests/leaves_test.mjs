@@ -107,7 +107,7 @@ const files = await E(async () => {
     'Takeout/Keep/1a2b3c.png': await png(),
     'Takeout/Keep/Old idea.json': enc.encode(JSON.stringify({ title: 'Old idea', textContent: 'gone', isTrashed: true, userEditedTimestampUsec: us('2024-01-01T00:00:00Z') })),
     'Takeout/Keep/Someday.json': enc.encode(JSON.stringify({ title: 'Someday', textContent: 'Learn the harp', isArchived: true, isTrashed: false, userEditedTimestampUsec: us('2024-06-01T00:00:00Z') })),
-    'Takeout/Keep/2025-05-05T10_00_00.000Z.json': enc.encode(JSON.stringify({ title: '', textContent: 'Call the vet\nabout Mrrowr', isTrashed: false, userEditedTimestampUsec: us('2025-05-05T10:00:00Z') })),
+    'Takeout/Keep/2025-05-05T10_00_00.000Z.json': enc.encode(JSON.stringify({ title: '', textContent: 'Call the vet\nabout Biscuit', isTrashed: false, userEditedTimestampUsec: us('2025-05-05T10:00:00Z') })),
     'Takeout/Keep/Labels.txt': enc.encode('Home stuff\n'),
   });
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
@@ -141,7 +141,7 @@ await page.waitForFunction(() => [...vfs.nodes.keys()].some(p => p.startsWith('/
 const im = await E(() => { const r = p => vfs.isFile(p) ? vfs.read(p) : null; const all = [...vfs.nodes.keys()].filter(p => p.startsWith('/Imported/')); return { all, shop: r('/Imported/Google Keep/Shopping.md'), someday: r('/Imported/Google Keep/Archived/Someday.md'), vet: r('/Imported/Google Keep/Call the vet.md'), trip: r('/Imported/Trip plan.md'), cakes: r('/Imported/iCloud Notes/Notes/Recipes/Pancakes.md'), hello: r('/Imported/iCloud Notes/Notes/Hello.md'), garden: r('/Imported/Garden ideas.md'), report: r(all.find(p => p.includes('Import report'))), tags: [...vaultIndex().tags.keys()] }; });
 ok(im.shop && /^---\nsource: Google Keep\ncreated: 2025-03-01 10:00:00\nupdated: 2025-03-02 11:30:00\npinned: true\ncolor: yellow\n---/.test(im.shop) && im.shop.includes('- [ ] Milk\n- [x] Bread') && /!\[\[1a2b3c\.png\]\]/.test(im.shop) && im.shop.includes('#Home-stuff') && im.tags.includes('home-stuff'), 'Google Keep: a checklist becomes tasks, its label a sigil, its picture comes along, pin, colour and dates go in the front matter:\n' + im.shop);
 ok(im.someday && /archived: true/.test(im.someday) && !im.all.some(p => /Old idea|Labels|Shopping \d|Shopping\.html/.test(p)), 'Keep: archived notes go to Archived; the trash, the .html copies and Labels.txt stay out: ' + JSON.stringify(im.all.filter(p => p.includes('Keep'))));
-ok(im.vet && im.vet.includes('Call the vet\nabout Mrrowr'), 'a Keep note with no title is named by its first line');
+ok(im.vet && im.vet.includes('Call the vet\nabout Biscuit'), 'a Keep note with no title is named by its first line');
 ok(im.trip && im.trip.startsWith('# Trip plan\n\nPack the **passport** and *maps*\n\n- Tickets\n- Hotel\n- [ ] Book the train\n- [x] Ask for leave') && im.trip.includes('| Day | City |\n| --- | --- |\n| 1 | Lisbon |') && /!\[\[image1\.png\]\]/.test(im.trip), 'Samsung Notes (Word): heading, bold, italic, list, checkboxes, table and picture:\n' + im.trip);
 ok(im.cakes === 'Pancakes\n\n2 eggs, flour, milk\n' && im.hello, 'Apple Notes (the iCloud .zip of .txt notes): every note, in its folders');
 ok(im.garden && im.garden.startsWith('# Garden ideas\n\nPlant **roses** by the [fence](https://example.org/fence).\n\n- [x] Buy seeds\n- [ ] Dig'), 'HTML becomes markdown, checkboxes and all:\n' + im.garden);

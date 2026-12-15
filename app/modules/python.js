@@ -117,10 +117,10 @@ async function runPython(c) {
   // files under 4 MB go to every script; a bigger one (a backup, say) only when the script names it, by path or file name, in its code or arguments
   const named = s => String(code).includes(s) || argv.some(x => String(x).includes(s)); let room = 64e6, bigBytes = 0;
   const files = {}, dirs = [];
-  for (const [p, n] of vfs.nodes) { if (n.dir) dirs.push(p); else if (n.data.length < 4e6) files[p] = n.data; else if (n.data.length <= room && (named(p) || named(vfs.base(p)))) { files[p] = n.data; room -= n.data.length; bigBytes += n.data.length; } }
+  for (const [p, n] of vfs.nodes) { if (n.dir) dirs.push(p); else if (fsize(n) < 4e6) { const d = nodeBytes(n); if (d) files[p] = d; } else if (fsize(n) <= room && (named(p) || named(vfs.base(p)))) { const d = nodeBytes(n); if (d) { files[p] = d; room -= fsize(n); bigBytes += fsize(n); } } }
   // SQLite rides along only when something mentions it (the script or any .py it may import)
   let sqMod = null;
-  if (/sqlite/i.test(code) || [...vfs.nodes].some(([p, n]) => !n.dir && p.endsWith('.py') && n.data.length < 2e6 && /sqlite/i.test(dec.decode(n.data)))) {
+  if (/sqlite/i.test(code) || [...vfs.nodes].some(([p, n]) => !n.dir && p.endsWith('.py') && fsize(n) < 2e6 && /sqlite/i.test(dec.decode(nodeBytes(n) || new Uint8Array())))) {
     try { sqMod = await sqliteModule(); } catch (e) { c.e(`python: could not load SQLite (${e.message})\n`); }
   }
   const wurl = URL.createObjectURL(new Blob(sqMod ? [assets.factory, SQLITE_GLUE_SRC, '\n', SQLITE_PY_BRIDGE, '\n', MPY_WORKER] : [assets.factory, MPY_WORKER], { type: 'text/javascript' }));

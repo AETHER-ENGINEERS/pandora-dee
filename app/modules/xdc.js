@@ -6,7 +6,7 @@
    updates and can send her own (apps tool), so she can play, track, coordinate and build apps.
    ===================================================================== */
 const XDC_USER = () => ({ addr: 'you@jade.vault', name: (S.userName || 'You') });
-const XDC_JADE = { addr: 'jade@jade.vault', name: 'Jade' };
+const XDC_JADE = { addr: 'jade@jade.vault', name: 'Pandora Dee' };   // the address is the apps' protocol; the name is hers
 const XDC = { session: null, apps: [], listeners: new Set() };
 const XdcDB = (() => {
   let dbp;
@@ -233,7 +233,7 @@ function renderApps() {
 async function appMenu(id) {
   const a = XDC.apps.find(x => x.id === id); if (!a) return;
   const d = document.createElement('div'); d.className = 'xdc-menu';
-  d.innerHTML = `<div class="pane-h mb-2"></div><div class="mono text-xs text-dim mb-3"></div><div class="flex flex-col gap-2"><button class="btn" data-m="open">Open</button><button class="btn" data-m="ask">Ask Jade about it</button><button class="btn" data-m="wake"></button><button class="btn" data-m="export">Save .xdc to the vault</button><button class="btn" data-m="reset">Clear its data (updates + storage)</button><button class="btn btn-red" data-m="remove">Remove app</button><button class="btn btn-ghost" data-m="close">Close</button></div>`;
+  d.innerHTML = `<div class="pane-h mb-2"></div><div class="mono text-xs text-dim mb-3"></div><div class="flex flex-col gap-2"><button class="btn" data-m="open">Open</button><button class="btn" data-m="ask">Ask Pandora about it</button><button class="btn" data-m="wake"></button><button class="btn" data-m="export">Save .xdc to the vault</button><button class="btn" data-m="reset">Clear its data (updates + storage)</button><button class="btn btn-red" data-m="remove">Remove app</button><button class="btn btn-ghost" data-m="close">Close</button></div>`;
   d.querySelector('.pane-h').textContent = a.name; d.querySelector('.text-dim').textContent = `${fmtKB(a.size)} · ${a.serial || 0} updates · ${a.origin}${a.manifest?.source_code_url ? ' · ' + a.manifest.source_code_url : ''}`;
   const wakeBtn = d.querySelector('[data-m=wake]'); const fullA = await XdcDB.app(a.id); const paintWake = () => { wakeBtn.textContent = `Pandora answers messages sent to her here: ${fullA.jadeWake === false ? 'OFF' : 'ON'}`; }; paintWake();
   const bg = document.createElement('div'); bg.className = 'xdc-menu-bg'; bg.appendChild(d); document.body.appendChild(bg);
@@ -292,15 +292,15 @@ async function appsTool(args) {
     }
     else if (args.path) app = await xdcInstallFromVault(vfs.norm(String(args.path), '/'));
     else throw new Error('install needs path (a .xdc file or a folder with index.html) or url');
-    return `Installed ${app.name} (id ${app.id}, ${Object.keys(app.files).length} files, ${fmtKB(app.size)}). The user can open it from the Apps tab, or use action=open.`;
+    return `Installed ${app.name} (id ${app.id}, ${Object.keys(app.files).length} files, ${fmtKB(app.size)}). {{PARTNER_NAME}} can open it from the Apps tab, or use action=open.`;
   }
   const a = xdcFind(args.app || args.id || args.name); if (!a) throw new Error(`No app "${args.app || ''}". Installed: ${XDC.apps.map(x => x.name).join(', ') || 'none'}`);
-  if (act === 'open') { setTab('apps'); openApp(a); return `Opened ${a.name} on the user's screen.`; }
+  if (act === 'open') { setTab('apps'); openApp(a); return `Opened ${a.name} on {{PARTNER_NAME}}'s screen.`; }
   if (act === 'read') {
     const after = Math.max(0, +args.since || 0); const lim = Math.min(Math.max(1, +args.limit || 30), 200);
     const ups = await XdcDB.updates(a.id, after); const tail = args.since != null ? ups.slice(0, lim) : ups.slice(-lim);
     const full = await XdcDB.app(a.id);
-    return truncateHead(`${xdcBrief(a)}${full?.document ? ` · document: ${full.document}` : ''}\nShowing ${tail.length} of ${ups.length} update(s)${after ? ` after serial ${after}` : ''}. Senders: you@jade.vault = the user, jade@jade.vault = you.\n` +
+    return truncateHead(`${xdcBrief(a)}${full?.document ? ` · document: ${full.document}` : ''}\nShowing ${tail.length} of ${ups.length} update(s)${after ? ` after serial ${after}` : ''}. Senders: you@jade.vault = {{PARTNER_NAME}}, jade@jade.vault = you.\n` +
       tail.map(u => `#${u.serial} ${new Date(u.ts).toLocaleString()} from ${u.sender}${u.info ? ` · info: ${u.info}` : ''}${u.summary ? ` · summary: ${u.summary}` : ''}\n${JSON.stringify(u.payload)}`).join('\n') + (ups.length ? `\nNext time read since=${ups.at(-1).serial} for only new ones.` : ''));
   }
   if (act === 'send') {

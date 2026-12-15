@@ -1,24 +1,24 @@
-# Jade Discord bridge
+# Pandora Dee Discord bridge
 
-Puts Jade on **Discord** as a bot. The bot itself is a small [discord.py](https://discordpy.readthedocs.io)
+Puts Pandora Dee on **Discord** as a bot. The bot itself is a small [discord.py](https://discordpy.readthedocs.io)
 program that keeps the Gateway connection (heartbeats, resume, reconnects, rate limits) and serves
 the bot over HTTP as an MCP server with a bearer token, so the Jade Vault app (phone or browser) can
-reach it. It is the twin of the [Jade Vector bridge](../jade-vector/README.md) and **runs at the same
-time**: each has its own port and token, and in the app both share one conversation queue, so Jade
+reach it. It is the twin of the [Pandora Dee Vector bridge](../pandora-vector/README.md) and **runs at the same
+time**: each has its own port and token, and in the app both share one conversation queue, so Pandora Dee
 never answers two chats at once.
 
-- `jade_discord_bridge.py`: the bot and the HTTP bridge (discord.py plus the Python standard library).
+- `pandora_discord_bridge.py`: the bot and the HTTP bridge (discord.py plus the Python standard library).
 - `setup.sh` (macOS, Linux), `Dockerfile`, `docker-compose.yml`.
 - `test/fake_discord.py`: a fake Discord (REST and Gateway) used by the test suite with the real discord.py.
 
-Jade's brain stays in the app: the bridge only carries messages. Keep the app running (Android:
+Pandora Dee's mind stays in the app: the bridge only carries messages. Keep the app running (Android:
 Config → Background mode) for her to answer; the bridge keeps the bot online and queues what
 arrives in between (messages older than 10 minutes are dropped, so she does not answer yesterday's chat).
 
 ```
  phone / browser                      computer that stays on
 ┌──────────────────┐   HTTP + token   ┌──────────────────────────┐   Discord Gateway
-│ Jade Vault       │ ───────────────▶ │ jade_discord_bridge.py   │   and REST API
+│ Jade Vault       │ ───────────────▶ │ pandora_discord_bridge.py   │   and REST API
 │ (model, tools,   │ ◀─────────────── │   └─ discord.py bot      │ ◀──────────────▶ Discord
 │  triggers, roles)│                  └──────────────────────────┘
 └──────────────────┘
@@ -54,8 +54,8 @@ and the **Bridge token**.
 
 ```sh
 pip install -r requirements.txt            # discord.py (Python 3.9+; 3.13 also needs audioop-lts, listed)
-python3 jade_discord_bridge.py --set-token # stores the bot token in ~/.jade-discord/bot_token (mode 600)
-python3 jade_discord_bridge.py             # serves http://0.0.0.0:8788/mcp, prints the bridge token
+python3 pandora_discord_bridge.py --set-token # stores the bot token in ~/.jade-discord/bot_token (mode 600)
+python3 pandora_discord_bridge.py             # serves http://0.0.0.0:8788/mcp, prints the bridge token
 ```
 
 ### Docker
@@ -71,26 +71,26 @@ Or skip `--set-token` and set `DISCORD_BOT_TOKEN` in `docker-compose.yml`.
 
 ## 3. Connect Jade Vault
 
-Config → **Discord (Jade as a bot)**: paste the **Bridge URL** (for example `http://192.168.1.20:8788/mcp`)
+Config → **Discord (Pandora Dee as a bot)**: paste the **Bridge URL** (for example `http://192.168.1.20:8788/mcp`)
 and the **Bridge token**, put your own Discord user id as **Owner** (Developer Mode → right-click yourself →
-Copy User ID), switch **Run Jade on Discord** on. Then choose who may DM her, which channels she takes part in
+Copy User ID), switch **Run Pandora Dee on Discord** on. Then choose who may DM her, which channels she takes part in
 (ids, `#names` or server names), the trigger words, and what happens to messages for you.
 
-You (the owner) get the same Jade as in the app, with every tool. Admins get Discord powers (message people,
+You (her Partner) get the same Pandora Dee as in the app, with every tool. Admins get Discord powers (message people,
 kick, ban, leave servers) but never your notes, memory or files. Everyone else can chat and leave you messages.
 
 ## 4. The archive (optional)
 
-The reply queue forgets: what arrives while the app is closed waits 10 minutes, then Jade lets it go, so she never answers
+The reply queue forgets: what arrives while the app is closed waits 10 minutes, then Pandora Dee lets it go, so she never answers
 yesterday's chat. The **archive** is the other half. Turn it on and the bridge keeps **every message the bot can see**, on
-the computer it runs on, whether or not the app is open: people, other bots and webhooks, Jade's own replies, edits,
+the computer it runs on, whether or not the app is open: people, other bots and webhooks, Pandora Dee's own replies, edits,
 deletions, replies (with the message they answer), embeds, reactions and attachments (downloaded at once, because
 Discord's file links expire).
 
 ```sh
-python3 jade_discord_bridge.py --archive                  # keep live messages (servers; add --archive-dms for DMs)
-python3 jade_discord_bridge.py --backfill                 # once: the whole history of every server, then exit
-python3 jade_discord_bridge.py --render ~/vault --name "My Archive" --description "What this server remembers."
+python3 pandora_discord_bridge.py --archive                  # keep live messages (servers; add --archive-dms for DMs)
+python3 pandora_discord_bridge.py --backfill                 # once: the whole history of every server, then exit
+python3 pandora_discord_bridge.py --render ~/vault --name "My Archive" --description "What this server remembers."
 ./setup.sh --archive                                      # the same as a service
 ```
 
@@ -119,7 +119,7 @@ gets back a few compact lines (`[id] date #channel author: text`) instead of pag
 nothing in model tokens or rate limits. Nothing is thrown away: join notices, filler ("lol", "ok"), emoji-only replies
 and typed bot commands are flagged as noise and skipped unless asked for; deleted messages never come back; what bots
 post in embeds is searchable. Each channel records whether everyone in the server can see it, and the **public** scope
-only searches those: in Jade, people chatting with your character get the public scope, and only you (the keyholder)
+only searches those: in Pandora Dee, people chatting with your character get the public scope, and only you (her Partner)
 get every archived channel. The database can be rebuilt any time by deleting it; the JSON lines are the record.
 
 From the command line: `python3 archive_db.py ~/.jade-discord/archive "search words"` (catches up, then searches
@@ -129,7 +129,7 @@ everything).
 `chat_id` to stay in one channel), and `archive_query`: `action` = `search` (`query` in FTS5 syntax: words,
 `"a phrase"`, `OR`, `NOT`, `prefix*`; optional `channel`, `author`, `since`/`until` as YYYY-MM-DD, `limit`,
 `include_noise`), `context` (`message_id`, `before`, `after`), `timeline` (`channel`, `since`, `until`, `limit`),
-`channels`, `status`; `scope` = `public` (default) or `all`. In Jade it is the `discord_history` tool, and Config →
+`channels`, `status`; `scope` = `public` (default) or `all`. In Pandora Dee it is the `discord_history` tool, and Config →
 Discord lets you give the archive your own name so your character knows what you call it.
 
 **Tell your members.** The archive keeps everyone's messages, not only yours, on whatever computer runs the bridge.
@@ -142,7 +142,7 @@ Say so on the server, keep that computer's disk private, and remember the raw re
   401 after a short delay. `--new-token` replaces it.
 - The bridge speaks plain HTTP. Keep it on a trusted network (home Wi-Fi, Tailscale or WireGuard), or serve HTTPS
   with `--tls-cert` and `--tls-key`.
-- Every message the bridge sends has empty `allowed_mentions`: Jade can never ping @everyone, @here or roles.
+- Every message the bridge sends has empty `allowed_mentions`: Pandora Dee can never ping @everyone, @here or roles.
 - Bots are never queued, so two bots cannot talk each other into a loop.
 - The bot token never leaves the bridge's computer, and the app leaves the bridge token out of backups.
 

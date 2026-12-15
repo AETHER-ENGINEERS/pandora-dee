@@ -1,8 +1,8 @@
 # MCP and HTTP integrations
 
-**Pandora Dee 2.10.12** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
 
-External integrations can transmit notes, prompts, and credentials to another service. Configure only trusted endpoints and review what tools do before exposing them to Jade.
+External integrations can transmit notes, prompts, and credentials to another service. Configure only trusted endpoints and review what tools do before exposing them to Pandora Dee.
 
 ## MCP servers
 
@@ -85,4 +85,4 @@ The model is given secret **names**, not the substituted values for this tool. R
 
 Browser requests remain subject to CORS. The Android WebView has different network integration, but services still must be reachable and correctly authenticated. Test a harmless read endpoint before enabling writes.
 
-Sources: [mcp.js](../app/modules/mcp.js), [net.js](../app/modules/net.js). See [Vector](vector.md) and [Discord](discord.md) for the dedicated messenger bridges and [Android API](http-api.md) for inbound control of Jade.
+Sources: [mcp.js](../app/modules/mcp.js), [net.js](../app/modules/net.js). See [Vector](vector.md) and [Discord](discord.md) for the dedicated messenger bridges and [Android API](http-api.md) for inbound control of Pandora Dee.

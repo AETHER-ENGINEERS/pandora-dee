@@ -9,7 +9,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 // a fake Android shell: records what the page tells the native API server and hands back answers
 await ctx.addInitScript(() => {
-  if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ model: 'qwen3:8b', journalOn: false }));
+  if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false }));
   window.__apiWait = {}; window.__cfg = []; window.__keep = [];
   window.NetrunnerAndroid = {
     apiConfigure(on, port, lan, token) { window.__cfg.push({ on, port, lan, token }); return JSON.stringify({ enabled: on, listening: on, port, lan, addresses: on ? ['http://127.0.0.1:' + port] : [], error: '' }); },

@@ -77,6 +77,7 @@ function openFile(p, opts = {}) {
   $('#linksPanel').hidden = true; $('#linkSuggest').hidden = true;
   setSaveState(''); findRefresh();
   setNoteMode(isNote(p) ? (opts.mode || noteMode) : 'edit', true);
+  if (isImagePath(p)) showImageFile(p);
   renderNoteLinks();
   if (!opts.stay) setTab('file');
   if (opts.heading) setTimeout(() => scrollToHeading(opts.heading), 60); else { $('#notePrev').scrollTop = 0; $('#fileEd').scrollTop = 0; }
@@ -97,6 +98,7 @@ const slug = s => String(s).toLowerCase().trim().replace(/<[^>]+>/g, '').replace
 function splitFrontmatter(text) { const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text); return m ? { fm: m[1], body: text.slice(m[0].length) } : { fm: '', body: text }; }
 function renderNotePreview() {
   if (!editing) return;
+  if (isImagePath(editing)) { showImageFile(editing); return; }
   const { fm, body } = splitFrontmatter($('#fileEd').value);
   Vault.renderFrom = editing; const el = md(body); Vault.renderFrom = null;
   el.classList.add('note-md');
@@ -109,6 +111,7 @@ function renderNotePreview() {
   }
   const tags = noteTags(editing);
   const pv = $('#notePrev'); const st = pv.scrollTop; pv.replaceChildren(el); pv.scrollTop = st;
+  try { tplHydrate(el, editing); } catch (e) { console.warn('note scripts', e); }
   const words = (body.match(/\S+/g) || []).length;
   $('#noteStats').textContent = `${words} words · ${Math.max(1, Math.round(words / 220))} min${tags.length ? ' · ' + tags.length + ' sigils' : ''}`;
 }

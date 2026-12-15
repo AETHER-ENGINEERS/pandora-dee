@@ -3,6 +3,7 @@
    Ollama-shaped chunks, abort(). Cloud providers are tried as a fallback when the local Ollama is unreachable. */
 const PROVIDERS = {
   local: { label: 'Ollama', chip: 'OLLAMA' },
+  local2: { label: 'Second Ollama', chip: 'OLLAMA 2' },
   cloud: { label: 'Ollama Cloud', chip: 'OLLAMA CLOUD' },
   groq: { label: 'Groq', chip: 'GROQ' },
   llamacpp: { label: 'llama.cpp', chip: 'LLAMA.CPP' },
@@ -28,7 +29,7 @@ function toOpenAIMessages(msgs) {
   for (const m of msgs) {
     if (m.role === 'tool') {
       let k = pending.findIndex(p => p.name === m.tool_name); if (k < 0) k = 0;
-      if (pending.length) { const p = pending.splice(k, 1)[0]; out.push({ role: 'tool', tool_call_id: p.id, content: String(m.content ?? '') }); }
+      if (pending.length) { const p = pending.splice(k, 1)[0]; out.push({ role: 'tool', tool_call_id: p.id, ...(p.name || m.tool_name ? { name: p.name || m.tool_name } : {}), content: String(m.content ?? '') }); }
       else out.push({ role: 'user', content: `[Result of ${m.tool_name || 'a tool'}]\n${m.content ?? ''}` });
       continue;
     }
@@ -159,6 +160,7 @@ class AICordClient {
 var aicordClient = null; // kept so the character → UUID map survives re-creating the client
 function makeClientFor(p, c = S) {
   const c0 = c;
+  if (p === 'local2') { const host = (c.host2 || 'http://localhost:11434').replace(/\/+$/, ''); const cl = OllamaLib ? new OllamaLib({ host }) : new FetchOllama({ host }); cl._lib = !!OllamaLib; cl._base = host; cl.headers = {}; return cl; }
   if (p === 'cloud') return new OpenAICompat({ base: 'https://ollama.com/v1', key: c.ollamaKey, name: 'Ollama Cloud' });
   if (p === 'groq') return new OpenAICompat({ base: 'https://api.groq.com/openai/v1', key: c.groqKey, name: 'Groq' });
   if (p === 'llamacpp') return new OpenAICompat({ base: (c.lcppHost || 'http://localhost:8080').replace(/\/+$/, '').replace(/(\/v1)?$/, '/v1'), key: c.lcppKey, name: 'llama.cpp' });
@@ -167,6 +169,7 @@ function makeClientFor(p, c = S) {
   const host = c.host || DEFAULTS.host; const cl = OllamaLib ? new OllamaLib({ host }) : new FetchOllama({ host }); cl._lib = !!OllamaLib; cl._base = host.replace(/\/+$/, ''); cl.headers = {}; return cl;
 }
 function providerMissing(p, c = S) {
+  if (p === 'local2' && !/^https?:\/\//.test(c.host2 || '')) return 'no address set for the second Ollama (Config → Model provider)';
   if (p === 'cloud' && !c.ollamaKey) return 'no Ollama API key set (Config → Model provider)';
   if (p === 'groq' && !c.groqKey) return 'no Groq API key set (Config → Model provider)';
   if (p === 'llamacpp' && c.lcppHost && !/^https?:\/\//.test(c.lcppHost)) return 'the llama.cpp address must start with http:// or https://';
@@ -178,11 +181,11 @@ const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => 
 async function tryProvider(p, cfg = S) {
   const miss = providerMissing(p, cfg); if (miss) throw new Error(miss);
   const c = makeClientFor(p, cfg);
-  const r = await withTimeout(c.list(), p === 'local' || p === 'llamacpp' ? 6000 : 15000, PROVIDERS[p].label);
+  const r = await withTimeout(c.list(), p === 'local' || p === 'local2' || p === 'llamacpp' ? 6000 : 15000, PROVIDERS[p].label);
   return { c, models: (r.models || []).map(m => m.name || m.model).filter(Boolean).sort() };
 }
 var activeProv = 'local'; let client = null, lastConnErr = null;
-const providerName = () => activeProv === 'local' ? `Ollama at ${S.host || DEFAULTS.host}` : PROVIDERS[activeProv]?.label || activeProv;
+const providerName = () => activeProv === 'local2' ? `the second Ollama at ${S.host2}` : activeProv === 'local' ? `Ollama at ${S.host || DEFAULTS.host}` : PROVIDERS[activeProv]?.label || activeProv;
 let models = [];
 const PREF_ORDER = [/gpt-oss.?120b/i, /gpt-oss/i, /qwen3/i, /kimi-k2/i, /llama-?3\.3|llama-?4/i, /deepseek/i, /glm-4/i, /mistral|devstral/i, /llama-?3\.[12]/i, /granite|qwen2\.5-coder/i];
 const pickModel = list => { for (const re of PREF_ORDER) { const m = list.find(x => re.test(x)); if (m) return m; } return list[0] || ''; };
@@ -192,6 +195,26 @@ const PROV_REST = {};
 const isQuotaErr = (e, msg) => (e?.status ?? e?.status_code) === 429 || /\b429\b|usage limit|quota|too many requests|limit (?:reached|exceeded)|rate.?limit/i.test(msg || String(e?.message || e || ''));
 function restProvider(p, ms = 30 * 60000) { PROV_REST[p] = Date.now() + ms; }
 const provResting = p => (PROV_REST[p] || 0) > Date.now();
+// fallback models, per provider: the one that couldn't answer rests, the next one on the list takes over
+const MODEL_REST = {};
+const modelResting = (p, m) => (MODEL_REST[p + '|' + m] || 0) > Date.now();
+function modelFailover(quota) {
+  const p = activeProv, from = S.model, list = (S.modelFallbacks?.[p] || []).filter(Boolean);
+  if (!list.length || !from) return '';
+  MODEL_REST[p + '|' + from] = Date.now() + (quota ? 30 : 5) * 60000;
+  const next = [S.modelBy?.[p], ...list].find(m => m && m !== from && !modelResting(p, m) && (!models.length || models.includes(m)));
+  if (!next) return '';
+  S.model = next; fillModelSelects();   // not saved: the preferred model stays the remembered one, and comes back
+  return next;
+}
+// before each prompt: the preferred model is back once its rest is over
+function restorePreferredModel() {
+  const want = S.modelBy?.[activeProv];
+  if (!want || S.model === want || running || modelResting(activeProv, want) || (models.length && !models.includes(want))) return;
+  if (!(S.modelFallbacks?.[activeProv] || []).includes(S.model)) return;   // only undo a fallback, never the person's own pick
+  S.model = want; fillModelSelects(); toast(`${esc(want)} has rested: switched back to it.`, 'ok');
+}
+Object.assign(window, { MODEL_REST, modelFailover, restorePreferredModel, readProvFields: () => readProvFields() });
 const providerChain = () => { const prim = S.provider || 'local'; return [prim, ...(Array.isArray(S.fallbacks) ? S.fallbacks : []).filter((p, i, a) => p !== prim && PROVIDERS[p] && a.indexOf(p) === i)]; };
 function activateProvider(p, res) {
   client = res.c; activeProv = p; models = res.models;
@@ -199,7 +222,7 @@ function activateProvider(p, res) {
   const want = S.modelBy[p] || (p === (S.provider || 'local') ? S.model : '');
   S.model = models.includes(want) ? want : pickModel(models);
   saveSettings(); fillModelSelects();
-  setOllamaChip('ok', activeProv === 'local' ? `${new URL(S.host || DEFAULTS.host).host}${client._lib ? '' : ' · fetch'}` : 'LINKED');
+  setOllamaChip('ok', activeProv === 'local2' ? `${new URL(S.host2).host} · 2nd` : activeProv === 'local' ? `${new URL(S.host || DEFAULTS.host).host}${client._lib ? '' : ' · fetch'}` : 'LINKED');
 }
 // try the main provider, then each fallback in order; `skip` = providers already tried in this run
 async function connect({ skip = null, quiet = false } = {}) {
@@ -222,6 +245,7 @@ async function connect({ skip = null, quiet = false } = {}) {
 async function failover(tried) { tried.add(activeProv); return (await connect({ skip: tried })) && !tried.has(activeProv); }
 // when running on a fallback, quietly check whether the main provider is back before each prompt
 async function maybeRestorePrimary() {
+  restorePreferredModel();
   const prim = S.provider || 'local';
   if (activeProv === prim || running || provResting(prim)) return;
   try { const res = await withTimeout(tryProvider(prim), 3000, PROVIDERS[prim].label); activateProvider(prim, res); renderEmpty(); toast(`${esc(PROVIDERS[prim].label)} is back: switched to it.`, 'ok'); } catch {}

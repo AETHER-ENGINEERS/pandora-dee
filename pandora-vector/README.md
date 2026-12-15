@@ -1,24 +1,24 @@
-# Jade Vector bridge
+# Pandora Dee Vector bridge
 
-Puts Jade on [Vector](https://vectorapp.io), the private messenger. Vector's protocol (encrypted DMs,
+Puts Pandora Dee on [Vector](https://vectorapp.io), the private messenger. Vector's protocol (encrypted DMs,
 Concord communities, Mini Apps over Iroh) runs in Vector's own **vector-agent**, an MCP server. This
 folder adds:
 
-- `patch_vector_agent.py`: adds the tools Jade needs to vector-agent: `send_message` (DMs and channels,
+- `patch_vector_agent.py`: adds the tools Pandora Dee needs to vector-agent: `send_message` (DMs and channels,
   threaded replies), `react`, `send_typing`, `edit_message`, `delete_message`, `send_file_bytes`,
   `download_attachment`, `get_new_events` (reactions, edits, deletes, invites).
-- `jade_vector_bridge.py`: runs vector-agent and serves it over HTTP with a bearer token, so the
+- `pandora_vector_bridge.py`: runs vector-agent and serves it over HTTP with a bearer token, so the
   Jade Vault app (phone or browser) can reach it. Standard-library Python only.
 - `setup.sh` (macOS, Linux) and a `Dockerfile` / `docker-compose.yml`.
 
-Jade's brain stays in the app: the bridge only carries messages. Keep the app running (Android:
+Pandora Dee's mind stays in the app: the bridge only carries messages. Keep the app running (Android:
 Config → Background mode) for her to answer; the bridge keeps the account online and queues what
 arrives in between.
 
 ```
  phone / browser                      computer that stays on
 ┌──────────────────┐   HTTP + token   ┌───────────────────────────────┐   Nostr relays,
-│ Jade Vault       │ ───────────────▶ │ jade_vector_bridge.py         │   Blossom, Iroh
+│ Jade Vault       │ ───────────────▶ │ pandora_vector_bridge.py         │   Blossom, Iroh
 │ (model, tools,   │ ◀─────────────── │   └─ vector-agent (MCP stdio) │ ◀────────────▶ Vector
 │  triggers, roles)│                  └───────────────────────────────┘
 └──────────────────┘
@@ -56,8 +56,8 @@ account, set `VECTOR_NSEC` in `docker-compose.yml` before the first start.
 
 ## The bot account
 
-On first start the bridge creates a fresh Vector identity for Jade and stores it in
-`~/.jade-vector/nsec` (`/data/nsec` in Docker, mode 600). Back that file up: whoever has it *is* Jade
+On first start the bridge creates a fresh Vector identity for Pandora Dee and stores it in
+`~/.jade-vector/nsec` (`/data/nsec` in Docker, mode 600). Back that file up: whoever has it *is* Pandora Dee
 on Vector. To use an account you made in the Vector app, put its `nsec1…` there (or set
 `VECTOR_NSEC`) before the first start. Never use your personal key.
 
@@ -89,5 +89,5 @@ internet: anyone with the token controls the bot.
 network; the repository's `tests/vector_test.mjs` drives the app through the real bridge with it.
 
 ```sh
-python3 jade_vector_bridge.py --agent "python3 test/fake_vector_agent.py" --host 127.0.0.1
+python3 pandora_vector_bridge.py --agent "python3 test/fake_vector_agent.py" --host 127.0.0.1
 ```

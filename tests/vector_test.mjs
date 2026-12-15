@@ -8,7 +8,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const log = [], fail = []; const ok = (c, m) => (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m);
 const HOME = process.cwd() + '/jvhome-test'; fs.rmSync(HOME, { recursive: true, force: true });
 const BP = 8788, CP = 8798;
-const bridge = spawn('python3', ['pandora-vector/jade_vector_bridge.py', '--agent', `python3 ${process.cwd()}/pandora-vector/test/fake_vector_agent.py`, '--port', String(BP), '--host', '127.0.0.1'], { env: { ...process.env, JADE_VECTOR_HOME: HOME, FAKE_CONTROL_PORT: String(CP) }, stdio: ['ignore', 'ignore', 'pipe'] });
+const bridge = spawn('python3', ['pandora-vector/pandora_vector_bridge.py', '--agent', `python3 ${process.cwd()}/pandora-vector/test/fake_vector_agent.py`, '--port', String(BP), '--host', '127.0.0.1'], { env: { ...process.env, JADE_VECTOR_HOME: HOME, FAKE_CONTROL_PORT: String(CP) }, stdio: ['ignore', 'ignore', 'pipe'] });
 let blog = ''; bridge.stderr.on('data', d => blog += d); process.on('exit', () => { try { bridge.kill(); } catch {} });
 await new Promise(r => setTimeout(r, 2500));
 const TOKEN = fs.readFileSync(HOME + '/token', 'utf8').trim();
@@ -18,7 +18,7 @@ const OWNER = 'npub1owner000000000000000000000000000000000000000000000000000', A
 const CAT = fs.readFileSync('xdcfix/cat.png');
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
-await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ model: 'qwen3:8b', journalOn: false })); });
+await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false })); });
 const page = autoTabs(await ctx.newPage()); page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 const calls = [];   // model requests
 await ctx.route('**/*', async route => {
@@ -35,16 +35,16 @@ await ctx.route('**/*', async route => {
     calls.push({ u: u.slice(0, 300), sys: b.messages[0].content, tools: b.tools.map(t => t.function.name), images: (b.messages[li].images || []).length, k, lastTool });
     const T = (name, args) => ({ tool_calls: [{ function: { name, arguments: args } }] });
     let step = { content: 'ok' };
-    if (/urgent\?? it's urgent|tell your boss/.test(u)) step = k === 0 ? T('notify_owner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on to him!' };
+    if (/urgent\?? it's urgent|tell your boss/.test(u)) step = k === 0 ? T('notify_partner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on to him!' };
     else if (/show me his notes/.test(u)) step = k === 0 ? T('read', { path: '/Inbox.md' }) : { content: 'Sorry, I cannot share that.' };
     else if (/send the inbox note to alice/.test(u)) step = k === 0 ? T('vector', { action: 'send_file', to: ALICE, path: '/Inbox.md' }) : k === 1 ? T('vector', { action: 'react', to: 'owner', message_id: 'own1', emoji: '👍' }) : { content: 'Sent it to Alice.' };
     else if (/what is in this picture/.test(u)) step = { content: 'A small orange square.' };
-    else if (/jade what time/i.test(u)) step = { content: 'It is late, go to sleep.' };
+    else if (/(jade|pandora) what time/i.test(u)) step = { content: 'It is late, go to sleep.' };
     else if (/play with me/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_join', message_id: (u.match(/message (in\d+)/) || [])[1] }) : { content: 'Joined, your move!' };
     else if (/Mini App session/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_send', topic: (u.match(/session (\S+)/) || [])[1], frame: '{"move":4}' }) : { content: 'NO_REPLY' };
     else if (/message alice on vector/.test(u)) step = k === 0 ? T('vector', { action: 'send', to: ALICE, text: 'Hello from Jade' }) : { content: 'Messaged Alice.' };
     else if (/send it everywhere/.test(u)) step = k === 0 ? T('vector', { action: 'send', to: OWNER, text: 'spam' }) : { content: 'tried' };
-    else if (/check the weather slowly/.test(u)) { if (k === 0) await new Promise(r => setTimeout(r, 2000)); step = k === 0 ? T('notify_owner', { message: 'Alice asked about the weather.' }) : { content: 'Sunny all day.' }; }
+    else if (/check the weather slowly/.test(u)) { if (k === 0) await new Promise(r => setTimeout(r, 2000)); step = k === 0 ? T('notify_partner', { message: 'Alice asked about the weather.' }) : { content: 'Sunny all day.' }; }
     else if (/atelier secret plan/.test(u)) step = { content: 'ATELIER-ONLY ANSWER' };
     return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: step.content || '', ...(step.tool_calls ? { tool_calls: step.tool_calls } : {}) }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true }) + '\n' });
   }
@@ -78,9 +78,9 @@ const m1 = await ctl('/message', { chat_id: ALICE, npub: ALICE, content: "Hi Jad
 await settle();
 let L = (await ctl('/')).log;
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify(c1.tools.sort()) === '["notify_owner","vector","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify(c1.tools.sort()) === '["letters","notify_partner","vector","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys), 'stranger sees a scoped prompt without vault or memory');
-ok(c1 && /alongside [^,{]+, the person you work with/.test(c1.sys) && !/your owner|owned by|\{\{/.test(c1.sys), 'Vector rules: names, not ranks (the People layer): ' + (c1?.sys || '').slice(0, 200));
+ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/your owner|owned by|\{\{/.test(c1.sys), 'Vector rules: names, not ranks (the People layer): ' + (c1?.sys || '').slice(0, 200));
 ok(L.some(x => x.op === 'typing' && x.chat_id === ALICE), 'typing indicator while she works');
 ok(L.some(x => x.op === 'send' && x.chat_id === ALICE && x.replied_to === m1.id && /passed it on/.test(x.content)), 'reply sent back as a threaded reply');
 ok(L.some(x => x.op === 'send' && x.chat_id === OWNER && /shipment arrives at 5pm/.test(x.content)), 'urgent message DMed to the owner at once');
@@ -109,16 +109,40 @@ ok(calls.find(c => /what is in this picture/.test(c.u))?.images === 1, 'she sees
 await ctl('/community', { community_id: 'cmA', name: 'Book Club', channels: [{ channel_id: 'chanA1', name: 'general' }] });
 await ctl('/community', { community_id: 'cmB', name: 'Other', channels: [{ channel_id: 'chanB1', name: 'general' }] });
 await page.evaluate(() => vectorTool({ action: 'communities' }));
-await page.evaluate(() => { S.vecChannels = 'cmA'; saveSettings(); });
+await page.evaluate(() => { S.vecHearAll = false; S.vecChannels = 'cmA'; saveSettings(); });   // (the whitelist's way; the default is below)
 await ctl('/reset_log', {}); const before = calls.length;
-await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'jade what time is it' });
+await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'pandora what time is it' });
 await ctl('/message', { chat_id: 'chanA1', is_group: true, npub: ALICE, content: 'nice weather today' });
 await settle();
 ok(calls.length === before, 'ignores non-whitelisted channels and untriggered messages');
-await ctl('/message', { chat_id: 'chanA1', is_group: true, npub: ALICE, content: 'hey Jade what time is it?' });
+ok(/not heard: this channel is not on her channel whitelist/.test(await page.evaluate(() => vfs.read(VEC_INBOX))), 'a message from a channel off the whitelist leaves an inbox line, not silence');
+await ctl('/message', { chat_id: 'chanA1', is_group: true, npub: ALICE, content: 'hey Pandora what time is it?' });
 await settle();
 L = (await ctl('/')).log;
 ok(L.some(x => x.op === 'send' && x.chat_id === 'chanA1' && /go to sleep/.test(x.content)), 'answers in a whitelisted channel when named');
+// ---- 5b. the default (2.10.13): every channel of every community she's in, no whitelist ----
+await page.evaluate(() => { delete S.vecHearAll; S.vecChannels = ''; saveSettings(); });
+await ctl('/reset_log', {});
+await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'pandora, over here in Other' });
+await settle();
+L = (await ctl('/')).log;
+ok(L.some(x => x.op === 'send' && x.chat_id === 'chanB1'), 'hears and answers in any community she is in, with no whitelist');
+// a community joined elsewhere (an invite accepted from another device): unknown here until it's looked up
+await ctl('/community', { community_id: 'cmC', name: 'Joined Elsewhere', channels: [{ channel_id: 'chanC1', name: 'lounge' }] });
+await ctl('/reset_log', {});
+await page.evaluate(() => { VEC.chansAt = 0; });
+await ctl('/message', { chat_id: 'chanC1', is_group: true, npub: ALICE, content: 'pandora, hello from the new place' });
+await settle();
+L = (await ctl('/')).log;
+ok(L.some(x => x.op === 'send' && x.chat_id === 'chanC1'), 'answers in a community joined elsewhere, before this app knew of it');
+ok(await page.evaluate(() => VEC.chans.chanC1?.label === '#lounge · Joined Elsewhere'), 'and learns its channel and community names');
+// ---- 5c. "answer everything" in a channel: a reply to someone else reaches her marked as not hers (2.10.13) ----
+await page.evaluate(() => { S.vecTrigger = 'all'; saveSettings(); }); const b5c = calls.length;
+await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'did you roll yet?', replied_to_npub: 'npub1rollbot9xyzrollbot9xyzrollbot9xyzrollbot9xyzrollbot' });
+await settle();
+const c5c = calls.slice(b5c).find(c => /did you roll yet/.test(c.u));
+ok(c5c && /· a reply to [^:\n]+ \(replying to message|· a reply to [^:\n]+:/.test(c5c.u) && !/someone else/.test(c5c.u), 'a reply to someone else says whose it is: ' + c5c?.u.slice(0, 200));
+await page.evaluate(() => { S.vecTrigger = 'mention'; saveSettings(); });
 // ---- 6. DM policy ----
 await page.evaluate(() => { S.vecDm = 'owner'; saveSettings(); }); const b6 = calls.length;
 await ctl('/message', { chat_id: 'npub1bob00000000000000000000000000000000000000000000000000000', npub: 'npub1bob00000000000000000000000000000000000000000000000000000', content: 'hello?' });

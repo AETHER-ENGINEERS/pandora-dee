@@ -1,11 +1,11 @@
 /* =====================================================================
    STEERING + SKILLS
    /Pandora/SOUL.md     who Pandora is: persona, voice, values (added to every prompt)
-   /AGENTS.md        the user's standing instructions (also /Pandora/AGENTS.md)
+   /AGENTS.md        {{PARTNER_NAME}}'s standing instructions (also /Pandora/AGENTS.md)
    /Pandora/SYSTEM.md   optional: replaces Pandora's base intro + guidelines
    /Pandora/skills/<name>/SKILL.md   pi-style skills: frontmatter name + description,
                      listed in the prompt; loaded on demand with the skill tool
-                     or by the user with /skill:name
+                     or by {{PARTNER_NAME}} with /skill:name
    HTML comments (<!-- -->) in these files are notes for you and never reach the model.
    ===================================================================== */
 const SOUL_PATH = '/Pandora/SOUL.md', AGENTS_PATH = '/AGENTS.md', SYSTEM_PATH = '/Pandora/SYSTEM.md', SKILLS_DIR = '/Pandora/skills';
@@ -26,7 +26,7 @@ const STEER_SEED = {
 `,
   [`${SKILLS_DIR}/daily-review/SKILL.md`]: `---
 name: daily-review
-description: Run the user's daily review. Use when they ask for a daily review, a plan for today, or "what's on my plate".
+description: Run {{PARTNER_NAME}}'s daily review. Use when they ask for a daily review, a plan for today, or "what's on my plate".
 ---
 # Daily review
 
@@ -40,15 +40,15 @@ description: Run the user's daily review. Use when they ask for a daily review, 
 `,
   [`${SKILLS_DIR}/atomic-notes/SKILL.md`]: `---
 name: atomic-notes
-description: Split a long or messy note into small single-idea notes linked together (Zettelkasten style). Use when the user asks to break up, atomise, split or refactor a note.
+description: Split a long or messy note into small single-idea notes linked together (Zettelkasten style). Use when {{PARTNER_NAME}} asks to break up, atomise, split or refactor a note.
 ---
 # Atomic notes
 
-1. read the note. List its distinct ideas, one line each, and show the list to the user first if
+1. read the note. List its distinct ideas, one line each, and show the list to {{PARTNER_NAME}} first if
    there are more than 8.
 2. For each idea, notes_search for an existing note on it. Edit that note if one exists; otherwise
    write a new note named after the idea (Title Case) with:
-   - "# Title", 2 to 6 sentences or bullets in the user's own words,
+   - "# Title", 2 to 6 sentences or bullets in {{PARTNER_NAME}}'s own words,
    - a "Related:" line linking the sibling ideas and the original note.
 3. Replace the moved text in the original note with a bulleted list of [[links]] to the new notes,
    keeping any text that did not move. Never drop content.
@@ -56,7 +56,7 @@ description: Split a long or messy note into small single-idea notes linked toge
 `,
   [`${SKILLS_DIR}/literature-note/SKILL.md`]: `---
 name: literature-note
-description: Turn a web page, article or paper into a literature note with summary, key ideas, quotes and source. Use when the user shares a URL or asks to make notes on an article.
+description: Turn a web page, article or paper into a literature note with summary, key ideas, quotes and source. Use when {{PARTNER_NAME}} shares a URL or asks to make notes on an article.
 ---
 # Literature note
 
@@ -76,13 +76,13 @@ description: Turn a web page, article or paper into a literature note with summa
    ## Quotes
    > at most 3 short quotes, exactly as written
    ## My thoughts
-   (leave empty for the user)
+   (leave empty for {{PARTNER_NAME}})
    #source
 4. Add "- [[<Short Title>]]" to /Inbox.md and open_note the new note.
 `,
   [`${SKILLS_DIR}/math-notes/SKILL.md`]: `---
 name: math-notes
-description: Write or tidy math, physics or statistics notes with LaTeX formulas. Use for equations, proofs, derivations, formula sheets or when the user asks for LaTeX.
+description: Write or tidy math, physics or statistics notes with LaTeX formulas. Use for equations, proofs, derivations, formula sheets or when {{PARTNER_NAME}} asks for LaTeX.
 ---
 # Math notes
 
@@ -98,14 +98,14 @@ The vault renders LaTeX with KaTeX.
 `,
   [`${SKILLS_DIR}/skill-creator/SKILL.md`]: `---
 name: skill-creator
-description: Create or improve one of Pandora's skills. Use when the user asks for a new skill, workflow, routine or recipe that Pandora should follow, or wants to change an existing skill.
+description: Create or improve one of Pandora's skills. Use when {{PARTNER_NAME}} asks for a new skill, workflow, routine or recipe that Pandora should follow, or wants to change an existing skill.
 ---
 # Skill creator
 
 A skill is a folder /Pandora/skills/<kebab-case-name>/ containing SKILL.md, plus optional extra files
 (templates, examples) that SKILL.md refers to by relative path.
 
-1. Ask what the skill should do and when it should trigger, unless the user already said.
+1. Ask what the skill should do and when it should trigger, unless {{PARTNER_NAME}} already said.
 2. notes_search or ls /Pandora/skills so you do not duplicate an existing skill; edit it instead if it is close.
 3. Write /Pandora/skills/<name>/SKILL.md:
    ---
@@ -116,7 +116,7 @@ A skill is a folder /Pandora/skills/<kebab-case-name>/ containing SKILL.md, plus
    Numbered, concrete steps using your real tools (read, write, edit, bash, notes_search, web_fetch,
    memory, schedule...). Name exact paths and note formats.
 4. The description decides when the skill is used, so make it specific.
-5. Tell the user they can run it any time with /skill:<name>.
+5. Tell {{PARTNER_NAME}} they can run it any time with /skill:<name>.
 `,
 };
 function stripComments(t) { return String(t).replace(/<!--[\s\S]*?-->/g, '').replace(/\n{3,}/g, '\n\n').trim(); }
@@ -147,7 +147,7 @@ function findSkill(name) {
   return all.find(s => s.name.toLowerCase() === n) || all.find(s => k(s.name) === k(n)) || all.find(s => vfs.base(s.dir).toLowerCase() === n) || null;
 }
 function steering() {
-  const sys = vfs.isFile(SYSTEM_PATH) ? stripComments(parseFront(vfs.read(SYSTEM_PATH)).body) : '';
+  const sys = vfs.isFile(SYSTEM_PATH) ? clip(stripComments(parseFront(vfs.read(SYSTEM_PATH)).body), 24000, 'of SYSTEM.md left out: keep it shorter') : '';
   const raw = vfs.isFile(SOUL_PATH) ? vfs.read(SOUL_PATH) : '';
   const own = !!raw.trim();   // any persona leads, the stock Pandora Dee one too; the plain keeper intro is for no SOUL at all
   const name = own ? ((parseFront(raw).meta || {}).name || '').toString().trim() : '';
@@ -157,7 +157,7 @@ function steeringContext(st) {
   let out = '';
   if (st.soul) out += `\n\nYour persona (from /Pandora/SOUL.md; this is who you are, keep this voice in chat):\n${st.soul}`;
   for (const a of st.agents) out += `\n\nStanding instructions (${a.p}; always follow them):\n${a.t}`;
-  if (st.skills.length) out += `\n\nSkills (instruction packs in ${SKILLS_DIR}). When a request matches a skill's description, FIRST call the skill tool with its name, then follow the instructions it returns step by step:\n${st.skills.map(s => `- ${s.name}: ${s.description}`).join('\n')}\nTo create a skill, write ${SKILLS_DIR}/<kebab-name>/SKILL.md beginning with frontmatter ("---", "name: …", "description: … Use when …", "---") followed by numbered steps.`;
+  if (st.skills.length) out += `\n\nSkills (instruction packs in ${SKILLS_DIR}). When a request matches a skill's description, FIRST call the skill tool with its name, then follow the instructions it returns step by step:\n${skillLines(st.skills)}\nTo create a skill, write ${SKILLS_DIR}/<kebab-name>/SKILL.md beginning with frontmatter ("---", "name: …", "description: … Use when …", "---") followed by numbered steps.`;
   return out;
 }
 function skillTool(args) {
@@ -174,7 +174,7 @@ function expandSkillCommand(text) {
   const s = findSkill(m[1]);
   if (!s) { toast(`No skill called “${esc(m[1])}”. Skills: ${esc(listSkills().map(x => x.name).join(', ') || 'none')}`, 'err'); return null; }
   const { body } = parseFront(vfs.read(s.path));
-  return `Use the "${s.name}" skill for this request. Its instructions (from ${s.path}):\n\n<skill name="${s.name}">\n${stripComments(body)}\n</skill>\n\n${m[2].trim() || '(The user gave no extra input: start the skill.)'}`;
+  return `Use the "${s.name}" skill for this request. Its instructions (from ${s.path}):\n\n<skill name="${s.name}">\n${stripComments(body)}\n</skill>\n\n${m[2].trim() || '({{PARTNER_NAME}} gave no extra input: start the skill.)'}`;
 }
 
 /* ---------- settings UI for steering + skills ---------- */
@@ -199,10 +199,13 @@ async function resendFrom(i, text) {
   if (running) return toast('The agent is still working. Abort it first.', 'err');
   if (!S.model) return toast('Pick a model first (Config → Ollama link).', 'err');
   let content = text; if (/^\/skill:/i.test(text)) { content = expandSkillCommand(text); if (!content) return; }
+  const oldMsg = cur.messages[i];
   cur.messages = cur.messages.slice(0, i);
   const mk = ls.get('journaled', {}); if ((mk[cur.id] || 0) > i) { mk[cur.id] = i; ls.set('journaled', mk); }
   if (i === 0 && !cur._named) cur.title = text.slice(0, 60);
-  cur.messages.push(content === text ? { role: 'user', content } : { role: 'user', content, display: text });
+  const nm = { role: 'user', content: content + (oldMsg?._attBlock || ''), ts: Date.now() }; if (nm.content !== text) nm.display = text;
+  for (const k of ['attachments', 'images', '_attBlock']) if (oldMsg?.[k]) nm[k] = oldMsg[k];
+  cur.messages.push(nm);
   saveSession(); renderChat(); try { renderSessions(); } catch {}
   await agentLoop();
 }
@@ -223,7 +226,7 @@ chatEl.addEventListener('click', e => {
 });
 
 /* ---------- "/" suggestions above the composer ---------- */
-const SLASH_CMDS = [['/new', 'new chat'], ['/compact', 'summarise old turns'], ['/remember ', 'save a memory'], ['/memory', 'open memory'], ['/journal', 'write this chat into the quest log'], ['/skills', 'list skills'], ['/rename ', 'rename chat'], ['/copy', 'copy as Markdown'], ['/schedule', 'scheduled prompts'], ['/voice', 'toggle speech'], ['/model ', 'switch model'], ['/clear', 'clear messages'], ['/config', 'settings'], ['/help', 'all commands']];
+const SLASH_CMDS = [['/new', 'new branch'], ['/mcp', 'MCP servers'], ['/heartbeat', 'run the heartbeat now'], ['/compact', 'summarise old turns'], ['/context', 'what fills the context'], ['/inbox', 'messages people left for you'], ['/vector', 'Vector messenger settings'], ['/discord', 'Discord bot settings'], ['/trajectories', 'fine-tuning log'], ['/trajectories export', 'export the log as JSONL'], ['/remember ', 'save a memory'], ['/memory', 'open memory'], ['/journal', 'write this chat into the quest log'], ['/skills', 'list skills'], ['/rename ', 'rename chat'], ['/copy', 'copy as Markdown'], ['/schedule', 'scheduled prompts'], ['/voice', 'toggle speech'], ['/model ', 'switch model'], ['/clear', 'clear messages'], ['/config', 'settings'], ['/help', 'all commands']];
 function updateSlashSuggest() {
   const box = $('#slashSuggest'); const v = input.value;
   if (!/^\/\S*$/.test(v)) { box.hidden = true; return; }

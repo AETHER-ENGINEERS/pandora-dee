@@ -57,7 +57,7 @@ class VFS {
     if (p === '~') p = '/'; else if (p.startsWith('~/')) p = '/' + p.slice(2);
     const parts = (p.startsWith('/') ? p : cwd + '/' + p).split('/'); const out = [];
     for (const s of parts) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); }
-    return '/' + out.join('/');
+    return pandoraPath('/' + out.join('/'));
   }
   parent(p) { if (p === '/') return '/'; const i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); }
   base(p) { return p === '/' ? '/' : p.slice(p.lastIndexOf('/') + 1); }

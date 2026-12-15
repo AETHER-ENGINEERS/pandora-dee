@@ -16,7 +16,7 @@ function chResolve(ref) {
 }
 const chCap = (t, n) => { t = String(t ?? ''); return t.length > n ? t.slice(0, n) + `…(${t.length - n} more characters)` : t; };
 function chEntry(m, i) {
-  const e = { i, ts: m.ts ? new Date(m.ts).toISOString() : null, sender: m.role === 'user' ? 'User' : m.role === 'assistant' ? 'Pandora' : m.role, role: m.role, text: chCap(m.role === 'user' && m.display ? m.display : m.content, CH_TEXT_CAP) };
+  const e = { i, ts: m.ts ? new Date(m.ts).toISOString() : null, sender: m.role === 'user' ? (typeof speakerOf === 'function' ? (typeof relFill === 'function' ? relFill(speakerOf(m)) : speakerOf(m)) : 'someone') : m.role === 'assistant' ? 'Pandora Dee (me)' : m.role, role: m.role, text: chCap(m.role === 'user' && m.display ? m.display : m.content, CH_TEXT_CAP) };
   if (m.tool_calls?.length) e.tool_calls = m.tool_calls.map(t => ({ name: t.function?.name, arguments: t.function?.arguments }));
   if (m.tool_name) e.tool_name = m.tool_name;
   if (m._error) e.error = String(m._error);
@@ -90,6 +90,8 @@ async function chatHistoryTool(args) {
     const id = chResolve(args.session || 'current'); const sess = await chLoad(id); if (!sess) throw new Error('that chat is gone');
     const msgs = sess.messages || []; const n = msgs.length;
     let from = args.from != null ? +args.from : Math.max(0, n - 30), to = args.to != null ? +args.to : n - 1;
+    // since: everything from that moment on ("what happened while I was away"), as far as fits
+    if (args.since && args.from == null) { const t = Date.parse(/T|:/.test(String(args.since)) ? args.since : args.since + 'T00:00:00'); if (Number.isFinite(t)) { const k = msgs.findIndex(m => (m.ts || 0) >= t); from = k < 0 ? n : k; to = n - 1; } }
     from = Math.max(0, Math.min(n, from)); to = Math.max(from, Math.min(n - 1, to));
     const roles = args.role ? new Set(String(args.role).split(/\s*,\s*/)) : null;
     let rows = []; for (let i = from; i <= to; i++) { const m = msgs[i]; if (!m || m.role === 'compaction') continue; if (roles && !roles.has(m.role)) continue; if (args.tools === false && m.role === 'tool') continue; rows.push(chEntry(m, i)); }
@@ -115,6 +117,6 @@ async function chatHistoryTool(args) {
 WORLD_TOOL_DEFS.push({
   name: 'chat_history',
   description: 'Raw past conversations (not the journal summaries). list: chats. read: one chat\'s original messages as JSON (timestamp, sender, raw text, tool calls and results). search: keywords + meaning across all chats; then read around a hit. Use when the journal or memory lacks a detail.',
-  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'read', 'search', 'index'] }, query: { type: 'string' }, session: { type: 'string', description: 'chat id, title (part) or "current"' }, from: { type: 'number', description: 'read: first message number (default last 30)' }, to: { type: 'number' }, role: { type: 'string', description: 'read: e.g. "user,assistant"' }, tools: { type: 'boolean', description: 'read: false omits tool results' }, since: { type: 'string', description: 'YYYY-MM-DD' }, k: { type: 'number' }, mode: { type: 'string', enum: ['hybrid', 'keyword', 'semantic'] }, limit: { type: 'number' } }, required: ['action'] },
+  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'read', 'search', 'index'] }, query: { type: 'string' }, session: { type: 'string', description: 'chat id, title (part) or "current"' }, from: { type: 'number', description: 'read: first message number (default last 30)' }, to: { type: 'number' }, role: { type: 'string', description: 'read: e.g. "user,assistant"' }, tools: { type: 'boolean', description: 'read: false omits tool results' }, since: { type: 'string', description: 'list/search: YYYY-MM-DD. read: a date or date-time; everything in that branch from then on (what happened while you were away)' }, k: { type: 'number' }, mode: { type: 'string', enum: ['hybrid', 'keyword', 'semantic'] }, limit: { type: 'number' } }, required: ['action'] },
 });
 Object.assign(window, { chatHistoryTool, chChunks, chIndexSync, chEntry });

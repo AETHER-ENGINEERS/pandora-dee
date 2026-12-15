@@ -6,7 +6,7 @@
    ===================================================================== */
 // is message i the last assistant message of its turn?
 function replyTurnEnd(msgs, i) { for (let j = i + 1; j < msgs.length; j++) { if (msgs[j].role === 'tool') continue; return msgs[j].role !== 'assistant'; } return true; }
-// the turn around assistant message m: [index of the user message that started it, index of its last message]
+// the turn around assistant message m: [index of {{PARTNER_NAME}} message that started it, index of its last message]
 function replyTurn(m) {
   const msgs = cur?.messages || []; const k = msgs.indexOf(m); if (k < 0) return null;
   let u = k; while (u >= 0 && msgs[u].role !== 'user') u--;

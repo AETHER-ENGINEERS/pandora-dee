@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test double for Vector's vector-agent (patched for Jade): the same MCP tools over stdio, with an
+"""Test double for Vector's vector-agent (patched for Pandora Dee): the same MCP tools over stdio, with an
 in-memory network. A control port (FAKE_CONTROL_PORT) lets tests inject incoming messages, events
 and Mini App frames, and read back what the bot did."""
 import base64, http.server, json, os, socketserver, sys, threading, time

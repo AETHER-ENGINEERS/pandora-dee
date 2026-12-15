@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Jade's HTTP API: a tiny GET-only server, JSON in (query string) and JSON out.
+ * Pandora Dee's HTTP API: a tiny GET-only server, JSON in (query string) and JSON out.
  *
  *   GET /v1/health                       public: {"ok":true,"app":"jade-vault","api":1}
  *   GET /v1/status | /v1/chat | /v1/history | /v1/chats | /v1/rituals | /v1/ritual   need the token
@@ -249,7 +249,7 @@ public class ApiServer {
 
     private Res route(Req r) {
         if ("OPTIONS".equals(r.method)) return new Res(204, "");
-        if (!"GET".equals(r.method)) return Res.err(405, "method_not_allowed", "Jade's API only accepts GET requests");
+        if (!"GET".equals(r.method)) return Res.err(405, "method_not_allowed", "Pandora Dee's API only accepts GET requests");
         String p = r.path.length() > 1 && r.path.endsWith("/") ? r.path.substring(0, r.path.length() - 1) : r.path;
         if (p.equals("/v1/health") || p.equals("/") || p.equals("/v1"))
             return new Res(200, "{\"ok\":true,\"app\":\"jade-vault\",\"api\":" + API + ",\"auth\":\"Authorization: Bearer <token> or ?token=<token>\","
@@ -277,7 +277,7 @@ public class ApiServer {
                     + "else{NetrunnerAndroid.apiResult(id,503,'{\"ok\":false,\"error\":{\"code\":\"not_ready\",\"message\":\"the app page is still loading\"}}');}})()";
             host.js(code);
             if (!pend.done.await(wait, TimeUnit.SECONDS))
-                return Res.err(504, "timeout", "Jade was still working after " + wait + " s. She keeps going in the app; read the result later with /v1/history");
+                return Res.err(504, "timeout", "Pandora was still working after " + wait + " s. She keeps going in the app; read the result later with /v1/history");
             return new Res(pend.status, pend.body);
         } catch (InterruptedException e) {
             return Res.err(503, "stopped", "the API server was stopped");

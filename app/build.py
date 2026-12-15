@@ -8,13 +8,16 @@ lines of exact-match edits applied at build time, so the source didn't read like
 Fae's modularity brief, 2026-12-10: "files created for an agent ought to be files the agent can easily parse").
 Those edits are folded in now; the old layers are in git history (before 2.10.13).
 
-  app/page/page.html     the page: markup, styles, and markers for everything below
-  app/core/NN-*.js       the app's core script, in order, one leaf per section (see app/core/INDEX.md)
+  app/page/page.html     the page's frame: head, payloads, and markers for everything below
+  app/page/css, html     the page's styles and markup, in parts
+  app/core/NNx-*.js      the app's core script, in order, one leaf per feature (see app/core/INDEX.md)
   app/modules/*.js       features, each put in where the core marks it
+  app/modules/NAME/*.js  the parts of a bigger module, listed in order by app/modules/NAME.js
   app/page/assets/*.txt  big one-line payloads from the original page (Live2D model, busybox, PixiJS)
 
 Markers, each replaced by the build:
-  /*@@leaf core/X.js@@*/  (on a line of its own)  the leaf, in place of the whole line
+  /*@@leaf PATH@@*/       (on a line of its own)  the file app/PATH, in place of the whole line: the core's leaves,
+                          the page's styles and markup, a module's parts
   /*@@include PATH@@*/    the file app/PATH, as it is (markers inside it are filled too)
   /*@@json PATH@@*/       the file app/PATH as a JSON string (node_prelude.js runs in a worker)
   /*@@gen NAME@@*/        made here from vendor files, node_modules or dist (see GEN below)
@@ -62,7 +65,7 @@ GEN = {
 
 MARK = re.compile(r'/\*@@(leaf|include|json|gen) ([\w./-]+)@@\*/')
 def fill(text, depth=0):
-    if depth > 4: sys.exit('markers nested too deep')
+    if depth > 6: sys.exit('markers nested too deep')
     def one(m):
         kind, arg = m.group(1), m.group(2)
         if kind == 'gen':

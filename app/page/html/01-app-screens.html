@@ -1,0 +1,238 @@
+<div id="app">
+  <header class="m-top">
+    <button class="icon-btn cut cut-sm" id="btnDrawer" aria-label="Chats and status"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <button class="m-brand" id="btnBrand" aria-label="Open chats and model picker">
+      <span class="logo glitch" id="logo" data-text="PANDORA DEE">PANDORA DEE</span>
+      <span class="m-model"><span class="dot" id="hdrDot"></span><span id="hdrModel">no model</span></span>
+    </button>
+    <button class="icon-btn cut cut-sm" id="btnNewTop" aria-label="New branch"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon-btn cut cut-sm" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
+  </header>
+
+  <main class="m-screens">
+    <!-- CHAT -->
+    <section class="m-screen" data-panel="chat">
+      <div class="jade-stage" id="jadeStage">
+        <div class="jade-label"><span class="dot busy" id="jadeDot"></span><button type="button" class="jade-theme-label" id="btnTheme" aria-label="Choose Pandora's gemstone theme" title="Choose Pandora's gemstone colors">Jade</button><span class="jade-mood" id="jadeMood">booting</span></div>
+        <div class="jade-ctrls">
+          <button class="btn btn-ghost" id="btnVoice" aria-pressed="false" title="Read replies aloud">Voice</button>
+          <button class="btn btn-ghost hide-compact" id="btnFrame" title="Switch between portrait and full body">Full</button>
+          <button class="btn btn-ghost" id="btnCompact" title="Shrink the avatar">Shrink</button>
+          <button class="btn btn-ghost hide-compact" id="btnHideJade" title="Hide the avatar">Hide</button>
+        </div>
+        <div class="jade-status" id="jadeStatus">waking her up…</div>
+        <div class="jade-bubble" id="jadeBubble" hidden></div>
+      </div>
+      <div class="chat-bar">
+        <button class="chat-title" id="chatTitle" title="Rename this branch">New session</button>
+        <input id="chatTitleInput" class="field chat-title-input" aria-label="Chat title" hidden>
+        <span class="hud" id="chatMeta"></span>
+        <span class="flex-1"></span>
+        <button class="btn btn-ghost" id="btnShowJade" hidden>Pandora</button>
+        <button class="btn btn-ghost" id="btnCompactChat" title="Summarise older turns to free up context">Compact</button>
+        <button class="btn btn-ghost" id="btnCopyChat" title="Copy this branch as Markdown">Copy</button>
+        <button class="btn btn-ghost" id="btnDelChat" title="Delete this branch">Delete</button>
+      </div>
+      <div id="chat" class="flex-1 overflow-y-auto min-h-0 flex flex-col"></div>
+      <div id="chatPeek" class="flex-1 overflow-y-auto min-h-0 flex flex-col" hidden></div>
+      <div class="composer-wrap">
+        <div id="queueNote" class="hint mb-1" hidden></div>
+        <div class="link-suggest slash-suggest" id="slashSuggest" hidden></div>
+        <div class="attach-bar" id="attachBar" hidden></div>
+        <div class="frame cut cut-sm composer">
+          <div class="inner flex">
+            <button type="button" class="icon-btn attach-btn" id="btnAttach" aria-label="Attach files"><svg viewBox="0 0 24 24"><path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1L13 4.3a3.3 3.3 0 014.7 4.7l-8.3 8.3a1.7 1.7 0 01-2.4-2.4l7.6-7.6"/></svg></button>
+            <input type="file" id="attachInput" multiple hidden>
+            <label for="input" class="sr-only">Message</label>
+            <textarea id="input" rows="1" class="flex-1 min-w-0" enterkeyhint="enter" placeholder="Message the agent…  (/help for commands)"></textarea>
+            <button type="button" class="btn btn-red cut cut-sm" id="btnAbort" hidden title="Stop the current turn" aria-label="Abort: stop the current turn">Abort</button>
+            <button class="btn btn-solid cut cut-sm" id="btnSend">Send</button>
+          </div>
+        </div>
+        <div class="flex items-center flex-wrap hud" id="hud">
+          <span>CTX <b id="hudCtx">0</b></span><span><b id="hudTps">—</b></span><span>TURN <b id="hudTurn">0</b></span><span class="flex-1"></span><span id="hudState">IDLE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHELL -->
+    <section class="m-screen" data-panel="term" hidden>
+      <div class="m-sub"><div class="pane-h">BusyBox shell</div><button class="btn btn-ghost" id="btnTermClear">Clear</button></div>
+      <div id="term" class="flex-1 min-h-0" style="background:rgba(3,7,6,.85)"></div>
+      <div class="qk" id="quickKeys" aria-label="Shell keys">
+        <button data-k="hist-up" aria-label="Previous command">↑</button><button data-k="hist-down" aria-label="Next command">↓</button>
+        <button data-k="tab" aria-label="Complete file name">Tab</button><button data-k="ctrlc" aria-label="Stop the running command">^C</button>
+        <button data-t="|">|</button><button data-t="/">/</button><button data-t="-">-</button><button data-t="&gt;">&gt;</button><button data-t="&amp;&amp; ">&amp;&amp;</button>
+        <button data-t="~/">~/</button><button data-t="*">*</button><button data-t='"'>"</button>
+        <button data-c="python --version">py</button><button data-c="sqlite3 --version">sql</button><button data-c="ls -la">ls</button><button data-c="tree">tree</button><button data-c="tags">tags</button><button data-c="links">links</button><button data-c="help">help</button>
+      </div>
+      <form class="term-bar" id="termForm">
+        <span class="prompt" aria-hidden="true">$</span>
+        <label for="termCmd" class="sr-only">Shell command</label>
+        <input id="termCmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="type a command">
+        <button class="btn btn-solid cut cut-sm" type="submit">Run</button>
+      </form>
+    </section>
+
+    <!-- NOTES (vault) -->
+    <section class="m-screen" data-panel="files" hidden>
+      <div class="m-sub">
+        <div class="pane-h">Atelier</div>
+        <button class="btn btn-ghost" id="btnToday" title="Today's chronicle">Today</button>
+        <button class="btn btn-ghost" id="btnGraph" title="Graph view">Graph</button>
+        <button class="btn btn-solid cut cut-sm" id="btnNewFile" title="New leaf">+ Leaf</button>
+      </div>
+      <div class="vault-search">
+        <label for="noteSearch" class="sr-only">Search leaves</label>
+        <input id="noteSearch" type="text" class="field" placeholder="Search leaves or #sigil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <button class="icon-btn" id="btnSearchClear" aria-label="Clear search" hidden style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="tag-bar" id="tagBar" hidden></div>
+      <div id="newEntry" class="px-3 py-2" hidden><input id="newEntryInput" class="field" placeholder="leaf name" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>
+      <div id="searchRes" class="flex-1 overflow-y-auto min-h-0" hidden></div>
+      <div id="tree" class="flex-1 overflow-y-auto min-h-0 py-1" tabindex="-1"></div>
+      <div class="m-sub" id="leavesFoot" style="border-top:1px solid var(--line);border-bottom:0">
+        <div class="hud flex-1 min-w-0 truncate" id="fsStats">—</div>
+        <button class="btn btn-ghost" id="btnNewDir" title="New workshop">+ Workshop</button>
+        <button class="btn btn-ghost" id="btnTidy" title="Remove every empty workshop">Tidy</button>
+        <label class="btn btn-ghost" title="Import leaves: markdown or text, or notes from Google Keep (Takeout .zip), Samsung Notes (Word, PDF, text) and Apple Notes (iCloud .zip, PDF), and HTML" for="upload">Import</label>
+        <input type="file" id="upload" multiple accept=".md,.markdown,.txt,.zip,.json,.html,.htm,.docx,.pdf,.sdocx,text/markdown,text/plain,text/html,application/zip,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      </div>
+    </section>
+
+    <!-- NOTE: edit / read / split -->
+    <section class="m-screen" data-panel="file" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnFileBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="flex-1 min-w-0 leading-tight"><div class="disp text-yl font-bold text-[15px] truncate" id="filePath">No leaf open</div><div class="mono text-[10px] text-dim truncate" id="fileDir"></div></div>
+        <span class="save-state mono" id="saveState" aria-live="polite"></span>
+        <div class="seg" id="modeSeg" role="group" aria-label="View mode">
+          <button data-mode="edit" aria-pressed="false">Edit</button><button data-mode="split" aria-pressed="false">Split</button><button data-mode="read" aria-pressed="true">Read</button>
+        </div>
+      </div>
+      <div class="find-bar" id="findBar" role="search" aria-label="Find in this leaf" hidden>
+        <div class="find-row">
+          <button type="button" class="find-btn" id="findToggle" title="Show or hide replace" aria-label="Show or hide replace">⇅</button>
+          <input id="findQ" class="field" placeholder="Find in this leaf" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Find">
+          <span class="find-count mono" id="findCount" aria-live="polite"></span>
+          <button type="button" class="find-btn" id="findCase" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button>
+          <button type="button" class="find-btn" id="findRe" aria-pressed="false" title="Regular expression" aria-label="Regular expression">.*</button>
+          <button type="button" class="find-btn" id="findPrev" title="Previous (Shift+Enter)" aria-label="Previous match">↑</button>
+          <button type="button" class="find-btn" id="findNext" title="Next (Enter)" aria-label="Next match">↓</button>
+          <button type="button" class="find-btn" id="findClose" title="Close (Esc)" aria-label="Close find">✕</button>
+        </div>
+        <div class="find-row find-rep">
+          <input id="findR" class="field" placeholder="Replace with" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Replace with">
+          <button type="button" class="btn btn-ghost" id="findOne" title="Replace this match (Enter)">Replace</button>
+          <button type="button" class="btn btn-ghost" id="findAll" title="Replace every match (Ctrl/Cmd+Enter)">All</button>
+        </div>
+      </div>
+      <div class="note-body" id="noteBody" data-mode="read">
+        <label for="fileEd" class="sr-only">Leaf text</label>
+        <textarea id="fileEd" spellcheck="true" autocapitalize="sentences" class="mono leading-relaxed p-3 outline-none resize-none" placeholder="Start writing. Type [[ to thread in a leaf."></textarea>
+        <div id="notePrev" class="note-prev"></div>
+      </div>
+      <div class="link-suggest" id="linkSuggest" hidden></div>
+      <div class="qk md-tools" id="mdTools" aria-label="Formatting">
+        <button data-md="link" aria-label="Insert thread">[[ ]]</button><button data-md="h" aria-label="Heading">H</button><button data-md="b" aria-label="Bold"><b>B</b></button><button data-md="i" aria-label="Italic"><i>I</i></button>
+        <button data-md="task" aria-label="Task">☐</button><button data-md="ul" aria-label="Bullet list">•</button><button data-md="tag" aria-label="Sigil">#</button><button data-md="quote" aria-label="Quote">❝</button>
+        <button data-md="code" aria-label="Code">&lt;/&gt;</button><button data-md="s" aria-label="Strikethrough"><s>S</s></button><button data-md="date" aria-label="Insert today's date">date</button>
+      </div>
+      <div class="links-panel" id="linksPanel" hidden></div>
+      <div class="m-sub" id="noteFoot" style="border-top:1px solid var(--line);border-bottom:0">
+        <button class="btn btn-ghost" id="btnLinks" hidden>Threads</button>
+        <button class="btn btn-ghost" id="btnNoteGraph" title="Local graph">Graph</button>
+        <span class="hud flex-1 min-w-0 truncate text-right" id="noteStats"></span>
+        <button class="btn btn-ghost" id="btnFileRename">Rename</button>
+        <button class="btn btn-ghost" id="btnFileCopy">Copy</button>
+        <button class="btn btn-ghost" id="btnFileDel">Delete</button>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="m-screen overflow-y-auto" data-panel="tasks" hidden>
+      <div class="p-4">
+        <div class="flex items-center justify-between mb-3"><div class="pane-h">Task queue</div><button class="btn btn-ghost" id="btnClearTasks">Clear</button></div>
+        <div id="taskProgress" class="h-1 bg-line mb-4"><div class="h-1 bg-yl" style="width:0;box-shadow:0 0 10px var(--yl)" id="taskBar"></div></div>
+        <div id="taskList" class="flex flex-col gap-2"></div>
+      </div>
+    </section>
+
+    <!-- APPS (webxdc) -->
+    <section class="m-screen overflow-y-auto" data-panel="apps" hidden>
+      <div class="p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2"><div class="pane-h">Apps</div><button class="btn btn-solid cut cut-sm" id="btnAppInstall">+ Install .xdc</button></div>
+        <input type="file" id="xdcPick" accept=".xdc,application/x-webxdc,application/zip" multiple hidden>
+        <div id="appGrid" class="app-grid"></div>
+        <div id="appsEmpty" class="hint leading-relaxed">No apps yet. Webxdc apps are small offline apps (games, polls, checklists, editors) in a single <b>.xdc</b> file: get them from <span class="text-cy">webxdc.org/apps</span> and install them here. Pandora can use them with you: she reads what happens in an app and can send her own moves, and she can build new apps in the vault and install them.</div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section class="m-screen overflow-y-auto" data-panel="sched" hidden>
+      <div class="p-4 flex flex-col gap-3" id="schedPanel">
+          <div class="flex items-center justify-between gap-2"><div class="pane-h">Schedules</div><button class="btn btn-solid cut cut-sm" id="btnSchedNew">+ New</button></div>
+          <p class="hint leading-relaxed">Runs a prompt, a shell command, a ritual or a playbook on a schedule, in your local time. From the shell: <span class="mono text-cy">crontab -l</span>. Schedules fire only while this app is open; a run missed while it was closed can catch up once when you return.</p>
+          <form id="schedForm" class="sched-form" hidden>
+            <div class="pane-h" id="schedFormTitle">New schedule</div>
+            <div><label class="lbl" for="schedName">Name</label><input id="schedName" class="field mt-1" maxlength="60" placeholder="Morning standup"></div>
+            <div class="sched-row"><div><label class="lbl" for="schedKind">Run</label><select id="schedKind" class="field mt-1"><option value="prompt">A prompt (Pandora does it in a chat)</option><option value="shell">A shell command</option><option value="flow">A ritual</option><option value="playbook">A playbook</option></select></div><div id="schedFlowWrap" hidden><label class="lbl" for="schedFlow">Ritual</label><select id="schedFlow" class="field mt-1"></select></div><div id="schedPbWrap" hidden><label class="lbl" for="schedPb">Playbook</label><select id="schedPb" class="field mt-1"></select></div></div>
+            <div id="schedCmdWrap" hidden><label class="lbl" for="schedCmd">Command</label><input id="schedCmd" class="field mt-1 mono" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="node /scripts/sync.js >> /Pandora/Logs/sync.log"><div class="hint mt-1">Runs in the shell on its own (no chat, no model). Output goes to /Pandora/Logs/cron.log; a failure notifies you.</div></div>
+            <div id="schedInputWrap" hidden><label class="lbl" for="schedInput" id="schedInputLbl">Ritual input (JSON, optional)</label><input id="schedInput" class="field mt-1 mono" autocapitalize="off" spellcheck="false" placeholder='{"folder": "/projects"}'></div>
+            <div id="schedPromptWrap"><label class="lbl" for="schedPrompt">Prompt</label><textarea id="schedPrompt" class="field mt-1" rows="3" placeholder="Read Inbox.md and file each item into its own linked note."></textarea></div>
+            <div class="sched-row">
+              <div><label class="lbl" for="schedPreset">When</label><select id="schedPreset" class="field mt-1">
+                <option value="m15">Every 15 minutes</option><option value="hourly">Every hour</option><option value="daily">Every day at…</option><option value="weekdays">Weekdays at…</option><option value="weekly">Every week on…</option><option value="monthly">Monthly on the 1st at…</option><option value="custom">Custom (type below)</option></select></div>
+              <div id="schedTimeRow" class="sched-row" style="grid-template-columns:1fr 1fr">
+                <div id="schedDowWrap"><label class="lbl" for="schedDow">Day</label><select id="schedDow" class="field mt-1"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
+                <div><label class="lbl" for="schedTime">Time</label><input id="schedTime" type="time" class="field mt-1" value="09:00"></div>
+              </div>
+            </div>
+            <div><label class="lbl" for="schedCron">When (plain English or cron)</label><input id="schedCron" class="field mt-1 mono" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="every weekday at 9am · in 20 minutes · 0 9 * * 1-5"></div>
+            <div class="mono text-[11.5px] text-yl" id="schedPreview" aria-live="polite"></div>
+            <div class="sched-row">
+              <div><label class="lbl" for="schedChat">Chat</label><select id="schedChat" class="field mt-1"><option value="new">New chat each run</option><option value="same">Same chat every run</option></select></div>
+              <label class="flex items-center gap-2 text-sm self-end pb-2" for="schedCatch"><input type="checkbox" id="schedCatch" class="accent-emerald-400 w-4 h-4" checked> Catch up on a missed run</label>
+            </div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn" id="btnSchedCancel">Cancel</button><button type="submit" class="btn btn-solid cut cut-sm">Save</button></div>
+          </form>
+          <div id="schedList" class="flex flex-col gap-2"></div>
+          <div><button class="btn btn-ghost" id="btnSchedNotify" hidden>Notify me when a scheduled run finishes</button></div>
+        </div>
+    </section>
+
+    <!-- FLOWS -->
+    <section class="m-screen overflow-y-auto" data-panel="flows" hidden>
+      <div class="p-4 flex flex-col gap-3" id="flowsPanel"></div>
+    </section>
+
+    <!-- PLAYBOOKS -->
+    <section class="m-screen overflow-y-auto" data-panel="playbooks" hidden>
+      <div class="p-4 flex flex-col gap-3" id="playbooksPanel"></div>
+    </section>
+
+    <!-- GRAPH -->
+    <section class="m-screen" data-panel="graph" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnGraphBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="disp text-yl font-bold text-[14px] truncate flex-1 min-w-0" id="graphTitle">Graph</span>
+        <button class="btn btn-ghost" id="btnGraphLocal" aria-pressed="false">Local</button>
+        <button class="btn btn-ghost" id="btnGraphFit">Center</button>
+      </div>
+      <canvas id="graphCv" class="flex-1 min-h-0 w-full" style="touch-action:none;display:block" aria-label="Graph of leaves and threads. Tap a node to open it."></canvas>
+      <div class="hud px-3 py-2 border-t border-line">tap a node to open · drag to pan · pinch to zoom · <span class="text-rd">pink</span> = not written yet</div>
+    </section>
+  </main>
+
+  <nav class="m-nav" role="tablist" aria-label="Screens">
+    <button class="tab" role="tab" data-tab="chat" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+    <button class="tab" role="tab" data-tab="term" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>Shell</button>
+    <button class="tab" role="tab" data-tab="files" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Leaves</button>
+    <button class="tab" role="tab" data-tab="sched" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Schedule<span class="badge" id="schedBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="flows" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="3.5" width="7" height="5.5" rx="1"/><rect x="14" y="15" width="7" height="5.5" rx="1"/><circle cx="17.5" cy="6.25" r="2.75"/><path d="M10 6.25h4.75M6.5 9v5.25a3 3 0 0 0 3 3H14"/></svg>Rituals<span class="badge" id="flowBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="playbooks" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 9l2 2 3.5-4M8.5 15.5h7"/></svg>Playbooks<span class="badge" id="pbBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="apps" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg>Apps</button>
+    <button class="tab" role="tab" data-tab="tasks" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks<span class="badge" id="taskBadge" hidden>0</span></button>
+  </nav>
+</div>
+

@@ -1,0 +1,23 @@
+<!-- DRAWER: chats + status -->
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-label="Chats and status">
+  <div class="p-3 flex items-center justify-between gap-2">
+    <div class="pane-h">Branches</div>
+    <span class="flex items-center gap-2"><button class="btn btn-ghost cut cut-sm" id="btnLetters" hidden title="Letters for you from your branches">✉ <span id="lettersN">0</span></button>
+    <button class="btn btn-solid cut cut-sm" id="btnNew">+ New branch</button></span>
+  </div>
+  <div class="sess-search"><input id="sessSearch" class="field" type="search" placeholder="Search branches…" aria-label="Search branches by what was said in them" autocomplete="off" spellcheck="false"></div>
+  <div id="sessSearchNote" class="hint sess-search-note" hidden></div>
+  <div id="sessList" class="overflow-y-auto min-h-0"></div>
+  <div class="status-grid">
+    <label class="lbl" for="provSel">Provider</label>
+    <select id="provSel" class="field cut-sm cut"><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select>
+    <label class="lbl" for="modelSel">Model</label>
+    <select id="modelSel" class="field cut-sm cut" style="border-color:var(--line-hot);color:var(--yl)"></select>
+    <span class="chip" id="chipOllama" title="Ollama connection"><span class="dot" id="dotOllama"></span><span id="txtOllama">OLLAMA</span></span>
+    <span class="chip" id="chipShell" title="Shell engine"><span class="dot" id="dotShell"></span><span id="txtShell">SHELL</span></span>
+    <span class="chip" id="chipOllaya" title="Decision models" hidden><span class="dot" id="dotOllaya"></span><span id="txtOllaya">OLLAYA</span></span>
+    <div class="mono text-[10px] tracking-[.18em] text-dim mt-1">PANDORA DEE · ATELIER OF THE ONEMOMENT FREE COMPANY</div>
+  </div>
+</aside>
+

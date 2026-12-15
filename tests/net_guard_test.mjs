@@ -1,8 +1,8 @@
 // http_request's guards (app/modules/net.js), with stand-ins for the page's helpers and a fake fetch. No browser needed:
 // the local network is out of reach unless listed, a secret tied to hosts goes only there (also when a playbook filled
 // it in already) and stays out of scripts, redirects aren't followed with a secret in the request, and echoes are blanked.
-import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import vm from 'node:vm'; import assert from 'node:assert';
-const src = fs.readFileSync(fileURLToPath(new URL('../app/modules/net.js', import.meta.url)), 'utf8');
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import vm from 'node:vm'; import assert from 'node:assert'; import { appSource } from './_source.mjs';
+const src = appSource('modules/net.js');
 const sent = [];
 let answer = { status: 200, type: 'basic', body: '{"ok":true}' };
 const ctx = {

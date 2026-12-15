@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jade Discord: install discord.py into a private virtualenv and run the bridge as a service.
+# Pandora Dee Discord: install discord.py into a private virtualenv and run the bridge as a service.
 # macOS (launchd) and Linux (systemd --user). Re-run any time: it updates in place.
 #
 #   ./setup.sh                 install + ask for the bot token + start the service
@@ -37,17 +37,17 @@ say "Installing discord.py into $HOME_DIR/venv …"
 python3 -m venv "$HOME_DIR/venv" || die "python3 -m venv failed (on Debian/Ubuntu: sudo apt install python3-venv)."
 "$HOME_DIR/venv/bin/pip" install --quiet --upgrade pip
 "$HOME_DIR/venv/bin/pip" install --quiet --upgrade -r "$HERE/requirements.txt"
-cp "$HERE/jade_discord_bridge.py" "$HERE/archive_db.py" "$HOME_DIR/"
+cp "$HERE/pandora_discord_bridge.py" "$HERE/archive_db.py" "$HOME_DIR/"
 cat > "$HOME_DIR/run.sh" <<RUN
 #!/usr/bin/env bash
-exec "$HOME_DIR/venv/bin/python" "$HOME_DIR/jade_discord_bridge.py" --port "$PORT" --host "$HOST" $ARCHIVE "\$@"
+exec "$HOME_DIR/venv/bin/python" "$HOME_DIR/pandora_discord_bridge.py" --port "$PORT" --host "$HOST" $ARCHIVE "\$@"
 RUN
 chmod +x "$HOME_DIR/run.sh"
 
 if [ ! -s "$HOME_DIR/bot_token" ] && [ -z "${DISCORD_BOT_TOKEN:-}" ]; then
   say "Create the bot: https://discord.com/developers/applications → New Application → Bot → Reset Token."
   say "Also switch on Message Content Intent (Bot → Privileged Gateway Intents)."
-  "$HOME_DIR/venv/bin/python" "$HOME_DIR/jade_discord_bridge.py" --set-token
+  "$HOME_DIR/venv/bin/python" "$HOME_DIR/pandora_discord_bridge.py" --set-token
 fi
 [ -n "$NO_SERVICE" ] && { say "Done. Start it with: $HOME_DIR/run.sh"; exit 0; }
 
@@ -68,7 +68,7 @@ elif [ "$OS" = Linux ]; then
   UNIT="$HOME/.config/systemd/user/jade-discord.service"; mkdir -p "$(dirname "$UNIT")"
   cat > "$UNIT" <<U
 [Unit]
-Description=Jade Discord bridge
+Description=Pandora Dee Discord bridge
 After=network-online.target
 [Service]
 ExecStart=$HOME_DIR/run.sh
@@ -86,5 +86,5 @@ sleep 2
 say "Running on port $PORT.${ARCHIVE:+ Archiving every message into $HOME_DIR/archive.}"
 echo
 echo "  Bridge URL:   http://$(hostname):$PORT/mcp   (use this computer's LAN or Tailscale address from your phone)"
-echo "  Bridge token: $("$HOME_DIR/venv/bin/python" "$HOME_DIR/jade_discord_bridge.py" --print-token)"
+echo "  Bridge token: $("$HOME_DIR/venv/bin/python" "$HOME_DIR/pandora_discord_bridge.py" --print-token)"
 echo "  Then: Jade Vault → Config → Discord."

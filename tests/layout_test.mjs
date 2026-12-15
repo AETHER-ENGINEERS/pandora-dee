@@ -1,7 +1,7 @@
 // Roomy layout: a phone keeps one column; with room the app grows, Leaves and Chat go side by side, every
 // divider drags, text size scales the page, and all of it survives a reload (and a lost localStorage).
 import { start } from './_harness.mjs';
-const { page, ok, done } = await start();
+const { page, ok, done } = await start({ settings: { jadeShow: true } });   // this suite tests her figure
 const E = (fn, arg) => page.evaluate(fn, arg);
 const box = s => E(s => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom } : null; }, s);
 const near = (a, b, tol = 3) => Math.abs(a - b) <= tol;

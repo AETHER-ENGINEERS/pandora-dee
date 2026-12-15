@@ -1,10 +1,10 @@
 /* =====================================================================
-   APPS → JADE: an update whose notify field names jade@jade.vault (webxdc's own way of saying
-   "this is for you") starts a turn for Jade in that app's own chat. She answers with the apps
+   APPS → PANDORA: an update whose notify field names jade@jade.vault (webxdc's own way of saying
+   "this is for you") starts a turn for Pandora in that app's own chat. She answers with the apps
    tool. While she works the app gets live status ({"jade":"thinking"|"idle"|"error"}) on its
    realtime channel. Turn it off per app in the Apps tab (⋯ menu).
    ===================================================================== */
-// go back to the chat the user was in (an unsaved new chat is not in the list, so put the object back)
+// go back to the chat {{PARTNER_NAME}} was in (an unsaved new chat is not in the list, so put the object back)
 async function restoreChat(prev) {
   if (prev && prev !== cur) {
     saveSession.flush?.();
@@ -27,7 +27,7 @@ XDC.listeners.add(async (app, u) => {
 });
 async function xdcPump() {
   if (XWAKE.busy || !XWAKE.q.length) return;
-  if (running || compacting) { setTimeout(xdcPump, 1500); return; }
+  if (running || compacting || (typeof VEC !== 'undefined' && VEC.busy) || (typeof SIS !== 'undefined' && SIS.busy)) { setTimeout(xdcPump, 1500); return; }
   XWAKE.busy = true; const appId = XWAKE.q[0].appId; XWAKE.cur = appId;
   const batch = XWAKE.q.filter(x => x.appId === appId); XWAKE.q = XWAKE.q.filter(x => x.appId !== appId);
   try { await xdcWakeJade(appId, batch); }
@@ -45,23 +45,23 @@ async function xdcWakeJade(appId, batch) {
   else { newSession(); cur.title = `📱 ${app.name}`; cur._named = true; const sid = app.jadeSession = cur.id; await XdcDB.edit(appId, x => { x.jadeSession = sid; }); renderSessions?.(); }
   const first = !cur.messages.length;
   const readme = first && app.files['README.md'] ? dec.decode(app.files['README.md']).slice(0, 4000) : '';
-  const who = a => a === XDC_USER().addr ? 'the user' : a;
+  const who = a => a === XDC_USER().addr ? '{{PARTNER_NAME}}' : a;
   const prompt = `[webxdc app "${app.name}" · ${ups.length > 1 ? ups.length + ' new updates' : 'update #' + ups[0].serial} for you]\n` +
     ups.map(u => `#${u.serial} from ${who(u.sender)}${u.notify?.[XDC_JADE.addr] ? ` (to you: "${String(u.notify[XDC_JADE.addr]).slice(0, 300)}")` : ''}\npayload: ${JSON.stringify(u.payload)}`).join('\n') +
-    `\n\nThe user is in the app, so answer there: call apps with action="send", app="${app.name}" and a payload in the app's format. ${readme ? `The app's README (its protocol):\n${readme}` : 'Its protocol: apps action="source" file="README.md", or read its recent updates.'}\nAfter sending, reply here with one short line.`;
+    `\n\nWhoever wrote is in the app, so answer there: call apps with action="send", app="${app.name}" and a payload in the app's format. ${readme ? `The app's README (its protocol):\n${readme}` : 'Its protocol: apps action="source" file="README.md", or read its recent updates.'}\nAfter sending, reply here with one short line.`;
   const before = cur.messages.length; const stash = ATT.pending.splice(0);
-  try { await send(prompt); } finally { ATT.pending.push(...stash); }
+  try { await send(prompt, { speaker: `The app "${app.name}"` }); } finally { ATT.pending.push(...stash); }
   const fresh = cur.messages.slice(before);
   const err = fresh.find(m => m._error);
   const sent = fresh.some(m => m.role === 'tool' && ((m.tool_name === 'apps' && /^Sent update/.test(String(m.content))) || (m.tool_name === 'bash' && /(^|\n)Sent update #\d+ to .+ as jade@jade\.vault/.test(String(m.content)))));   // a script that calls the apps tool (docs_tool.js) counts too
   if (!sent && !err && app.manifest?.jade_reply === 'msg') {
-    // the model answered in chat instead of the app: deliver that answer as a message so the user is not left waiting
+    // the model answered in chat instead of the app: deliver that answer as a message so {{PARTNER_NAME}} is not left waiting
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
     if (last) await xdcSendUpdate(app, { payload: { type: 'msg', text: String(last.content).replace(/<think>[\s\S]*?<\/think>/g, '').trim() } }, XDC_JADE);
   }
   xdcRealtime(appId, err ? { jade: 'error', text: String(err._error).slice(0, 80) } : { jade: 'idle' });
   await restoreChat(prevCur);
-  if (document.body.dataset.screen !== screen) setTab(screen);   // opening a chat jumps to Chat: put the user back where they were
+  if (document.body.dataset.screen !== screen) setTab(screen);   // opening a chat jumps to Chat: put {{PARTNER_NAME}} back where they were
   if (XDC.session?.app.id !== appId && !err) toast(`Pandora answered in ${esc(app.name)}`, 'ok');
 }
 // built-in app: Jade Link (messenger + shared board), installed on first run and kept up to date

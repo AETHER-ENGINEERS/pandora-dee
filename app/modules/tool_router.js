@@ -18,6 +18,8 @@ const TR_HINTS = {
   playbook: 'playbook automate automation repeat routine chore deterministic ansible task recurring',
   flow: 'flow workflow chain automation steps',
   schedule: 'schedule remind reminder daily weekly cron every later alarm recurring',
+  usb: 'usb device otg plugged arduino microcontroller serial adapter dongle port firmware endpoint',
+  onnx: 'onnx model inference run classify detect tensor embedding network onnxruntime',
   litert: 'tflite model classify classification detect inference image tensor',
   senses: 'camera microphone sensor location gps listen photo accelerometer see hear',
   look: 'look camera see photo picture',
@@ -45,15 +47,16 @@ function trQuery() {
   return { q, skillText };
 }
 function routeTools(list) {
-  const mode = S.toolRouter || 'auto';
+  const mode = S.toolRouter || 'off';
   if (mode === 'off' || !cur) return list;
   const isOpt = t => { const n = t.function.name; return !TR_CORE.has(n) && !/^mcp__/.test(n) && !mcpHandles(n); };
   const opt = list.filter(isOpt); if (!opt.length) return list;
   if (mode === 'auto' && opt.reduce((a, t) => a + JSON.stringify(t).length, 0) < TR_MIN_SAVING) return list;
   const keep = new Set(trUsedNames()); const { q, skillText } = trQuery();
-  // a chat that came in through Vector or Discord must always have its channel tool (replies, Mini App frames, notify_owner)
-  if (cur.vec || cur.vecScope || (cur.messages || []).some(m => m._vec)) { keep.add('vector'); keep.add('notify_owner'); }
-  if (cur.dc || cur.dcScope || (cur.messages || []).some(m => m._dc)) { keep.add('discord'); keep.add('notify_owner'); }
+  // a chat that came in through Vector or Discord must always have its channel tool (replies, Mini App frames, notify_partner)
+  if (cur.vec || cur.vecScope || (cur.messages || []).some(m => m._vec)) { keep.add('vector'); keep.add('notify_partner'); }
+  if (cur.dc || cur.dcScope || (cur.messages || []).some(m => m._dc)) { keep.add('discord'); keep.add('notify_partner'); }
+  if (typeof SIS !== 'undefined' && (SIS.wake || ls.get('hbSession', null) === cur.id)) keep.add('letters');   // a sister's wake, and the Heartbeat's round
   const lower = ' ' + q.toLowerCase().replace(/[^a-z0-9_ ]+/g, ' ') + ' ';
   for (const t of opt) { const n = t.function.name; if (lower.includes(' ' + n.toLowerCase() + ' ') || (skillText && new RegExp('\\b' + n.replace(/[^a-z0-9_]/gi, '') + '\\b', 'i').test(skillText))) keep.add(n); }
   if (q.trim()) {

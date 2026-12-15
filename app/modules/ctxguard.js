@@ -5,12 +5,20 @@
    (system prompt + tool schemas + history), compact or trim before sending, and when a
    server still says "prompt is too long" we learn its real limit and retry.
    ===================================================================== */
-const CTX = { last: null };
+const CTX = { last: null, turn: { adds: [], warned: false } };
+// what this turn's tool results added to the conversation, for /context, with one note when it passes 10 KB
+function ctxTurnStart() { CTX.turn = { adds: [], warned: false }; }
+function ctxNoteAdd(name, text) {
+  text = String(text ?? ''); CTX.turn.adds.push({ name, chars: text.length });
+  const sum = CTX.turn.adds.reduce((a, x) => a + x.chars, 0);
+  if (sum > 10240 && !CTX.turn.warned) { CTX.turn.warned = true; try { toast(`This turn's tool results added ${fmtSize(sum)} to the conversation. /context shows which.`); } catch {} }
+  return text;
+}
 const ctxKey = () => `${activeProv}:${S.model}`;
 function ctxRatio() { return +(ls.get('ctxRatio', {})[ctxKey()] || 3.3); }          // characters per token (conservative)
 function ctxLimit() {
   const learned = +(ls.get('ctxLimits', {})[ctxKey()] || 0);
-  const base = activeProv === 'local' ? (+S.numCtx || 16384) : 131072;   // local Ollama silently truncates past num_ctx
+  const base = (activeProv === 'local' || activeProv === 'local2') ? (+S.numCtx || 16384) : 131072;   // local Ollama silently truncates past num_ctx
   return learned ? Math.min(base, learned) : base;
 }
 const ctxReserve = lim => Math.min(4096, Math.round(lim * 0.15));          // room for the reply
@@ -61,7 +69,7 @@ function shrinkMessages(msgs, tools, target) {
     if (next <= 0) break;
     dropped += next; rest = rest.slice(next);
   }
-  if (dropped) rest = [{ role: 'user', content: `[${dropped} earlier messages were left out to fit the model's context window. Ask the user if you need something from them.]` }, { role: 'assistant', content: 'Understood.' }, ...rest];
+  if (dropped) rest = [{ role: 'user', content: `[${dropped} earlier messages were left out to fit the model's context window. Ask {{PARTNER_NAME}} if you need something from them.]` }, { role: 'assistant', content: 'Understood.' }, ...rest];
   out = [sys, ...rest].filter(Boolean);
   if (sys && !fits()) {
     const room = Math.max(2000, Math.floor((target - estRequest(rest, tools)) * ctxRatio()));
@@ -91,9 +99,14 @@ function contextReport() {
   const add = (label, chars) => { if (chars > 0) rows.push([label, tok(chars)]); };
   const soulC = st.soul.length, agC = st.agents.reduce((a, x) => a + x.t.length, 0), skC = (typeof skillLines === 'function' ? skillLines(st.skills).length : st.skills.reduce((a, x) => a + x.name.length + x.description.length + 4, 0));
   const memC = memoryContext().length, mcpC = mcpPromptBlock().length, custom = st.system.length;
-  add(custom ? 'Custom system prompt (/Pandora/SYSTEM.md)' : 'Built-in instructions', sp.length - soulC - agC - skC - memC - mcpC);
+  const bookC0 = typeof compactNotesBlock === 'function' ? compactNotesBlock().length : 0;
+  add(custom ? 'Custom system prompt (/Pandora/SYSTEM.md)' : 'Built-in instructions', sp.length - soulC - agC - skC - memC - mcpC - bookC0);
   add('SOUL.md persona', soulC); for (const a of st.agents) add(`AGENTS: ${a.p}`, a.t.length); add(`Skills list (${st.skills.length})`, skC);
-  add('Memory + journal', memC); add('MCP server list', mcpC);
+  // the memory block, part by part (memory.js), and her book's pages after a chapter
+  const parts = typeof MEMCTX !== 'undefined' ? MEMCTX.parts : [];
+  if (parts.length) { let shown = 0; for (const x of parts) { add(`Memory: ${x.label}`, x.chars); shown += x.chars; } add('Memory: headings and notes', memC - shown); } else add('Memory + journal', memC);
+  const bookC = typeof compactNotesBlock === 'function' ? compactNotesBlock().length : 0; add('My book (latest pages, after a chapter)', bookC);
+  add('MCP server list', mcpC);
   const all = activeTools(), tools = typeof routeTools === 'function' ? routeTools(all) : all; const builtin = tools.filter(t => !mcpHandles(t.function.name) && !/^mcp__/.test(t.function.name));
   add(`Built-in tools (${builtin.length}${all.length > tools.length ? ' sent of ' + all.filter(t => !mcpHandles(t.function.name) && !/^mcp__/.test(t.function.name)).length : ''})`, toolsChars(builtin));
   const bySrv = {}; for (const t of tools) if (!builtin.includes(t)) { const s = /^mcp__([^_]+(?:_[^_]+)*?)__/.exec(t.function.name)?.[1] || 'mcp helpers'; bySrv[s] = (bySrv[s] || 0) + JSON.stringify(t).length; }
@@ -103,14 +116,17 @@ function contextReport() {
   const big = msgs.map((m, i) => ({ m, i, c: msgChars(m) })).sort((a, b) => b.c - a.c).slice(0, 4).filter(x => x.c > 2000);
   const total = rows.reduce((a, r) => a + r[1], 0);
   rows.sort((a, b) => b[1] - a[1]);
-  return { lim, total, rows, big: big.map(x => `${x.m.role}${x.m.tool_name ? ' ' + x.m.tool_name : ''}: ~${fmtK(tok(x.c))} (${String(x.m.content || '').slice(0, 60).replace(/\s+/g, ' ')}…)`) };
+  const turnAdds = (CTX.turn?.adds || []).filter(x => x.chars > 0).sort((a, b) => b.chars - a.chars), turnSum = turnAdds.reduce((a, x) => a + x.chars, 0);
+  return { lim, total, rows, turnSum: tok(turnSum), turnAdds: turnAdds.slice(0, 6).map(x => `${x.name} ~${fmtK(tok(x.chars))}`), memTotal: tok(memC), big: big.map(x => `${x.m.role}${x.m.tool_name ? ' ' + x.m.tool_name : ''}: ~${fmtK(tok(x.c))} (${String(x.m.content || '').slice(0, 60).replace(/\s+/g, ' ')}…)`) };
 }
 function showContext() {
   const r = contextReport(); const pct = x => Math.round(100 * x / r.lim);
   const d = document.createElement('details'); d.className = 'compact-card'; d.open = true;
   d.innerHTML = `<summary><span class="compact-ic">▤</span><span>Context: ~${fmtK(r.total)} of ${fmtK(r.lim)} tokens (${pct(r.total)}%)</span><span class="hud">${esc(S.model)} · ${esc(providerName())}</span></summary><div class="compact-body mono text-xs" style="white-space:pre-wrap"></div>`;
-  d.querySelector('.compact-body').textContent = r.rows.map(([l, t]) => `${String('~' + fmtK(t)).padStart(7)}  ${l}`).join('\n')
+  d.querySelector('.compact-body').textContent = `Prompt + chat history: ~${fmtK(r.total)} of ${fmtK(r.lim)} tokens (${pct(r.total)}%), ${r.total <= r.lim ? `~${fmtK(r.lim - r.total)} left` : `over by ~${fmtK(r.total - r.lim)} (the next turn trims or compacts first)`}\nMemory + journal, all parts: ~${fmtK(r.memTotal)} tokens\n\n`
+    + r.rows.map(([l, t]) => `${String('~' + fmtK(t)).padStart(7)}  ${l}`).join('\n')
+    + (r.turnAdds.length ? `\n\nThe last turn's tool results added ~${fmtK(r.turnSum)} tokens${r.turnSum * ctxRatio() > 10240 ? ' (more than 10 KB)' : ''}:\n${r.turnAdds.map(s => '  ' + s).join('\n')}` : '')
     + (r.big.length ? `\n\nLargest messages:\n${r.big.map(s => '  ' + s).join('\n')}` : '')
-    + `\n\nThe limit is ${activeProv === 'local' ? 'Config → Context window (num_ctx)' : 'what the provider reported'}. Long chats are compacted automatically before they overflow; /compact does it now, /new starts fresh.`;
+    + `\n\nThe limit is ${(activeProv === 'local' || activeProv === 'local2') ? 'Config → Context window (num_ctx)' : 'what the provider reported'}. Long chats are compacted automatically before they overflow; /compact does it now, /new starts fresh.`;
   chatEl.appendChild(d); scrollDown(true);
 }

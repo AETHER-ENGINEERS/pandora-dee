@@ -25,8 +25,8 @@ async function abDecrypt(env, pass) {
 }
 // bytes of a backup file (plain JSON, gzip, or an encrypted envelope) -> the backup object
 async function abDecode(u8, pass) {
-  if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = await abGunzip(u8);
-  const data = JSON.parse(dec.decode(u8));
+  let data; try { if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = await abGunzip(u8); data = JSON.parse(dec.decode(u8)); }
+  catch (e) { if (isOutOfMemory(e)) return readBackupLines(new Blob([u8])); throw e; }   // too big for one string: read it a line at a time
   if (data && data.app === 'jade-vault-encrypted') {
     const inner = await abDecrypt(data, pass);
     return JSON.parse(dec.decode(inner[0] === 0x1f && inner[1] === 0x8b ? await abGunzip(inner) : inner));
@@ -41,12 +41,12 @@ async function abReadBackup(file) {
 
 /* ---------- making and sending ---------- */
 async function abMake(c) {
-  const data = await buildBackup(c.kind, c.keys);
-  let bytes = enc.encode(JSON.stringify(data)), ext = '.json';
-  if (typeof CompressionStream === 'function') { bytes = await abGzip(bytes); ext = '.json.gz'; }
+  const stats = {}; const blob = await backupBlob(c.kind, c.keys, stats); let bytes, ext = '.json';   // made as a stream, like Export everything
+  if (typeof CompressionStream === 'function') { bytes = new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); ext = '.json.gz'; }
+  else bytes = new Uint8Array(await blob.arrayBuffer());
   if (c.encrypt) { if (!c.pass) throw new Error('Encryption is on but there is no passphrase (Settings → Backup).'); bytes = await abEncrypt(bytes, c.pass); ext = '.enc.json'; }
   const stamp = new Date().toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
-  return { name: `jade-vault-${c.kind}-${stamp}${ext}`, bytes, files: Object.keys(data.vault.files).length };
+  return { name: `jade-vault-${c.kind}-${stamp}${ext}`, bytes, files: stats.files };
 }
 async function abCall(c, method, path, { body, headers, ms = 120000 } = {}) {
   if (!/^https?:\/\/[^/\s]+/i.test(c.url)) throw new Error('The server address must start with http:// or https:// (Settings → Backup).');
@@ -101,11 +101,11 @@ async function backupTool(args) {
   if (a === 'status') { const s = ls.get('abStatus', null), last = ls.get('abLast', 0); return `Scheduled backup: ${c.on ? 'on' : 'off'}, every ${c.hours} h, ${c.kind}${c.encrypt ? ', encrypted' : ''}${c.keys ? ', with keys' : ''} to ${c.url || '(no server set)'}. Last success: ${last ? new Date(last).toLocaleString() : 'never'}. Last attempt: ${s ? `${s.ok === false ? 'FAILED: ' : ''}${s.msg}` : 'none'}.`; }
   if (a === 'now') { const r = await runAutoBackup({ manual: false }); if (!r.ok) throw new Error(r.msg); return `Backup uploaded: ${r.name} (${r.msg}).`; }
   if (a === 'list') { const l = await abList(); return l.length ? l.map(b => `${b.name}  ${fmtSize(b.size)}  ${new Date(b.modified * 1000).toLocaleString()}`).join('\n') : 'The server has no backups yet.'; }
-  throw new Error('unknown action ' + a + '. Use status, now or list. Restoring is something only the user can do (Settings → Backup).');
+  throw new Error('unknown action ' + a + '. Use status, now or list. Restoring is something only {{PARTNER_NAME}} can do (Settings → Backup).');
 }
 WORLD_TOOL_DEFS.push({
   name: 'backup',
-  description: 'The scheduled vault backup to the user\'s backup server. status: when it last worked. now: back up right away. list: backups on the server. You cannot restore; only the user can.',
+  description: 'The scheduled vault backup to {{PARTNER_NAME}}\'s backup server. status: when it last worked. now: back up right away. list: backups on the server. You cannot restore; only {{PARTNER_NAME}} can.',
   parameters: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'now', 'list'] } }, required: ['action'] },
 });
 

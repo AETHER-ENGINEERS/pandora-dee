@@ -11,7 +11,7 @@ import android.os.IBinder;
 import android.os.PowerManager;
 
 /**
- * Keeps the app process (and the WebView running Jade's agent loop) alive while the app is in the
+ * Keeps the app process (and the WebView running her agent loop) alive while the app is in the
  * background: a foreground service with a quiet ongoing notification, plus a partial wake lock so the
  * CPU keeps running with the screen off. Started/stopped from JS via NetrunnerAndroid.keepAlive().
  */
@@ -26,7 +26,7 @@ public class KeepAliveService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String text = intent != null ? intent.getStringExtra("text") : null;
-        if (text == null || text.length() == 0) text = "Jade is working";
+        if (text == null || text.length() == 0) text = "Pandora is working";
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             Notification.Builder b;
@@ -40,7 +40,7 @@ public class KeepAliveService extends Service {
             open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             b.setSmallIcon(getApplicationInfo().icon)
-                    .setContentTitle("Jade Vault")
+                    .setContentTitle("Pandora Dee")
                     .setContentText(text)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)

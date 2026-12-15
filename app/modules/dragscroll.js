@@ -3,7 +3,7 @@
    footer, the Config tabs) move with a finger, and now with a mouse too: drag them, or turn the wheel.
    A soft fade marks the side with more. A drag never presses the button it started on.
    ===================================================================== */
-const DRAG_STRIPS = '.qk, .tag-bar, #noteFoot, #setTabs';
+const DRAG_STRIPS = '.qk, .tag-bar, #noteFoot, #leavesFoot, #setTabs';
 function dragScrollEdges(el) {
   const more = el.scrollWidth - el.clientWidth > 2;
   el.classList.toggle('more-l', more && el.scrollLeft > 2);

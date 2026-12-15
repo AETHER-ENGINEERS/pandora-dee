@@ -3,7 +3,7 @@
 Jade Vault's own code is MIT (see `LICENSE`). It embeds or loads the components below, which keep
 their own licenses.
 
-## Embedded in the app page (`app/base/pi-netrunner-mobile.html`, and so in every build)
+## Embedded in the app page (`app/page/page.html` and its `app/page/assets/`, and so in every build)
 
 | Component | Version | License | Notes |
 | --- | --- | --- | --- |

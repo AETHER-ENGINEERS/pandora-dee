@@ -13,7 +13,7 @@ await ctx.addInitScript(() => {
   window.NetrunnerAndroid = { keepAlive(on, t) { (window.__ka ||= []).push([on, t]); }, batteryOptimized() { return true; }, openBatterySettings() {}, requestNotifications() {},
     saveFile(n, m, t) { window.__saved = [n, m, t]; setTimeout(() => window.__jadeSaved(true, n), 10); }, notify(t, b) { (window.__notes ||= []).push([t, b]); } };
 });
-await ctx.addInitScript(() => { if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ model: 'qwen3:8b', fallback: 'groq', groqKey: 'gsk_test', ollamaKey: 'olk_test', journalOn: false })); });
+await ctx.addInitScript(() => { if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', fallback: 'groq', groqKey: 'gsk_test', ollamaKey: 'olk_test', journalOn: false })); });
 const page = autoTabs(await ctx.newPage());
 page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 let localUp = false, cloudDown = false, groq429 = 0, localQuota = false, localChats = 0; const groqBodies = [], cloudReqs = [];
@@ -30,7 +30,7 @@ await page.route('**/*', async route => {
     if (!localUp) return route.abort('connectionrefused');
     if (url.endsWith('/api/tags')) return route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ models: [{ name: 'qwen3:8b' }] }) });
     if (url.endsWith('/api/chat')) localChats++;
-    if (url.endsWith('/api/chat') && localQuota) return route.fulfill({ status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: 'you (mrrowr) have reached your weekly usage limit, upgrade for higher limits' }) });
+    if (url.endsWith('/api/chat') && localQuota) return route.fulfill({ status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: 'you (someone) have reached your weekly usage limit, upgrade for higher limits' }) });
     if (url.endsWith('/api/chat')) return route.fulfill({ headers: CORS, contentType: 'application/x-ndjson', body: JSON.stringify({ message: { role: 'assistant', content: 'Local Jade here.' }, done: false }) + '\n' + JSON.stringify({ message: { role: 'assistant', content: '' }, done: true }) + '\n' });
   }
   if (url === 'https://api.groq.com/openai/v1/models') {
@@ -91,7 +91,7 @@ ok(/^~[\d.]+k \/ /.test(await page.textContent('#hudCtx')), 'usage → context H
 await page.screenshot({ path: OUT + '/2_groq_run.png' });
 // compaction uses the active provider (non-streaming)
 await page.fill('#input', '/compact 0'); await page.tap('#btnSend'); await page.waitForTimeout(1500);
-ok(groqBodies.some(b => !b.stream) && /Context compacted/.test(await page.textContent('#chat')), 'compaction works on Groq');
+ok(groqBodies.some(b => !b.stream) && /A new chapter in her book|Folded into her book|Context compacted/i.test(await page.textContent('#chat')), 'compaction works on Groq');
 // switch to Ollama Cloud from the drawer
 await page.tap('#btnDrawer'); await page.waitForTimeout(300);
 await page.selectOption('#provSel', 'cloud'); await page.waitForTimeout(1500);
@@ -159,7 +159,7 @@ await page.evaluate(() => { S.auxProv = 'groq'; S.auxModel = 'llama-3.1-8b-insta
 const nBefore = groqBodies.length;
 await page.fill('#input', '/compact 0'); await page.tap('#btnSend'); await page.waitForTimeout(1500);
 const aux = groqBodies.slice(nBefore).find(b => !b.stream);
-ok(aux && aux.model === 'llama-3.1-8b-instant' && /Context compacted/.test(await page.textContent('#chat')), 'compaction used the picked model on Groq while chatting on cloud');
+ok(aux && aux.model === 'llama-3.1-8b-instant' && /A new chapter in her book|Folded into her book|Context compacted/i.test(await page.textContent('#chat')), 'compaction used the picked model on Groq while chatting on cloud');
 // settings UI for aux model
 await page.tap('#btnSettings'); await page.waitForTimeout(300);
 await page.waitForFunction(() => document.querySelectorAll('#sAuxModel option').length >= 2, null, { timeout: 5000 }).catch(() => {});

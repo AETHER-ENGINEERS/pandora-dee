@@ -6,7 +6,7 @@
 const SKILL_ALL_MAX = 15, SKILL_TOP = 6;
 let skillCtx = { q: '', names: null };            // set before each turn (the prompt builder is synchronous)
 const skillActive = () => (typeof listSkills === 'function' ? listSkills().filter(s => !s.off) : []);
-const skillRouted = () => skillActive().length > SKILL_ALL_MAX;
+const skillRouted = () => !!S.skillRouterOn && skillActive().length > SKILL_ALL_MAX;
 function skillStat(name, key) {
   try { const st = ls.get('skillStats', {}); const r = st[name] || (st[name] = { offered: 0, used: 0, found: 0 }); r[key] = (r[key] || 0) + 1; ls.set('skillStats', st); } catch {}
 }

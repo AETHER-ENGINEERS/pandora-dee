@@ -2,7 +2,7 @@
    PHONE — alarms and timers, ringing, sounds and radio streams, volume, calls, texts, contacts, clipboard,
    launching apps, brightness, radio status, Bluetooth (scan, pair, connect), media keys, and casting to a Chromecast /
    Google TV. The Android halves are PhoneHost.java and CastHost.java.
-   Placing a call or sending a text asks the user first (Config → Voice & senses turns that off).
+   Placing a call or sending a text asks {{PARTNER_NAME}} first (Config → Voice & senses turns that off).
    ===================================================================== */
 const PH = { audio: new Set(), ctx: null, tones: new Set() };
 const PH_PERMS = {
@@ -39,7 +39,7 @@ async function phoneEnsure(perms) {
     try { NA().requestPerms(need.join(',')); } catch { clearTimeout(t); res(false); }
   });
 }
-// ask the user before something that costs money or speaks for them. Resolves true only if they say yes.
+// ask {{PARTNER_NAME}} before something that costs money or speaks for them. Resolves true only if they say yes.
 function phoneApprove(title, detail) {
   if (S.askRisky === false) return Promise.resolve(true);
   return new Promise(res => {
@@ -95,14 +95,14 @@ async function phoneTool(a) {
   const need = phoneNeeds(act); if (need && !(await phoneEnsure(need))) throw new Error('Android permission was not given: ' + need.map(p => p.split('.').pop()).join(', '));
   const args = { ...a }; delete args.action;
   if (act === 'alarm_set') args.days = phoneDays(a.days);
-  if (act === 'call') { if (!(typeof sentryAllows === 'function' && sentryAllows('call', a.number)) && !(await phoneApprove('Pandora wants to call', `${a.name ? a.name + '\n' : ''}${a.number}`))) return JSON.stringify({ error: 'The user said no.' }); }
-  if (act === 'sms_send') { if (!(typeof sentryAllows === 'function' && sentryAllows('sms_send', a.to)) && !(await phoneApprove('Pandora wants to send a text', `To: ${a.name ? a.name + ' ' : ''}${a.to}\n\n${a.text}`))) return JSON.stringify({ error: 'The user said no.' }); }
+  if (act === 'call') { if (!(typeof sentryAllows === 'function' && sentryAllows('call', a.number)) && !(await phoneApprove('Pandora wants to call', `${a.name ? a.name + '\n' : ''}${a.number}`))) return JSON.stringify({ error: '{{PARTNER_NAME}} said no.' }); }
+  if (act === 'sms_send') { if (!(typeof sentryAllows === 'function' && sentryAllows('sms_send', a.to)) && !(await phoneApprove('Pandora wants to send a text', `To: ${a.name ? a.name + ' ' : ''}${a.to}\n\n${a.text}`))) return JSON.stringify({ error: '{{PARTNER_NAME}} said no.' }); }
   const r = PH_ASYNC.test(act) ? await phoneAsync(act, args, act === 'bt_scan' ? 60000 : 60000) : NA().phone(act, JSON.stringify(args));
   try { const j = JSON.parse(r); if (j && j.error) throw new Error(j.error); return JSON.stringify(j, null, 1); } catch (e) { if (e instanceof SyntaxError) return r; throw e; }
 }
 WORLD_TOOL_DEFS.push({
   name: 'phone',
-  description: "The phone. Actions: alarm_set (hour, minute, label, days; a real Clock alarm), timer_set, alarms_show, ring/ring_stop; sound_play (vault path or url, incl. radio streams; volume, loop, seconds, wait), tone (hz, ms, wave or pattern), sound_stop, volume; call, answer, hangup, speaker, call_state, call_log (she cannot hear or speak on calls); sms_send, sms_read, contacts (call and sms only when the user asked); clipboard_get/set, open_url (http, geo:, tel:, mailto:, sms:), apps, app_launch, brightness (-1 auto), keep_awake, radio (signal); bluetooth, bt_scan/pair/unpair/connect/disconnect (address or name), bt_power, bt_settings; media (play_pause, next, ...), now_playing; TV: cast_devices, cast_play (url or vault path; title, image, device, start, live), cast_pause/resume/stop/seek/volume/mute/status/close, cast_mirror. device is a name or IP, optional with one TV.",
+  description: "The phone. Actions: alarm_set (hour, minute, label, days; a real Clock alarm), timer_set, alarms_show, ring/ring_stop; sound_play (vault path or url, incl. radio streams; volume, loop, seconds, wait), tone (hz, ms, wave or pattern), sound_stop, volume; call, answer, hangup, speaker, call_state, call_log (she cannot hear or speak on calls); sms_send, sms_read, contacts (call and sms only when {{PARTNER_NAME}} asked); clipboard_get/set, open_url (http, geo:, tel:, mailto:, sms:), apps, app_launch, brightness (-1 auto), keep_awake, radio (signal); bluetooth, bt_scan/pair/unpair/connect/disconnect (address or name), bt_power, bt_settings; media (play_pause, next, ...), now_playing; TV: cast_devices, cast_play (url or vault path; title, image, device, start, live), cast_pause/resume/stop/seek/volume/mute/status/close, cast_mirror. device is a name or IP, optional with one TV.",
   parameters: { type: 'object', properties: {
     action: { type: 'string', enum: ['alarm_set', 'timer_set', 'alarms_show', 'ring', 'ring_stop', 'sound_play', 'radio_play', 'tone', 'sound_stop', 'volume', 'call', 'answer', 'hangup', 'speaker', 'call_state', 'call_log', 'sms_send', 'sms_read', 'contacts', 'clipboard_get', 'clipboard_set', 'open_url', 'apps', 'app_launch', 'brightness', 'keep_awake', 'radio', 'bluetooth', 'bt_scan', 'bt_pair', 'bt_unpair', 'bt_connect', 'bt_disconnect', 'bt_power', 'bt_settings', 'media', 'now_playing', 'cast_devices', 'cast_play', 'cast_pause', 'cast_resume', 'cast_stop', 'cast_seek', 'cast_volume', 'cast_mute', 'cast_status', 'cast_close', 'cast_mirror'] },
     hour: { type: 'number' }, minute: { type: 'number' }, days: { type: 'array', items: { type: 'string' } }, label: { type: 'string' }, seconds: { type: 'number' },

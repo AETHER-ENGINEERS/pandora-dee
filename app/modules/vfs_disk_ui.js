@@ -13,7 +13,7 @@ function diskSync() {
 }
 $('#btnDiskShared')?.addEventListener('click', () => {
   let r = ''; try { r = DISK.diskUseShared(); } catch (e) { r = 'ERR:' + e.message; }
-  if (r === 'need-permission') toast('Turn on “Allow access to manage all files” for Jade, come back here, and tap this again.', 'info');
+  if (r === 'need-permission') toast('Turn on “Allow access to manage all files” for Pandora Dee, come back here, and tap this again.', 'info');
   else if (r === 'ok') { vfs.flush(true); toast('Vault moved to JadeVault. Reloading…', 'ok'); setTimeout(() => location.reload(), 600); }
   else toast('Could not move the vault: ' + esc(r.replace(/^ERR:/, '')), 'err');
 });

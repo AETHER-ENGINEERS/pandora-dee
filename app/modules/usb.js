@@ -1,7 +1,7 @@
 /* =====================================================================
    USB: devices on the phone's USB port (OTG) or the computer's, for the page and for Pandora.
    - In the Android app the WebView has no WebUSB, so navigator.usb is provided here on top of Android's own USB API
-     (UsbHost.java): getDevices, requestDevice (Android asks the user once per device), open, claim, control and
+     (UsbHost.java): getDevices, requestDevice (Android asks {{PARTNER_NAME}} once per device), open, claim, control and
      bulk/interrupt transfers, connect/disconnect events. Ordinary WebUSB code runs unchanged.
    - In a browser it is the browser's own WebUSB (Chrome, Edge; desktop or Android Chrome, on https or localhost):
      only a person can pick a device there, so Pandora asks with a button.
@@ -159,7 +159,7 @@ function usbAsk(filters) {   // browsers: only a tap can open Chrome's device ch
     el.innerHTML = '<span>Pandora asks to use a USB device.</span><button id="usbAllow" style="padding:6px 12px;background:#1fe5a5;color:#000;border:0;font-weight:700">Allow a USB device</button><button id="usbNo" style="padding:6px 10px;background:transparent;color:#9fb8ae;border:1px solid #2a3b35">No</button>';
     document.body.appendChild(el);
     const t = setTimeout(() => { el.remove(); reject(new Error('nobody tapped "Allow a USB device" within 2 minutes')); }, 120000);
-    el.querySelector('#usbNo').onclick = () => { clearTimeout(t); el.remove(); reject(new Error('the user declined')); };
+    el.querySelector('#usbNo').onclick = () => { clearTimeout(t); el.remove(); reject(new Error('{{PARTNER_NAME}} declined')); };
     el.querySelector('#usbAllow').onclick = async () => { clearTimeout(t); el.remove(); try { resolve(await navigator.usb.requestDevice({ filters })); } catch (e) { reject(new Error(e.message || 'no device chosen')); } };
   });
 }
@@ -167,7 +167,7 @@ async function usbTool(a) {
   const action = a.action || 'list';
   if (action === 'list') {
     const devs = await usbDevices(true);
-    if (!devs.length) return USBX.native ? 'No USB device is plugged in (or the phone has no USB host support).' : 'No USB device has been allowed on this page yet: use action "request" (the user taps "Allow a USB device").';
+    if (!devs.length) return USBX.native ? 'No USB device is plugged in (or the phone has no USB host support).' : 'No USB device has been allowed on this page yet: use action "request" ({{PARTNER_NAME}} taps "Allow a USB device").';
     return JSON.stringify(devs.map(usbBrief), null, 1);
   }
   if (action === 'request') {
@@ -194,6 +194,6 @@ async function usbTool(a) {
   if (action === 'transfer_out') { const b = usbBytes(a); const r = USBX.native ? await d.transferOut(+a.endpoint, b, timeout) : await d.transferOut(+a.endpoint, b); return show(r); }
   throw new Error('unknown usb action ' + action);
 }
-const USB_TOOL_DEFS = [{ name: 'usb', description: 'USB devices plugged into this phone (USB OTG) or computer: Arduinos and other microcontrollers, serial adapters, sensors, keys, custom devices. list: what is connected (ids, names, vendor:product, interfaces and endpoints). request: ask the user to allow one (optionally vendorId/productId in hex, or classCode); needed once per device. open/close; claim/release an interface (and select_alt). control_in/control_out: control transfers (requestType standard|class|vendor, recipient device|interface|endpoint|other, request, value, index; length for in, data for out). transfer_in/transfer_out: bulk or interrupt transfers on an endpoint number (length for in; data for out). data is hex bytes ("01 a0 ff"), an array of numbers, or text; answers show hex and printable text, and save writes received bytes to a vault file. device: its id, vendor:product, index or part of its name (optional when only one is allowed).',
+const USB_TOOL_DEFS = [{ name: 'usb', description: 'USB devices plugged into this phone (USB OTG) or computer: Arduinos and other microcontrollers, serial adapters, sensors, keys, custom devices. list: what is connected (ids, names, vendor:product, interfaces and endpoints). request: ask {{PARTNER_NAME}} to allow one (optionally vendorId/productId in hex, or classCode); needed once per device. open/close; claim/release an interface (and select_alt). control_in/control_out: control transfers (requestType standard|class|vendor, recipient device|interface|endpoint|other, request, value, index; length for in, data for out). transfer_in/transfer_out: bulk or interrupt transfers on an endpoint number (length for in; data for out). data is hex bytes ("01 a0 ff"), an array of numbers, or text; answers show hex and printable text, and save writes received bytes to a vault file. device: its id, vendor:product, index or part of its name (optional when only one is allowed).',
   parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'request', 'open', 'close', 'claim', 'release', 'select_alt', 'control_in', 'control_out', 'transfer_in', 'transfer_out'] }, device: { type: 'string' }, vendorId: { type: 'string', description: 'hex, e.g. 2341' }, productId: { type: 'string' }, classCode: { type: 'number' }, interface: { type: 'number' }, alternate: { type: 'number' }, endpoint: { type: 'number' }, requestType: { type: 'string', enum: ['standard', 'class', 'vendor'] }, recipient: { type: 'string', enum: ['device', 'interface', 'endpoint', 'other'] }, request: { type: 'number' }, value: { type: 'number' }, index: { type: 'number' }, length: { type: 'number' }, data: { description: 'hex string or array of byte values' }, text: { type: 'string' }, timeout: { type: 'number', description: 'ms (default 5000)' }, save: { type: 'string', description: 'vault path for received bytes' } }, required: ['action'] } }];
 Object.assign(window, { usbTool, USB_TOOL_DEFS, JadeUSBDevice });

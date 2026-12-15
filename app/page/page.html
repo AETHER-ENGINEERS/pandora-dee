@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="en">
+<title>Pandora Dee</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#040807">
+<meta name="description" content="Pandora Dee's Atelier: her notes, shell and tools in one page (Ollama + BusyBox WASM + a virtual filesystem), with her Live2D form. Phone layout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Chakra+Petch:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  if (window.tailwind) tailwind.config = { corePlugins: { preflight: true }, theme: { extend: {
+    colors: { void:'#040807', panel:'#09100e', panel2:'#0f1a17', cy:'#ffb8c6', yl:'#1fe5a5', rd:'#ff3d4f', ok:'#b8ffdf', dim:'#83998f', line:'#1a2d27' },
+    fontFamily: { disp:['Rajdhani','Arial Narrow','sans-serif'], body:['"Chakra Petch"','system-ui','sans-serif'], mono:['"JetBrains Mono"','ui-monospace','Menlo','monospace'] } } } };
+</script>
+<script>/*@@gen marked@@*/</script>
+<style id="katex-css">/*@@gen katex-css@@*/</style>
+<script id="katex-js">/*@@gen katex-js@@*/</script>
+<script>/*@@gen dompurify@@*/</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+<style>
+/* Layout: three-pane netrunner deck — jacks/files | chat stream | terminal/tasks/file/preview. Single committed dark look. */
+:root{
+  --void:#040807; --panel:#09100e; --panel2:#0f1a17; --line:#1a2d27; --line-hot:#1d6b52;
+  --fg:#e3f2ed; --dim:#83998f; --yl:#1fe5a5; --cy:#ffb8c6; --rd:#ff3d4f; --ok:#b8ffdf;
+  --f-disp:'Rajdhani','Arial Narrow',sans-serif; --f-body:'Chakra Petch',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --cut:12px;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--void);color:var(--fg);font-family:var(--f-body);font-size:14px;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+   linear-gradient(transparent 0 calc(100% - 1px), rgba(31,229,165,.035) 0) 0 0/100% 32px,
+   linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(31,229,165,.035) 0) 0 0/32px 100%,
+   radial-gradient(1200px 600px at 85% -10%, rgba(31,229,165,.10), transparent 60%),
+   radial-gradient(900px 500px at -10% 110%, rgba(255,184,198,.06), transparent 60%);}
+body.scanlines::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
+#app{position:relative;z-index:1}
+.disp{font-family:var(--f-disp);letter-spacing:.08em;text-transform:uppercase}
+.mono{font-family:var(--f-mono)}
+.cut{clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.cut-sm{--cut:7px}
+.frame{position:relative;background:var(--line-hot);padding:1px}
+.frame>.inner{background:var(--panel)}
+.frame.cut>.inner{clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.pane{background:linear-gradient(180deg, rgba(14,24,21,.92), rgba(6,11,9,.92));border:1px solid var(--line)}
+.pane-h{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.14em;font-weight:700;font-size:12px;color:var(--yl);display:flex;align-items:center;gap:8px}
+.pane-h::before{content:"";width:6px;height:6px;background:var(--yl);box-shadow:0 0 8px var(--yl)}
+.btn{font-family:var(--f-disp);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px;padding:6px 12px;border:1px solid var(--line-hot);color:var(--yl);background:transparent;transition:background .15s,color .15s,box-shadow .15s;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(31,229,165,.1);box-shadow:0 0 12px rgba(31,229,165,.25)}
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tree-row:focus-visible,.chip:focus-visible{outline:1px solid var(--cy);outline-offset:2px}
+.btn-solid{background:var(--yl);color:#00140c;border-color:var(--yl)}
+.btn-solid:hover{background:#7ff5cb;color:#000}
+.btn-red{border-color:var(--rd);color:var(--rd)} .btn-red:hover{background:rgba(255,61,79,.12);box-shadow:0 0 12px rgba(255,61,79,.35)}
+.btn-cy{border-color:rgba(255,184,198,.5);color:var(--cy)} .btn-cy:hover{background:rgba(255,184,198,.1);box-shadow:0 0 12px rgba(255,184,198,.3)}
+.btn-ghost{border-color:transparent;color:var(--dim);padding:4px 8px} .btn-ghost:hover{color:var(--yl);background:rgba(31,229,165,.06);box-shadow:none}
+.field{width:100%;background:#050a08;border:1px solid var(--line);color:var(--fg);padding:8px 10px;font-family:var(--f-mono);font-size:12.5px}
+.field:focus{border-color:var(--cy);outline:none;box-shadow:0 0 0 1px rgba(255,184,198,.25)}
+.lbl{font-family:var(--f-disp);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:var(--dim)}
+.tab{font-family:var(--f-disp);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px;padding:8px 14px;color:var(--dim);border-bottom:2px solid transparent;cursor:pointer;display:flex;align-items:center;gap:6px;background:none}
+.tab:hover{color:var(--fg)} .tab[aria-selected="true"]{color:var(--yl);border-color:var(--yl);text-shadow:0 0 10px rgba(31,229,165,.45)}
+.badge{font-family:var(--f-mono);font-size:10px;padding:0 5px;background:var(--rd);color:#fff;letter-spacing:0}
+.chip{font-family:var(--f-mono);font-size:11px;padding:2px 8px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;background:rgba(5,10,8,.7)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)} .dot.bad{background:var(--rd);box-shadow:0 0 8px var(--rd)} .dot.busy{background:var(--yl);box-shadow:0 0 8px var(--yl);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-thumb{background:#1b3a30} ::-webkit-scrollbar-thumb:hover{background:var(--line-hot)} ::-webkit-scrollbar-track{background:transparent}
+*{scrollbar-color:#1b3a30 transparent;scrollbar-width:thin}
+
+/* Glitch logo */
+.logo{position:relative;font-family:var(--f-disp);font-weight:700;font-size:22px;letter-spacing:.18em;color:var(--fg);line-height:1}
+.logo::before,.logo::after{content:attr(data-text);position:absolute;inset:0;opacity:0}
+.logo::before{color:var(--cy);transform:translate(-2px,0);clip-path:inset(0 0 55% 0)}
+.logo::after{color:var(--rd);transform:translate(2px,0);clip-path:inset(55% 0 0 0)}
+.logo.glitch::before,.logo:hover::before{opacity:.9;animation:g1 .5s steps(2) 2}
+.logo.glitch::after,.logo:hover::after{opacity:.9;animation:g2 .5s steps(2) 2}
+@keyframes g1{0%{transform:translate(-3px,-1px)}50%{transform:translate(2px,1px);clip-path:inset(10% 0 60% 0)}100%{transform:translate(0)}}
+@keyframes g2{0%{transform:translate(3px,1px)}50%{transform:translate(-2px,0);clip-path:inset(60% 0 5% 0)}100%{transform:translate(0)}}
+.pi-mark{background:var(--yl);color:#000;font-family:var(--f-disp);font-weight:700;font-size:20px;padding:4px 10px 3px;letter-spacing:.06em}
+
+/* Chat */
+.msg-user{align-self:flex-end;max-width:min(78ch,88%)}
+.msg-user .bubble{background:linear-gradient(135deg, rgba(255,184,198,.13), rgba(255,184,198,.04));border:1px solid rgba(255,184,198,.35);padding:10px 14px;white-space:pre-wrap;word-break:break-word;clip-path:none;border-radius:0 10px 0 10px}
+/* a user message is plain text on a tall scrolling page: its chamfered corners are rounded corners in the same two places, not a clip-path, which some browsers paint blank at some display scalings */
+.who{font-family:var(--f-disp);font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:11px}
+.msg-ai{max-width:100%;min-width:0}
+.msg-ai .who{color:var(--yl)} .msg-user .who{color:var(--cy);text-align:right}
+.md{line-height:1.6;max-width:80ch;word-wrap:break-word}
+.md p{margin:.5em 0} .md ul{list-style:square;padding-left:1.3em;margin:.4em 0} .md ol{list-style:decimal;padding-left:1.4em;margin:.4em 0}
+.md li::marker{color:var(--yl)}
+.md h1,.md h2,.md h3{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.08em;color:var(--yl);margin:.8em 0 .3em;font-weight:700;text-wrap:balance}
+.md h1{font-size:20px} .md h2{font-size:17px} .md h3{font-size:15px}
+.md a{color:var(--cy);text-decoration:underline;text-underline-offset:3px}
+.md code{font-family:var(--f-mono);font-size:12.5px;background:#0d2219;color:#8df2c9;padding:1px 5px}
+.md pre{position:relative;background:#030705;border:1px solid var(--line);border-left:2px solid var(--yl);padding:12px 14px;overflow-x:auto;margin:.6em 0;max-width:100%}
+.md pre code{background:none;padding:0;color:#dceee7;font-size:12.5px;line-height:1.55}
+.md blockquote{border-left:2px solid var(--rd);padding-left:10px;color:var(--dim)}
+.md table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%} .md th,.md td{border:1px solid var(--line);padding:4px 8px} .md th{color:var(--yl);font-family:var(--f-disp);letter-spacing:.08em;text-transform:uppercase}
+.copy-btn{position:absolute;top:6px;right:6px;font-family:var(--f-disp);font-size:10px;letter-spacing:.14em;padding:2px 8px;border:1px solid var(--line-hot);color:var(--yl);background:#06100c;opacity:.0;transition:opacity .15s}
+.md pre:hover .copy-btn,.copy-btn:focus{opacity:1}
+.think{border-left:2px dashed rgba(255,61,79,.6);padding:4px 0 4px 12px;color:#d6b9bf;font-size:13px;white-space:pre-wrap;max-height:260px;overflow:auto;font-family:var(--f-mono);font-size:12px}
+details>summary{cursor:pointer;list-style:none} details>summary::-webkit-details-marker{display:none}
+.tool{border:1px solid var(--line);background:rgba(5,10,8,.85);position:relative}
+.tool::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cy)}
+.tool.err::before{background:var(--rd)} .tool.run::before{background:var(--yl);animation:pulse 1s infinite}
+.tool summary{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 14px;min-width:0}
+.tool .tname{font-family:var(--f-disp);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cy);font-size:12.5px;flex:none}
+.tool .targ{font-family:var(--f-mono);font-size:12px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.tool .tstat{font-family:var(--f-mono);font-size:10.5px;flex:none}
+.tool pre{font-family:var(--f-mono);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:340px;overflow:auto;padding:10px 14px;border-top:1px solid var(--line);margin:0;color:#cde3da}
+.diff-add{color:var(--ok);background:rgba(184,255,223,.06);display:block} .diff-del{color:var(--rd);background:rgba(255,61,79,.07);display:block}
+.caret::after{content:"▌";color:var(--yl);animation:pulse .8s infinite;margin-left:2px}
+.composer textarea{background:transparent;resize:none;outline:none;color:var(--fg);font-family:var(--f-body);font-size:14.5px;line-height:1.5}
+.composer textarea::placeholder{color:#5d756c}
+.hint{font-family:var(--f-mono);font-size:11px;color:#5d756c}
+.queued-msg{display:flex;align-items:center;gap:6px;margin-top:3px}.queued-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c2d6ce}
+.queued-btn{flex:none;font:inherit;padding:1px 7px;border:1px solid #1a2d27;border-radius:3px;color:#ffb8c6;background:transparent;cursor:pointer}.queued-btn:hover,.queued-btn:focus-visible{border-color:#ffb8c6}
+.example{border:1px solid var(--line);background:rgba(9,16,14,.8);padding:10px 12px;text-align:left;transition:border-color .15s, background .15s;cursor:pointer}
+.example:hover{border-color:var(--yl);background:rgba(31,229,165,.05)}
+.check-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+
+/* tree */
+.tree-row{display:flex;align-items:center;gap:6px;padding:3px 8px;font-family:var(--f-mono);font-size:12px;color:#c2d6ce;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree-row:hover{background:rgba(31,229,165,.06);color:var(--yl)}
+.tree-row.sel{background:rgba(255,184,198,.08);color:var(--cy)}
+.tree-row .ic{width:14px;text-align:center;color:var(--dim);flex:none}
+.sess{display:block;width:100%;text-align:left;padding:6px 10px;border-left:2px solid transparent;font-size:13px;color:#c2d6ce;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:none}
+.sess:hover{background:rgba(31,229,165,.05)} .sess.busy::after{content:' ●';color:var(--rd)} .peek-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin-bottom:8px;background:rgba(10,20,18,.92);border-bottom:1px solid rgba(31,229,165,.25);font-size:13px;color:#c2d6ce} .peek-wait{opacity:.6} #chatPeek button:not([data-peek-back]){display:none} .sess.on{border-color:var(--yl);color:var(--yl);background:rgba(31,229,165,.07)}
+
+/* tasks */
+.task{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);background:rgba(5,10,8,.7)}
+.task .box{width:14px;height:14px;border:1px solid var(--dim)}
+.task[data-s="in_progress"] .box{border-color:var(--yl);background:repeating-linear-gradient(45deg,var(--yl) 0 2px,transparent 2px 4px)}
+.task[data-s="done"] .box{border-color:var(--ok);background:var(--ok)}
+.task[data-s="done"] .tt{color:var(--dim);text-decoration:line-through}
+.task[data-s="in_progress"]{border-color:var(--line-hot);box-shadow:inset 0 0 18px rgba(31,229,165,.06)}
+
+/* hud */
+.hud{font-family:var(--f-mono);font-size:11px;color:var(--dim)}
+.hud b{color:var(--fg);font-weight:600}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+.toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:80;max-width:min(420px,calc(100vw - 32px))}
+
+/* xterm essentials (inlined) */
+.xterm{cursor:text;position:relative;user-select:none;-ms-user-select:none;-webkit-user-select:none;height:100%}
+.xterm.focus,.xterm:focus{outline:none}
+.xterm .xterm-helpers{position:absolute;top:0;z-index:5}
+.xterm .xterm-helper-textarea{padding:0;border:0;margin:0;position:absolute;opacity:0;left:-9999em;top:0;width:0;height:0;z-index:-5;white-space:nowrap;overflow:hidden;resize:none}
+.xterm .composition-view{background:#000;color:#fff;display:none;position:absolute;white-space:nowrap;z-index:1}
+.xterm .composition-view.active{display:block}
+.xterm .xterm-viewport{background-color:#000;overflow-y:scroll;cursor:default;position:absolute;right:0;left:0;top:0;bottom:0}
+.xterm .xterm-screen{position:relative}
+.xterm .xterm-screen canvas{position:absolute;left:0;top:0}
+.xterm .xterm-scroll-area{visibility:hidden}
+.xterm-char-measure-element{display:inline-block;visibility:hidden;position:absolute;top:0;left:-9999em;line-height:normal}
+.xterm.enable-mouse-events{cursor:default}
+.xterm .xterm-cursor-pointer,.xterm.xterm-cursor-pointer{cursor:pointer}
+.xterm .xterm-accessibility:not(.debug),.xterm .xterm-message{position:absolute;left:0;top:0;bottom:0;right:0;z-index:10;color:transparent;pointer-events:none}
+.xterm .xterm-accessibility-tree:not(.debug) *::selection{color:transparent}
+.xterm .xterm-accessibility-tree{user-select:text;white-space:pre}
+.xterm .live-region{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.xterm-dim{opacity:1!important}
+.xterm-underline-1{text-decoration:underline}
+.xterm-strikethrough{text-decoration:line-through}
+.xterm-screen .xterm-decoration-container .xterm-decoration{z-index:6;position:absolute}
+.xterm-decoration-overview-ruler{z-index:8;position:absolute;top:0;right:0;pointer-events:none}
+.xterm-decoration-top{z-index:2;position:relative}
+#term .xterm-viewport{background:transparent!important}
+
+/* hljs tokens */
+.hljs-keyword,.hljs-selector-tag,.hljs-built_in{color:#ff5c8a}
+.hljs-string,.hljs-attr-value,.hljs-template-tag{color:#8df2c9}
+.hljs-number,.hljs-literal{color:#c792ff}
+.hljs-comment,.hljs-quote{color:#5a7066;font-style:italic}
+.hljs-title,.hljs-title.function_,.hljs-section{color:#5fe3d6}
+.hljs-attr,.hljs-attribute,.hljs-property,.hljs-variable{color:#9ff0d4}
+.hljs-tag,.hljs-name{color:#ff8fb1} .hljs-meta{color:#e7c46a} .hljs-type,.hljs-class .hljs-title{color:#b8ffdf}
+.hljs-addition{color:var(--ok)} .hljs-deletion{color:var(--rd)}
+
+[hidden]{display:none!important}
+body:not(.pb-on) .m-nav [data-tab="playbooks"]{display:none}
+body:not(.pb-on) .m-nav{grid-template-columns:repeat(7,1fr)}
+body:not(.pb-on) .m-nav .tab{font-size:8.8px;letter-spacing:.04em}
+/* ---- find & replace (findbar.js) ---- */
+.find-bar{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+.find-row{display:flex;align-items:center;gap:4px;min-width:0}
+.find-row .field{flex:1 1 auto;min-width:0;padding:6px 8px}
+.find-rep{display:none}
+.find-bar.with-replace .find-rep{display:flex}
+.find-btn{flex:none;min-width:32px;height:32px;padding:0 6px;border:1px solid var(--line);background:transparent;color:var(--dim);font-family:var(--f-mono);font-size:12px;cursor:pointer}
+.find-btn:hover{color:var(--fg)}
+.find-btn[aria-pressed=true]{color:var(--yl);border-color:var(--yl)}
+.find-bar.with-replace #findToggle{color:var(--yl)}
+.find-count{flex:none;font-size:11px;color:var(--dim);min-width:4.5em;text-align:right;white-space:nowrap}
+#findQ.bad{border-color:var(--rd)}
+/* ---- rename & tidy (tidy.js) ---- */
+.tree-more{flex:none;margin-left:2px;width:30px;height:26px;line-height:1;border:0;background:none;color:var(--dim);font-size:16px;opacity:.35;cursor:pointer}
+.tree-row:hover .tree-more,.tree-row:focus-within .tree-more,.tree-more:focus-visible{opacity:1}
+.tree-more:hover{color:var(--yl)}
+@media (pointer:coarse){.tree-more{opacity:.7;width:36px;height:32px}}
+.tree-row .truncate{min-width:0}
+#leavesFoot{overflow-x:auto;scrollbar-width:none}
+#leavesFoot::-webkit-scrollbar{display:none}
+#leavesFoot>.btn{flex:none}
+/* ---- drag to scroll (dragscroll.js) ---- */
+#noteFoot{overflow-x:auto;scrollbar-width:none}
+#noteFoot::-webkit-scrollbar{display:none}
+#noteFoot>.btn{flex:none}
+.can-drag{cursor:grab}
+.can-drag.dragging,.can-drag.dragging *{cursor:grabbing;-webkit-user-select:none;user-select:none}
+.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+/* layer colour cards: the label above a full-width menu, so it fits at any text size */
+.jade-appearance-card .appearance-field{flex-direction:column;align-items:stretch}
+.jade-appearance-card .appearance-field .field{width:100%}
+/* ---- the fantasy look (v26): no grid unless body.cybergrid ---- */
+body:not(.cybergrid)::before{background:radial-gradient(1200px 600px at 85% -10%,rgba(var(--theme-rgb),.10),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(var(--theme-highlight-rgb),.06),transparent 60%)}
+body:not(.cybergrid) .jade-stage::before{left:0;right:0;height:46%;transform:none;-webkit-mask-image:none;mask-image:none;
+  background:radial-gradient(ellipse 46% 34% at 50% 100%,rgba(var(--theme-rgb),.26),transparent 72%),radial-gradient(ellipse 80% 50% at 50% 110%,rgba(var(--theme-highlight-rgb),.10),transparent 70%)}
+body:not(.cybergrid) .jade-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.55;
+  background:radial-gradient(1.5px 1.5px at 18% 72%,rgba(var(--theme-highlight-rgb),.9),transparent 60%),radial-gradient(1px 1px at 30% 40%,rgba(var(--theme-rgb),.9),transparent 60%),radial-gradient(1.5px 1.5px at 72% 64%,rgba(var(--theme-rgb),.9),transparent 60%),radial-gradient(1px 1px at 84% 30%,rgba(var(--theme-highlight-rgb),.9),transparent 60%),radial-gradient(1px 1px at 60% 86%,rgba(var(--theme-highlight-rgb),.8),transparent 60%),radial-gradient(1.5px 1.5px at 10% 22%,rgba(var(--theme-rgb),.7),transparent 60%);
+  animation:jadeDust 9s ease-in-out infinite alternate}
+@keyframes jadeDust{from{opacity:.3;transform:translateY(4px)}to{opacity:.7;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){body:not(.cybergrid) .jade-stage::after{animation:none}}
+/* her name and mood sit beside the controls when there is room, and just below them when there is not */
+.jade-stage{container-type:inline-size}
+@container (max-width:420px){.jade-stage .jade-label{top:44px}}
+/* ---- roomy layout (layout.js) ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body #app{max-width:var(--app-w,560px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+body .modal-bg>.frame{max-width:min(var(--app-w,560px),920px)!important}
+/* iOS Safari zooms into any field under 16px (on screen, so after the text size) when it gets focus */
+@media (pointer:coarse){ :is(textarea,input,select):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){font-size:max(calc(16px / var(--ui-zoom,1)),1em)!important} }
+.ui-handle{position:absolute;z-index:20;touch-action:none}
+.ui-handle::after{content:'';position:absolute;background:var(--yl);opacity:0;transition:opacity .15s}
+.ui-handle:hover::after,.ui-handle.dragging::after{opacity:.9}
+body.ui-dragging,body.ui-dragging *{-webkit-user-select:none!important;user-select:none!important}
+body.ui-dragging .jade-stage{transition:none}
+@media (pointer:coarse){.ui-handle::after{opacity:.35}}
+.ui-app-left,.ui-app-right{display:none;top:0;bottom:0;width:12px;cursor:ew-resize}
+.ui-app-left{left:-12px} .ui-app-right{right:-12px}
+.ui-app-left::after,.ui-app-right::after{top:0;bottom:0;left:5px;width:2px}
+body.room .ui-app-left,body.room .ui-app-right{display:block}
+/* wide: Leaves shows the list beside the open leaf */
+.ui-tree{display:none;top:0;bottom:0;left:calc(var(--tree-w) - 5px);width:10px;cursor:ew-resize}
+.ui-tree::after{top:0;bottom:0;left:4px;width:2px}
+body.wide:is([data-screen=files],[data-screen=file]) .ui-tree{display:block}
+body.wide:is([data-screen=files],[data-screen=file]) .m-screens [data-panel=files]{right:auto;width:var(--tree-w);border-right:1px solid var(--line)}
+body.wide:is([data-screen=files],[data-screen=file]) .m-screens [data-panel=file]{left:var(--tree-w)}
+body.wide [data-panel=files]>.m-sub{flex-wrap:wrap;row-gap:6px}
+body.wide [data-panel=files]>.m-sub .pane-h{flex:1 0 auto}
+/* wide: Pandora beside the conversation (when she is shown full size) */
+body.wide #app:not(.jade-hidden):not(.jade-compact) [data-panel=chat]:not([hidden]){display:grid;grid-template-columns:var(--stage-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+body.wide #app:not(.jade-hidden):not(.jade-compact) [data-panel=chat]>.jade-stage{grid-column:1;grid-row:1/-1;height:auto;border-right:1px solid var(--line)}
+body.wide #app:not(.jade-hidden):not(.jade-compact) [data-panel=chat]>:not(.jade-stage):not(.ui-handle){grid-column:2}
+.ui-stage{display:none;top:0;bottom:0;left:calc(var(--stage-w) - 5px);width:10px;cursor:ew-resize}
+.ui-stage::after{top:0;bottom:0;left:4px;width:2px}
+body.wide #app:not(.jade-hidden):not(.jade-compact) .ui-stage{display:block}
+/* a phone: Pandora's height, dragged from the bottom edge of her stage */
+body:not(.kb) #app:not(.jade-compact) .jade-stage{height:var(--stage-h,clamp(150px,30vh,300px))}
+.ui-stage-h{left:0;right:0;bottom:0;height:16px;cursor:ns-resize}
+.ui-stage-h::after{left:calc(50% - 28px);width:56px;bottom:4px;height:3px;border-radius:2px}
+body.wide .ui-stage-h,#app.jade-compact .ui-stage-h,body.kb .ui-stage-h{display:none}
+/* the editor's Split mode: stacked on a phone, side by side when wide, with a divider between */
+.ui-ed{display:none;position:relative;flex:none;height:10px;cursor:ns-resize}
+.ui-ed::after{left:0;right:0;top:4px;height:2px;opacity:.55;background:var(--line-hot)}
+.note-body[data-mode=split] .ui-ed{display:block}
+#app .note-body[data-mode=split] textarea{flex:0 0 calc(var(--ed-split,.45) * 100%);border-bottom:0}
+#app .note-body[data-mode=split] .note-prev{flex:1 1 0}
+body.wide .note-body[data-mode=split]{flex-direction:row}
+body.wide .note-body[data-mode=split] .ui-ed{height:auto;width:10px;cursor:ew-resize}
+body.wide .note-body[data-mode=split] .ui-ed::after{left:4px;right:auto;top:0;bottom:0;width:2px;height:auto}
+body.kb .note-body .ui-ed{display:none}
+.reply-bar{align-items:center;flex-wrap:wrap}
+.reply-bar [data-ract]{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:.9;filter:none;min-height:30px}
+.reply-bar [data-ract]:hover,.reply-bar [data-ract]:active{color:var(--cy);border-color:var(--line-hot)}
+body.jv-running .reply-bar [data-ract="retry"]{display:none}
+
+#flowsPanel .fl-new,#playbooksPanel .fl-new{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px dashed var(--line-hot)}
+.fl-ex{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--line);background:rgba(5,10,8,.7);color:var(--fg);cursor:pointer}
+.fl-ex b{font-family:var(--f-disp);letter-spacing:.06em;color:var(--yl);font-size:13px} .fl-ex span{font-size:12px;color:var(--dim)} .fl-ex:hover{border-color:var(--line-hot)}
+.fl-runrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);color:var(--fg);font-size:13px;background:none;cursor:pointer}
+.fl-st{font-family:var(--f-mono);font-size:11px;white-space:nowrap} .fl-st-ok{color:var(--ok)} .fl-st-error{color:var(--rd)} .fl-st-running{color:var(--yl)} .fl-st-stopped,.fl-st-skipped{color:var(--dim)}
+.fl-err{border-left:2px solid var(--rd);background:rgba(255,61,79,.08);padding:6px 10px;font-size:12.5px;color:#ffc2c9;white-space:pre-wrap;word-break:break-word}
+.fl-errs{border:1px solid var(--rd);background:rgba(255,61,79,.06);padding:8px 12px;font-size:12.5px;color:#ffc2c9} .fl-errs ul{margin:4px 0 0 16px;list-style:disc}
+.fl-io summary,.fl-srow summary{cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fl-srow{border:1px solid var(--line);background:rgba(5,10,8,.7);padding:6px 10px} .fl-srow.bad{border-color:rgba(255,61,79,.5)}
+.fl-srow pre,.fl-io pre,.fl-out{font-family:var(--f-mono);font-size:11.5px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;background:#030705;border:1px solid var(--line);padding:6px 8px;margin:4px 0;color:#cde3da}
+.fl-title{font-family:var(--f-disp);font-weight:700;letter-spacing:.06em}
+.fl-list{display:flex;flex-direction:column;gap:6px}
+.fl-step{border:1px solid var(--line);background:rgba(5,10,8,.75)} .fl-step.open{border-color:var(--line-hot)} .fl-step.off{opacity:.55} .fl-step.bad{border-color:var(--rd)}
+.fl-step-h{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;cursor:pointer;min-height:44px}
+.fl-ico{width:22px;text-align:center;color:var(--yl);flex:none;font-size:14px}
+.fl-type{font-family:var(--f-disp);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:11px;color:var(--yl);flex:none}
+.fl-sname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#c2d6ce}
+.fl-acts{display:flex;gap:2px;flex:none} .fl-acts button{min-width:32px;height:32px;border:1px solid transparent;color:var(--dim);background:none;font-size:13px}
+.fl-acts button:hover:not(:disabled){color:var(--yl);border-color:var(--line)} .fl-acts button:disabled{opacity:.3} .fl-acts button.armed{color:var(--rd);border-color:var(--rd);padding:0 6px}
+.fl-step-b{display:flex;flex-direction:column;gap:10px;padding:6px 10px 12px;border-top:1px solid var(--line)}
+.fl-branch{border-left:2px solid var(--line-hot);padding:6px 0 6px 10px;display:flex;flex-direction:column;gap:6px}
+.fl-branch-h{font-family:var(--f-disp);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--cy)}
+.fl-add{max-width:230px;color:var(--dim);border-style:dashed}
+.fl-json{min-height:50vh} .field.bad{border-color:var(--rd)} .btn.armed{color:var(--rd);border-color:var(--rd)}
+.jv-js{border-left:2px solid var(--line-hot);padding:4px 0 4px 12px;margin:.6em 0}
+.jv-js-log{font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;background:#030705;border:1px solid var(--line);padding:6px 8px}
+.jv-js-err{color:#ffc2c9;border-left:2px solid var(--rd);padding:4px 8px;font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;word-break:break-word}
+.jv-js-inline{color:var(--cy)} .jv-js-inline.err{color:var(--rd);font-family:var(--f-mono);font-size:12px}
+.jv-dv-wrap{overflow-x:auto;max-width:100%} .jv-dv-table{border-collapse:collapse;width:100%;font-size:13px}
+.jv-dv-table th,.jv-dv-table td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+.jv-dv-table th{color:var(--yl);font-family:var(--f-disp);letter-spacing:.06em;text-transform:uppercase;font-size:11px} .jv-dv-group{margin-top:.5em;font-weight:700}
+.jv-dlg{align-items:center!important;padding:16px!important;background:rgba(0,0,0,.72)!important} .jv-dlg>.frame{height:auto!important}
+.jv-dlg-item{text-transform:none;letter-spacing:0;font-family:var(--f-mono);text-align:left;justify-content:flex-start;font-weight:400}
+
+#settings section.tab-off{display:none!important}
+#settings .set-top{position:sticky;top:-20px;z-index:3;background:var(--panel);margin:-20px -20px 0;padding:20px 20px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+#settings .set-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#settings .set-tabs::-webkit-scrollbar{display:none}
+.set-tab{flex:1 0 auto;font-family:var(--f-disp);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px;padding:7px 8px;border:1px solid var(--line);color:var(--dim);background:transparent;cursor:pointer;white-space:nowrap}
+.set-tab:hover{color:var(--fg)} .set-tab[aria-selected="true"]{color:var(--yl);border-color:var(--yl);background:rgba(31,229,165,.07)}
+#settings .set-foot{position:sticky;bottom:-20px;z-index:3;background:var(--panel);margin:0 -20px -20px;padding:10px 20px 20px;border-top:1px solid var(--line)}
+
+/* history compaction */
+.compact-card{border:1px dashed var(--line-hot);background:rgba(31,229,165,.04);font-size:13px}
+.compact-card>summary{display:flex;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap;font-family:var(--f-disp);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--yl);font-size:12px}
+.compact-card .hud{text-transform:none;letter-spacing:0;font-weight:400}
+.compact-ic{font-size:15px;color:var(--cy)}
+.compact-body{padding:4px 14px 12px;border-top:1px solid var(--line)}
+.chat-earlier{align-self:center;font-size:12px;margin:4px 0 8px}
+.letter-card{border:1px dashed var(--line);background:rgba(189,114,243,.05);font-size:13px}
+.letter-card>summary{display:flex;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap;cursor:pointer;color:var(--dim);font-size:12px}
+.letter-card>summary .hud{color:var(--dim)}
+.letter-body{padding:6px 10px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.compact-pending{padding:8px 12px;color:var(--dim);font-family:var(--f-mono);font-size:12px;animation:pulse 1.2s infinite}
+/* scheduled prompts */
+.sched-card{border:1px solid var(--line);background:rgba(5,10,8,.7);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.sched-card.off{opacity:.6}
+.sched-name{font-family:var(--f-disp);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--yl)}
+.sched-prompt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#c2d6ce;font-size:13px;line-height:1.45}
+.sched-form{border:1px solid var(--line-hot);padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(9,16,14,.95)}
+.sched-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#schedPreview.err{color:var(--rd)}
+.sched-switch{position:relative;display:inline-block;width:42px;height:24px;flex:none;cursor:pointer}
+.sched-switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sched-switch span{position:absolute;inset:0;border:1px solid var(--line-hot);background:#050a08;transition:background .15s}
+.sched-switch span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--dim);transition:transform .15s,background .15s}
+.sched-switch input:checked+span{background:rgba(31,229,165,.18)}
+.sched-switch input:checked+span::after{transform:translateX(18px);background:var(--yl);box-shadow:0 0 8px var(--yl)}
+.sched-switch input:focus-visible+span{outline:1px solid var(--cy);outline-offset:2px}
+.sched-card .btn.armed{background:var(--rd);border-color:var(--rd);color:#fff}
+/* Jade stage */
+.jade-stage{position:relative;flex:none;height:clamp(210px,40%,430px);overflow:hidden;border-bottom:1px solid var(--line);
+  background:radial-gradient(ellipse 70% 62% at 50% 30%, rgba(31,229,165,.20), transparent 70%), linear-gradient(180deg,#07150f 0%,#030806 100%)}
+.jade-stage::before{content:"";position:absolute;left:-25%;right:-25%;bottom:0;height:48%;pointer-events:none;z-index:0;
+  background:linear-gradient(transparent 0 calc(100% - 1px), rgba(31,229,165,.16) 0) 0 0/100% 18px, linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(31,229,165,.12) 0) 0 0/36px 100%;
+  transform:perspective(260px) rotateX(58deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(transparent,#000 75%);mask-image:linear-gradient(transparent,#000 75%)}
+.jade-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;z-index:1}
+.jade-label{position:absolute;top:9px;left:11px;z-index:3;display:flex;align-items:center;gap:8px;font-family:var(--f-disp);font-weight:700;letter-spacing:.22em;font-size:12px;color:var(--yl);text-shadow:0 0 10px rgba(31,229,165,.5);pointer-events:none}
+.jade-mood{font-family:var(--f-mono);font-weight:400;letter-spacing:.06em;font-size:10.5px;color:var(--cy);border:1px solid rgba(255,184,198,.35);padding:0 6px;text-transform:uppercase;text-shadow:none;background:rgba(3,7,5,.5)}
+.jade-ctrls{position:absolute;top:5px;right:5px;z-index:3;display:flex;gap:2px}
+.jade-ctrls .btn{background:rgba(3,7,5,.6);font-size:11px}
+.jade-ctrls .btn[aria-pressed="true"]{color:var(--yl);border-color:var(--line-hot)}
+.jade-bubble{position:absolute;left:12px;right:12px;bottom:10px;z-index:3;max-height:40%;overflow:hidden;padding:7px 11px;font-size:12.5px;line-height:1.45;color:var(--fg);background:rgba(3,10,8,.8);border:1px solid var(--line-hot);border-left:2px solid var(--yl);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);overflow-wrap:anywhere}
+.jade-bubble .who{color:var(--yl);margin-right:8px;font-size:10.5px}
+.jade-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 24px;font-family:var(--f-mono);font-size:11.5px;color:var(--dim);z-index:2;pointer-events:none}
+#btnShowJade{margin-left:auto}
+/* chat bar + session rows */
+.chat-bar{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 16px;border-bottom:1px solid var(--line);min-width:0;flex-wrap:nowrap}
+.chat-bar>.btn,#chatMeta{flex:none;white-space:nowrap}
+.chat-title{font-family:var(--f-disp);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:14px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;background:none;cursor:text;text-align:left;padding:2px 0}
+.chat-title:hover{color:var(--yl)}
+.chat-title-input{flex:1 1 auto;min-width:0;padding:4px 8px}
+.btn.armed{background:var(--rd);border-color:var(--rd);color:#fff}
+.sess-row{display:flex;align-items:stretch;min-width:0}
+.sess-search{padding:0 12px 8px}.sess-search .field{width:100%}.sess-search-note{padding:0 12px 6px}
+.sess-snip{display:block;margin-top:2px;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sess-snip mark{background:rgba(31,229,165,.18);color:var(--yl)}
+.sess-row .sess{flex:1;min-width:0}
+.sess-x{opacity:0;padding:0 10px;color:var(--dim);font-family:var(--f-mono);font-size:12px;background:none;cursor:pointer;flex:none}
+.sess-row:hover .sess-x,.sess-x:focus-visible{opacity:1}
+.sess-x:hover{color:var(--rd)}
+.sess-x.armed{opacity:1;color:#fff;background:var(--rd);font-family:var(--f-disp);font-weight:700;letter-spacing:.1em}
+@media (hover:none){ .sess-x{opacity:.65} }
+.sess-meta{font-family:var(--f-mono);font-size:10px;color:var(--dim);padding:0 10px 4px 12px}
+
+/* ============ MOBILE SHELL ============
+   One screen at a time, bottom tab bar, sessions drawer, sheets. Sized to the visual viewport so the
+   on-screen keyboard never covers the composer. */
+:root{--vvh:100dvh;--nav-h:58px;--top-h:52px}
+html,body{height:100%;overscroll-behavior:none}
+body{font-size:15px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#app{position:fixed;left:0;right:0;top:0;height:var(--vvh);display:flex;flex-direction:column;max-width:560px;margin:0 auto;
+  border-inline:1px solid var(--line);background:rgba(4,8,7,.6)}
+@media (max-width:560px){ #app{border-inline:0} }
+.m-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px;min-height:var(--top-h);border-bottom:1px solid var(--line);background:rgba(4,8,7,.92);z-index:5}
+.icon-btn{width:42px;height:42px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--yl);border:1px solid var(--line);background:rgba(5,10,8,.7)}
+.icon-btn:active{background:rgba(31,229,165,.15)}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.m-brand{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;background:none;text-align:left;padding:0}
+.m-brand .logo{font-size:18px;letter-spacing:.16em}
+.m-model{font-family:var(--f-mono);font-size:11px;color:var(--dim);margin-top:3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.m-screens{flex:1;min-height:0;position:relative}
+.m-screen{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+.m-nav{flex:none;display:grid;grid-template-columns:repeat(8,1fr);border-top:1px solid var(--line);background:rgba(4,8,7,.96);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.m-nav .tab{flex-direction:column;justify-content:center;gap:3px;height:var(--nav-h);padding:0;border-bottom:0;border-top:2px solid transparent;font-size:8.2px;letter-spacing:.01em;position:relative}
+.m-nav .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.m-nav .tab[aria-selected="true"]{border-top-color:var(--yl)}
+.m-nav .badge{position:absolute;top:6px;left:calc(50% + 6px)}
+body.kb .m-nav{display:none}
+.m-sub{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);min-width:0}
+.m-sub .pane-h{flex:1;min-width:0}
+.btn{min-height:38px;padding:8px 12px}
+.btn-ghost{padding:8px 10px}
+/* chat screen */
+.jade-stage{height:clamp(150px,30vh,300px);transition:height .25s ease}
+#app.jade-compact .jade-stage, body.kb .jade-stage{height:76px}
+#app.jade-compact .jade-bubble, body.kb .jade-bubble{left:88px;right:8px;top:9px;bottom:auto;max-height:58px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:12px;line-height:1.4;padding:4px 10px}
+#app.jade-compact .jade-bubble .who, body.kb .jade-bubble .who{display:none}
+#app.jade-compact .jade-label, body.kb .jade-label{display:none}
+#app.jade-compact .jade-ctrls .hide-compact, body.kb .jade-ctrls{display:none}
+#app.jade-hidden .jade-stage{display:none}
+.jade-ctrls .btn{min-height:32px;padding:4px 8px;font-size:10.5px;letter-spacing:.1em}
+.jade-ctrls .btn[aria-pressed="true"]{color:#00140c;background:var(--yl);border-color:var(--yl)}
+#chat{padding:14px 12px 10px!important;gap:14px!important;overscroll-behavior:contain}
+.chat-bar{padding:4px 6px 4px 12px;gap:6px}
+.chat-bar .btn{min-height:34px;padding:6px 9px}
+.chat-title{font-size:13px}
+#chatMeta{display:none}
+.msg-user{max-width:92%}
+.md{font-size:14.5px}
+.md pre{margin-inline:-2px}
+.copy-btn{opacity:.85;padding:4px 10px}
+.tool summary{padding:10px 10px 10px 14px}
+.composer-wrap{flex:none;padding:6px 8px calc(6px + (env(safe-area-inset-bottom,0px) * 0));border-top:1px solid var(--line);background:rgba(4,8,7,.94)}
+body.kb .composer-wrap{padding-bottom:6px}
+.composer .inner{padding:6px 6px 6px 12px!important;gap:8px!important;align-items:flex-end}
+.composer textarea{font-size:16px;line-height:1.4;padding:7px 0;max-height:140px}
+#btnSend{min-height:42px;min-width:64px}
+#btnAbort{min-height:42px;min-width:64px;margin-right:6px}
+.hud{font-size:10.5px}
+#hud{gap:10px!important;margin-top:4px!important;padding-inline:4px}
+/* empty state tuned for phones */
+#chat h1.disp{font-size:clamp(26px,8vw,34px)!important}
+#chat .example{padding:12px}
+/* shell screen */
+.qk{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 8px;border-top:1px solid var(--line);scrollbar-width:none}
+.qk::-webkit-scrollbar{display:none}
+.qk button{flex:none;min-width:44px;height:38px;padding:0 10px;font-family:var(--f-mono);font-size:13px;color:var(--fg);border:1px solid var(--line);background:rgba(5,10,8,.8)}
+.qk button:active{background:rgba(31,229,165,.18);color:var(--yl)}
+.term-bar{flex:none;display:flex;gap:6px;align-items:center;padding:6px 8px;border-top:1px solid var(--line);background:rgba(4,8,7,.94)}
+.term-bar .prompt{font-family:var(--f-mono);color:var(--yl);font-size:14px}
+.term-bar input{flex:1;min-width:0;font-size:16px;font-family:var(--f-mono);background:#050a08;border:1px solid var(--line);color:var(--fg);padding:9px 10px}
+.term-bar input:focus{border-color:var(--yl);outline:none}
+#term{padding:6px 4px!important}
+/* files */
+.tree-row{padding:11px 12px!important;font-size:13.5px}
+.field{font-size:16px}
+#fileEd{font-size:13px!important}
+/* drawer */
+.drawer-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s}
+.drawer{position:fixed;top:0;bottom:0;left:0;z-index:61;width:min(86vw,360px);display:flex;flex-direction:column;background:var(--panel);border-right:1px solid var(--line-hot);
+  transform:translateX(-102%);transition:transform .25s ease;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body.drawer-open .drawer{transform:none} body.drawer-open .drawer-bg{opacity:1;pointer-events:auto}
+.drawer .sess{padding:12px 14px;font-size:14.5px}
+.drawer .sess-x{padding:0 14px}
+#sessList{max-height:none!important;flex:1}
+.status-grid{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+.status-grid .chip{justify-content:flex-start;padding:6px 8px;font-size:11.5px}
+/* settings as a full-screen sheet */
+.modal-bg{padding:0;align-items:stretch;background:var(--void)}
+.modal-bg>.frame{max-width:560px!important;max-height:none!important;height:100%;margin:0 auto;padding:0}
+.modal-bg>.frame,.modal-bg>.frame>.inner{clip-path:none!important}
+.modal-bg .inner{padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px))!important}
+.modal-bg .grid{grid-template-columns:1fr!important}
+.toast{left:12px;right:12px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom,0px));max-width:none}
+@media (hover:none){ .md pre .copy-btn{opacity:.85} }
+@media (prefers-reduced-motion:reduce){ .drawer,.drawer-bg,.jade-stage{transition:none} }
+/* ---------- vault ---------- */
+.vault-search{flex:none;display:flex;gap:6px;align-items:center;padding:8px 10px 4px}
+.vault-search .field{flex:1;min-width:0;margin:0}
+.tag-bar{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 10px 8px;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.tag-bar::-webkit-scrollbar{display:none}
+.tag-chip{display:inline-flex;align-items:center;gap:4px;flex:none;font-family:var(--f-mono);font-size:12px;color:var(--cy);border:1px solid rgba(255,184,198,.35);background:rgba(255,184,198,.07);padding:3px 8px;text-decoration:none!important;white-space:nowrap}
+.tag-chip.on{background:var(--cy);color:#1a0509;border-color:var(--cy)}
+.tag-bar .tag-chip{min-height:32px}
+.lk-badge{font-family:var(--f-mono);font-size:10px;color:var(--yl);border:1px solid rgba(31,229,165,.35);padding:0 4px;line-height:16px}
+.lk-badge.out{color:var(--cy);border-color:rgba(255,184,198,.35)}
+.search-hit{display:block;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+.search-hit:active,.link-item:active{background:rgba(31,229,165,.08)}
+mark{background:rgba(31,229,165,.25);color:var(--fg);padding:0 1px}
+.save-state{font-size:10px;letter-spacing:.08em;color:var(--dim);flex:none}
+.save-state[data-s="editing…"]{color:var(--cy)}
+.seg{display:flex;flex:none;border:1px solid var(--line)}
+.seg button{font-family:var(--f-disp);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:11px;padding:0 9px;min-height:34px;color:var(--dim)}
+.seg button[aria-pressed="true"]{background:var(--yl);color:#00140c}
+.note-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.note-body textarea{flex:1;min-height:0;background:#030705;color:#dceee7;tab-size:2;font-size:14px!important;border:0}
+.note-prev{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 40px;overscroll-behavior:contain}
+.note-body[data-mode="edit"] .note-prev{display:none}
+.note-body[data-mode="read"] textarea{display:none}
+.note-body[data-mode="split"] textarea{flex:1 1 45%;border-bottom:1px solid var(--line-hot)}
+.note-body[data-mode="split"] .note-prev{flex:1 1 55%}
+body.kb .note-body[data-mode="split"] .note-prev{display:none}
+.md-tools button{min-width:40px}
+.link-suggest{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 8px;border-top:1px solid var(--line-hot);background:rgba(9,16,14,.98);scrollbar-width:none}
+.link-suggest button{flex:none;display:flex;flex-direction:column;align-items:flex-start;max-width:200px;padding:5px 10px;border:1px solid var(--line);background:rgba(31,229,165,.06);text-align:left}
+.link-suggest button span{font-size:13px;color:var(--yl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.link-suggest button small{font-family:var(--f-mono);font-size:9.5px;color:var(--dim)}
+.link-suggest button.new span{color:var(--cy)}
+.links-panel{flex:none;max-height:42%;overflow-y:auto;padding:10px 12px;border-top:1px solid var(--line-hot);background:var(--panel)}
+.link-item{display:block;width:100%;text-align:left;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.note-props{display:grid;gap:2px;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);background:rgba(15,26,23,.6);font-family:var(--f-mono);font-size:11.5px}
+.note-props div{display:flex;gap:10px}.note-props span{color:var(--dim);min-width:72px}.note-props b{color:var(--fg);font-weight:500}
+/* markdown note styling (taken from the NeuroRead look, recoloured jade) */
+.note-md{max-width:72ch;margin:0 auto;font-size:15.5px;line-height:1.7}
+.note-md h1{font-size:25px;padding-bottom:6px;border-bottom:1px solid var(--line-hot);text-shadow:2px 0 rgba(255,61,79,.35),-2px 0 rgba(255,184,198,.3)}
+.note-md h2{font-size:19px;border-left:3px solid var(--yl);padding-left:10px}
+.note-md h3{font-size:16px;color:var(--cy)}
+.note-md h4,.note-md h5,.note-md h6{font-family:var(--f-disp);font-weight:700;color:var(--ok);margin:.8em 0 .3em}
+.note-md hr{border:0;height:1px;margin:1.4em 0;background:linear-gradient(90deg,transparent,var(--yl),var(--cy),transparent)}
+.note-md img{max-width:100%;border:1px solid var(--line)}
+.note-md li.md-task{list-style:none;margin-left:-1.2em}
+.note-md li.md-task input{accent-color:var(--yl);width:17px;height:17px;vertical-align:-3px;margin-right:6px}
+.note-md li.md-task.done{color:var(--dim);text-decoration:line-through}
+.note-md .flash{animation:hflash 1.2s ease}
+@keyframes hflash{from{background:rgba(31,229,165,.25)}to{background:transparent}}
+.md a.wiki-link{color:var(--yl);text-decoration:none;border-bottom:1px dashed rgba(31,229,165,.6);padding:0 1px}
+.md a.wiki-link::before{content:'⟦';opacity:.45;font-size:.85em}
+.md a.wiki-link::after{content:'⟧';opacity:.45;font-size:.85em}
+.md a.wiki-link.missing{color:var(--cy);border-bottom-color:rgba(255,61,79,.7);opacity:.85}
+.md a.tag-chip{padding:0 6px;font-size:.85em;vertical-align:1px}
+
+.msg-actions{display:flex;justify-content:flex-end;gap:2px;margin-top:-2px}
+.msg-actions button{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:6px 8px;min-height:30px}
+.msg-actions button:active,.msg-actions button:hover{color:var(--cy)}
+.msg-edit textarea{font-size:15px;min-width:min(78vw,520px)}
+.slash-suggest{margin:0 0 6px;border:1px solid var(--line-hot)}
+.math-tex{color:var(--fg)}
+div.math-tex{overflow-x:auto;overflow-y:hidden;margin:.7em 0;padding:4px 0;max-width:100%}
+.math-raw{font-family:var(--f-mono);font-size:.92em;color:#8df2c9}
+.katex{font-size:1.08em}
+.katex-display{margin:0}
+.skill-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+
+.fb-row{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.fb-row .icon-btn{width:34px;height:34px;font-size:12px}
+.fb-row .icon-btn[disabled]{opacity:.25}
+
+.attach-btn{width:40px;height:42px;flex:none;align-self:flex-end}
+.attach-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+.attach-bar{display:flex;gap:6px;overflow-x:auto;padding:0 0 6px;scrollbar-width:none}
+.att-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.att-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;flex:none;padding:4px 8px;border:1px solid rgba(255,184,198,.35);background:rgba(255,184,198,.06);font-size:12.5px;color:var(--fg);text-decoration:none!important}
+.att-chip img{width:34px;height:34px;object-fit:cover;border:1px solid var(--line)}
+.att-chip b{font-family:var(--f-mono);font-size:10px;color:var(--cy)}
+.att-chip small{font-family:var(--f-mono);font-size:10px;color:var(--dim);white-space:nowrap}
+.att-chip button{color:var(--dim);font-size:16px;padding:0 4px;min-width:26px;min-height:26px}
+.drop-hot{outline:2px dashed var(--cy);outline-offset:-6px}
+
+.mcp-row{display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--line);background:rgba(9,16,14,.6)}
+.mcp-row .btn{min-height:34px;padding:4px 10px}
+.mcp-tools{margin-top:6px;max-height:260px;overflow-y:auto;border-top:1px dashed var(--line);padding-top:6px}
+.mcp-tool{padding:4px 0;font-size:12.5px}
+.mcp-add{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px dashed var(--line-hot)}
+
+.when{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10px;letter-spacing:0;text-transform:none;color:var(--dim,#83998f);font-weight:400;margin-left:6px}
+.msg-user .who{display:flex;justify-content:flex-end;align-items:baseline;gap:4px}
+.rate-bar{display:flex;gap:6px;margin-top:2px}
+.rate-bar button{font-size:13px;line-height:1;padding:5px 9px;border:1px solid var(--line);background:rgba(9,16,14,.6);opacity:.55;filter:grayscale(1)}
+.rate-bar button.on{opacity:1;filter:none;border-color:var(--line-hot)}
+
+.md img.md-img{max-width:100%;height:auto;display:block;margin:8px 0;border:1px solid var(--line);background:rgba(9,16,14,.6);cursor:zoom-in}
+.md img.md-img.missing{min-height:44px;min-width:160px;padding:10px;font:12px "JetBrains Mono",monospace;color:var(--rd);border-style:dashed;cursor:default}
+.md p > img.md-img{display:inline-block;vertical-align:middle}
+.note-embed{border-left:2px solid var(--line-hot);padding:4px 0 4px 12px;margin:10px 0;background:rgba(31,229,165,.03)}
+.note-embed .embed-h{font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+.file-chip{display:inline-block;padding:2px 8px;border:1px solid var(--line);text-decoration:none}
+.lightbox{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.lightbox img{max-width:100%;max-height:calc(100% - 60px);object-fit:contain}
+.lightbox .lb-cap{color:#83998f;margin-top:8px;word-break:break-all;text-align:center}
+.lightbox .lb-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
+.image-file img.md-img{margin:0 auto}
+.secret-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.secret-row .btn{min-height:32px;padding:3px 10px;margin-left:auto}
+
+.app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.app-tile{position:relative;border:1px solid var(--line);background:rgba(9,16,14,.6)}
+.app-open{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:16px 10px 12px;text-align:center;background:none;color:inherit}
+.app-open img,.app-noic{width:56px;height:56px;object-fit:cover;border:1px solid var(--line-hot);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--yl)}
+.app-open b{font-size:13.5px;line-height:1.2;word-break:break-word}
+.app-open .hud{font-size:10.5px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.app-more{position:absolute;top:2px;right:2px;width:34px;height:34px;color:var(--dim);background:none;font-size:18px}
+.xdc-ov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#000}
+.xdc-bar{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;border-bottom:1px solid var(--line);background:rgba(4,8,7,.98)}
+.xdc-bar .btn{min-height:38px;min-width:40px;padding:4px 10px}
+.xdc-ic{width:30px;height:30px;object-fit:cover;border:1px solid var(--line)}
+.xdc-ic-x{display:flex;align-items:center;justify-content:center;color:var(--yl)}
+.xdc-t{flex:1;display:flex;flex-direction:column;line-height:1.15}
+.xdc-t .hud{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xdc-frame-wrap{flex:1;position:relative;background:#fff}
+.xdc-frame-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.xdc-menu-bg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.xdc-menu{width:100%;max-width:520px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));background:#06100c;border-top:1px solid var(--line-hot)}
+#graphCv{background:radial-gradient(circle at 50% 45%,rgba(31,229,165,.06),transparent 70%)}
+/* ---------- gemstone themes ---------- */
+:root{--theme-rgb:31,229,165;--theme-highlight-rgb:255,184,198;--theme-ink:#00140c;--theme-gradient:linear-gradient(90deg,#1fe5a5,#ffb8c6)}
+body::before{background:
+  linear-gradient(transparent 0 calc(100% - 1px),rgba(var(--theme-rgb),.035) 0) 0 0/100% 32px,
+  linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(var(--theme-rgb),.035) 0) 0 0/32px 100%,
+  radial-gradient(1200px 600px at 85% -10%,rgba(var(--theme-rgb),.10),transparent 60%),
+  radial-gradient(900px 500px at -10% 110%,rgba(var(--theme-highlight-rgb),.06),transparent 60%)}
+.jade-stage{background:radial-gradient(ellipse 70% 62% at 50% 30%,rgba(var(--theme-rgb),.20),transparent 70%),linear-gradient(180deg,#07150f 0%,#030806 100%)}
+.jade-stage::before{background:linear-gradient(transparent 0 calc(100% - 1px),rgba(var(--theme-rgb),.16) 0) 0 0/100% 18px,linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(var(--theme-rgb),.12) 0) 0 0/36px 100%}
+.jade-label{text-shadow:0 0 10px rgba(var(--theme-rgb),.5)}
+.jade-theme-label{display:inline-flex;align-items:center;justify-content:center;min-height:27px;pointer-events:auto;cursor:pointer;font-family:var(--f-disp);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.2;color:var(--cy);border:1px solid rgba(var(--theme-highlight-rgb),.35);padding:2px 7px;background:rgba(3,7,5,.52)}
+.jade-theme-label::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;margin-right:5px;background:var(--yl);box-shadow:0 0 7px var(--yl)}
+.jade-theme-label:hover{color:var(--yl);border-color:var(--yl);background:rgba(var(--theme-rgb),.08)}
+.jade-theme-label:focus-visible{outline:2px solid var(--yl);outline-offset:2px}
+@media(max-width:360px){.jade-mood{display:none}}
+.jade-bubble{border-color:rgba(var(--theme-rgb),.42)}
+.jade-bubble .who{color:var(--yl)}
+.text-yl{color:var(--yl)!important}.bg-yl{background-color:var(--yl)!important}.border-yl{border-color:var(--yl)!important}
+.text-cy{color:var(--cy)!important}.bg-cy{background-color:var(--cy)!important}.border-cy{border-color:var(--cy)!important}
+.accent-emerald-400,.accent-emerald-500{accent-color:var(--yl)!important}
+.btn-solid{color:var(--theme-ink)}
+.seg button[aria-pressed="true"]{color:var(--theme-ink)}
+.tag-chip.on{color:var(--theme-ink);background:var(--cy);border-color:var(--cy)}
+.gem-theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:7px}
+.gem-theme{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;border:1px solid var(--line);background:rgba(5,10,8,.55);color:var(--dim);font-family:var(--f-disp);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:left;transition:background .15s,border-color .15s,color .15s}
+.gem-theme:hover{border-color:var(--yl);color:var(--fg);background:rgba(var(--theme-rgb),.07)}
+.gem-theme[aria-pressed="true"]{border-color:var(--yl);color:var(--fg);background:rgba(var(--theme-rgb),.12);box-shadow:inset 0 0 0 1px rgba(var(--theme-rgb),.3)}
+.gem-theme:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.gem-theme-swatch{width:14px;height:14px;flex:none;border-radius:50%;background:var(--swatch);box-shadow:0 0 9px var(--swatch);border:1px solid rgba(255,255,255,.38)}
+.gem-theme-swatch.spectrum{background:conic-gradient(#f34b68,#ffd15c,#54d78b,#54c8e8,#607df1,#b46bed,#f34b68);box-shadow:0 0 9px rgba(189,114,243,.55)}
+.gem-theme-swatch.custom-gradient{background:linear-gradient(135deg,#f34b68,#62a4ff);box-shadow:0 0 9px rgba(154,116,239,.55)}
+body[data-jade-theme="custom-gradient"] .gem-theme-swatch.custom-gradient{background:var(--theme-gradient)}
+.theme-custom-controls{padding:9px 10px;border:1px solid var(--line);background:rgba(5,10,8,.45)}
+.jade-appearance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.jade-appearance-card{min-width:0;padding:8px 9px;border:1px solid var(--line);background:rgba(3,8,6,.55)}
+.jade-appearance-card legend{padding:0 5px;color:var(--yl);font-family:var(--f-disp);font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.appearance-field{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.appearance-field .field{width:112px;min-width:0;flex:none}
+.appearance-gradient-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.appearance-gradient-fields .appearance-field{align-items:flex-start;flex-direction:column}
+.appearance-help{margin-top:8px;font-size:10px;line-height:1.4}
+.theme-color-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
+.theme-color-field{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px}
+.theme-color-input{width:48px;height:36px;flex:none;padding:3px;border:1px solid var(--line-hot);background:var(--panel);cursor:pointer}
+.theme-color-input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+body[data-jade-theme="custom-gradient"] .btn-solid{background:var(--theme-gradient);border-color:transparent;color:var(--theme-ink)}
+body[data-jade-theme="custom-gradient"] .jade-theme-label{background:var(--theme-gradient);border-color:transparent;color:var(--theme-ink)}
+
+</style>
+
+<div id="app">
+  <header class="m-top">
+    <button class="icon-btn cut cut-sm" id="btnDrawer" aria-label="Chats and status"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <button class="m-brand" id="btnBrand" aria-label="Open chats and model picker">
+      <span class="logo glitch" id="logo" data-text="PANDORA DEE">PANDORA DEE</span>
+      <span class="m-model"><span class="dot" id="hdrDot"></span><span id="hdrModel">no model</span></span>
+    </button>
+    <button class="icon-btn cut cut-sm" id="btnNewTop" aria-label="New branch"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon-btn cut cut-sm" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
+  </header>
+
+  <main class="m-screens">
+    <!-- CHAT -->
+    <section class="m-screen" data-panel="chat">
+      <div class="jade-stage" id="jadeStage">
+        <div class="jade-label"><span class="dot busy" id="jadeDot"></span><button type="button" class="jade-theme-label" id="btnTheme" aria-label="Choose Pandora's gemstone theme" title="Choose Pandora's gemstone colors">Jade</button><span class="jade-mood" id="jadeMood">booting</span></div>
+        <div class="jade-ctrls">
+          <button class="btn btn-ghost" id="btnVoice" aria-pressed="false" title="Read replies aloud">Voice</button>
+          <button class="btn btn-ghost hide-compact" id="btnFrame" title="Switch between portrait and full body">Full</button>
+          <button class="btn btn-ghost" id="btnCompact" title="Shrink the avatar">Shrink</button>
+          <button class="btn btn-ghost hide-compact" id="btnHideJade" title="Hide the avatar">Hide</button>
+        </div>
+        <div class="jade-status" id="jadeStatus">waking her up…</div>
+        <div class="jade-bubble" id="jadeBubble" hidden></div>
+      </div>
+      <div class="chat-bar">
+        <button class="chat-title" id="chatTitle" title="Rename this branch">New session</button>
+        <input id="chatTitleInput" class="field chat-title-input" aria-label="Chat title" hidden>
+        <span class="hud" id="chatMeta"></span>
+        <span class="flex-1"></span>
+        <button class="btn btn-ghost" id="btnShowJade" hidden>Pandora</button>
+        <button class="btn btn-ghost" id="btnCompactChat" title="Summarise older turns to free up context">Compact</button>
+        <button class="btn btn-ghost" id="btnCopyChat" title="Copy this branch as Markdown">Copy</button>
+        <button class="btn btn-ghost" id="btnDelChat" title="Delete this branch">Delete</button>
+      </div>
+      <div id="chat" class="flex-1 overflow-y-auto min-h-0 flex flex-col"></div>
+      <div id="chatPeek" class="flex-1 overflow-y-auto min-h-0 flex flex-col" hidden></div>
+      <div class="composer-wrap">
+        <div id="queueNote" class="hint mb-1" hidden></div>
+        <div class="link-suggest slash-suggest" id="slashSuggest" hidden></div>
+        <div class="attach-bar" id="attachBar" hidden></div>
+        <div class="frame cut cut-sm composer">
+          <div class="inner flex">
+            <button type="button" class="icon-btn attach-btn" id="btnAttach" aria-label="Attach files"><svg viewBox="0 0 24 24"><path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1L13 4.3a3.3 3.3 0 014.7 4.7l-8.3 8.3a1.7 1.7 0 01-2.4-2.4l7.6-7.6"/></svg></button>
+            <input type="file" id="attachInput" multiple hidden>
+            <label for="input" class="sr-only">Message</label>
+            <textarea id="input" rows="1" class="flex-1 min-w-0" enterkeyhint="enter" placeholder="Message the agent…  (/help for commands)"></textarea>
+            <button type="button" class="btn btn-red cut cut-sm" id="btnAbort" hidden title="Stop the current turn" aria-label="Abort: stop the current turn">Abort</button>
+            <button class="btn btn-solid cut cut-sm" id="btnSend">Send</button>
+          </div>
+        </div>
+        <div class="flex items-center flex-wrap hud" id="hud">
+          <span>CTX <b id="hudCtx">0</b></span><span><b id="hudTps">—</b></span><span>TURN <b id="hudTurn">0</b></span><span class="flex-1"></span><span id="hudState">IDLE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHELL -->
+    <section class="m-screen" data-panel="term" hidden>
+      <div class="m-sub"><div class="pane-h">BusyBox shell</div><button class="btn btn-ghost" id="btnTermClear">Clear</button></div>
+      <div id="term" class="flex-1 min-h-0" style="background:rgba(3,7,6,.85)"></div>
+      <div class="qk" id="quickKeys" aria-label="Shell keys">
+        <button data-k="hist-up" aria-label="Previous command">↑</button><button data-k="hist-down" aria-label="Next command">↓</button>
+        <button data-k="tab" aria-label="Complete file name">Tab</button><button data-k="ctrlc" aria-label="Stop the running command">^C</button>
+        <button data-t="|">|</button><button data-t="/">/</button><button data-t="-">-</button><button data-t="&gt;">&gt;</button><button data-t="&amp;&amp; ">&amp;&amp;</button>
+        <button data-t="~/">~/</button><button data-t="*">*</button><button data-t='"'>"</button>
+        <button data-c="python --version">py</button><button data-c="sqlite3 --version">sql</button><button data-c="ls -la">ls</button><button data-c="tree">tree</button><button data-c="tags">tags</button><button data-c="links">links</button><button data-c="help">help</button>
+      </div>
+      <form class="term-bar" id="termForm">
+        <span class="prompt" aria-hidden="true">$</span>
+        <label for="termCmd" class="sr-only">Shell command</label>
+        <input id="termCmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="type a command">
+        <button class="btn btn-solid cut cut-sm" type="submit">Run</button>
+      </form>
+    </section>
+
+    <!-- NOTES (vault) -->
+    <section class="m-screen" data-panel="files" hidden>
+      <div class="m-sub">
+        <div class="pane-h">Atelier</div>
+        <button class="btn btn-ghost" id="btnToday" title="Today's chronicle">Today</button>
+        <button class="btn btn-ghost" id="btnGraph" title="Graph view">Graph</button>
+        <button class="btn btn-solid cut cut-sm" id="btnNewFile" title="New leaf">+ Leaf</button>
+      </div>
+      <div class="vault-search">
+        <label for="noteSearch" class="sr-only">Search leaves</label>
+        <input id="noteSearch" type="text" class="field" placeholder="Search leaves or #sigil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <button class="icon-btn" id="btnSearchClear" aria-label="Clear search" hidden style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="tag-bar" id="tagBar" hidden></div>
+      <div id="newEntry" class="px-3 py-2" hidden><input id="newEntryInput" class="field" placeholder="leaf name" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>
+      <div id="searchRes" class="flex-1 overflow-y-auto min-h-0" hidden></div>
+      <div id="tree" class="flex-1 overflow-y-auto min-h-0 py-1" tabindex="-1"></div>
+      <div class="m-sub" id="leavesFoot" style="border-top:1px solid var(--line);border-bottom:0">
+        <div class="hud flex-1 min-w-0 truncate" id="fsStats">—</div>
+        <button class="btn btn-ghost" id="btnNewDir" title="New workshop">+ Workshop</button>
+        <button class="btn btn-ghost" id="btnTidy" title="Remove every empty workshop">Tidy</button>
+        <label class="btn btn-ghost" title="Import leaves: markdown or text, or notes from Google Keep (Takeout .zip), Samsung Notes (Word, PDF, text) and Apple Notes (iCloud .zip, PDF), and HTML" for="upload">Import</label>
+        <input type="file" id="upload" multiple accept=".md,.markdown,.txt,.zip,.json,.html,.htm,.docx,.pdf,.sdocx,text/markdown,text/plain,text/html,application/zip,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      </div>
+    </section>
+
+    <!-- NOTE: edit / read / split -->
+    <section class="m-screen" data-panel="file" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnFileBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="flex-1 min-w-0 leading-tight"><div class="disp text-yl font-bold text-[15px] truncate" id="filePath">No leaf open</div><div class="mono text-[10px] text-dim truncate" id="fileDir"></div></div>
+        <span class="save-state mono" id="saveState" aria-live="polite"></span>
+        <div class="seg" id="modeSeg" role="group" aria-label="View mode">
+          <button data-mode="edit" aria-pressed="false">Edit</button><button data-mode="split" aria-pressed="false">Split</button><button data-mode="read" aria-pressed="true">Read</button>
+        </div>
+      </div>
+      <div class="find-bar" id="findBar" role="search" aria-label="Find in this leaf" hidden>
+        <div class="find-row">
+          <button type="button" class="find-btn" id="findToggle" title="Show or hide replace" aria-label="Show or hide replace">⇅</button>
+          <input id="findQ" class="field" placeholder="Find in this leaf" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Find">
+          <span class="find-count mono" id="findCount" aria-live="polite"></span>
+          <button type="button" class="find-btn" id="findCase" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button>
+          <button type="button" class="find-btn" id="findRe" aria-pressed="false" title="Regular expression" aria-label="Regular expression">.*</button>
+          <button type="button" class="find-btn" id="findPrev" title="Previous (Shift+Enter)" aria-label="Previous match">↑</button>
+          <button type="button" class="find-btn" id="findNext" title="Next (Enter)" aria-label="Next match">↓</button>
+          <button type="button" class="find-btn" id="findClose" title="Close (Esc)" aria-label="Close find">✕</button>
+        </div>
+        <div class="find-row find-rep">
+          <input id="findR" class="field" placeholder="Replace with" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Replace with">
+          <button type="button" class="btn btn-ghost" id="findOne" title="Replace this match (Enter)">Replace</button>
+          <button type="button" class="btn btn-ghost" id="findAll" title="Replace every match (Ctrl/Cmd+Enter)">All</button>
+        </div>
+      </div>
+      <div class="note-body" id="noteBody" data-mode="read">
+        <label for="fileEd" class="sr-only">Leaf text</label>
+        <textarea id="fileEd" spellcheck="true" autocapitalize="sentences" class="mono leading-relaxed p-3 outline-none resize-none" placeholder="Start writing. Type [[ to thread in a leaf."></textarea>
+        <div id="notePrev" class="note-prev"></div>
+      </div>
+      <div class="link-suggest" id="linkSuggest" hidden></div>
+      <div class="qk md-tools" id="mdTools" aria-label="Formatting">
+        <button data-md="link" aria-label="Insert thread">[[ ]]</button><button data-md="h" aria-label="Heading">H</button><button data-md="b" aria-label="Bold"><b>B</b></button><button data-md="i" aria-label="Italic"><i>I</i></button>
+        <button data-md="task" aria-label="Task">☐</button><button data-md="ul" aria-label="Bullet list">•</button><button data-md="tag" aria-label="Sigil">#</button><button data-md="quote" aria-label="Quote">❝</button>
+        <button data-md="code" aria-label="Code">&lt;/&gt;</button><button data-md="s" aria-label="Strikethrough"><s>S</s></button><button data-md="date" aria-label="Insert today's date">date</button>
+      </div>
+      <div class="links-panel" id="linksPanel" hidden></div>
+      <div class="m-sub" id="noteFoot" style="border-top:1px solid var(--line);border-bottom:0">
+        <button class="btn btn-ghost" id="btnLinks" hidden>Threads</button>
+        <button class="btn btn-ghost" id="btnNoteGraph" title="Local graph">Graph</button>
+        <span class="hud flex-1 min-w-0 truncate text-right" id="noteStats"></span>
+        <button class="btn btn-ghost" id="btnFileRename">Rename</button>
+        <button class="btn btn-ghost" id="btnFileCopy">Copy</button>
+        <button class="btn btn-ghost" id="btnFileDel">Delete</button>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="m-screen overflow-y-auto" data-panel="tasks" hidden>
+      <div class="p-4">
+        <div class="flex items-center justify-between mb-3"><div class="pane-h">Task queue</div><button class="btn btn-ghost" id="btnClearTasks">Clear</button></div>
+        <div id="taskProgress" class="h-1 bg-line mb-4"><div class="h-1 bg-yl" style="width:0;box-shadow:0 0 10px var(--yl)" id="taskBar"></div></div>
+        <div id="taskList" class="flex flex-col gap-2"></div>
+      </div>
+    </section>
+
+    <!-- APPS (webxdc) -->
+    <section class="m-screen overflow-y-auto" data-panel="apps" hidden>
+      <div class="p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2"><div class="pane-h">Apps</div><button class="btn btn-solid cut cut-sm" id="btnAppInstall">+ Install .xdc</button></div>
+        <input type="file" id="xdcPick" accept=".xdc,application/x-webxdc,application/zip" multiple hidden>
+        <div id="appGrid" class="app-grid"></div>
+        <div id="appsEmpty" class="hint leading-relaxed">No apps yet. Webxdc apps are small offline apps (games, polls, checklists, editors) in a single <b>.xdc</b> file: get them from <span class="text-cy">webxdc.org/apps</span> and install them here. Pandora can use them with you: she reads what happens in an app and can send her own moves, and she can build new apps in the vault and install them.</div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section class="m-screen overflow-y-auto" data-panel="sched" hidden>
+      <div class="p-4 flex flex-col gap-3" id="schedPanel">
+          <div class="flex items-center justify-between gap-2"><div class="pane-h">Schedules</div><button class="btn btn-solid cut cut-sm" id="btnSchedNew">+ New</button></div>
+          <p class="hint leading-relaxed">Runs a prompt, a shell command, a ritual or a playbook on a schedule, in your local time. From the shell: <span class="mono text-cy">crontab -l</span>. Schedules fire only while this app is open; a run missed while it was closed can catch up once when you return.</p>
+          <form id="schedForm" class="sched-form" hidden>
+            <div class="pane-h" id="schedFormTitle">New schedule</div>
+            <div><label class="lbl" for="schedName">Name</label><input id="schedName" class="field mt-1" maxlength="60" placeholder="Morning standup"></div>
+            <div class="sched-row"><div><label class="lbl" for="schedKind">Run</label><select id="schedKind" class="field mt-1"><option value="prompt">A prompt (Pandora does it in a chat)</option><option value="shell">A shell command</option><option value="flow">A ritual</option><option value="playbook">A playbook</option></select></div><div id="schedFlowWrap" hidden><label class="lbl" for="schedFlow">Ritual</label><select id="schedFlow" class="field mt-1"></select></div><div id="schedPbWrap" hidden><label class="lbl" for="schedPb">Playbook</label><select id="schedPb" class="field mt-1"></select></div></div>
+            <div id="schedCmdWrap" hidden><label class="lbl" for="schedCmd">Command</label><input id="schedCmd" class="field mt-1 mono" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="node /scripts/sync.js >> /Pandora/Logs/sync.log"><div class="hint mt-1">Runs in the shell on its own (no chat, no model). Output goes to /Pandora/Logs/cron.log; a failure notifies you.</div></div>
+            <div id="schedInputWrap" hidden><label class="lbl" for="schedInput" id="schedInputLbl">Ritual input (JSON, optional)</label><input id="schedInput" class="field mt-1 mono" autocapitalize="off" spellcheck="false" placeholder='{"folder": "/projects"}'></div>
+            <div id="schedPromptWrap"><label class="lbl" for="schedPrompt">Prompt</label><textarea id="schedPrompt" class="field mt-1" rows="3" placeholder="Read Inbox.md and file each item into its own linked note."></textarea></div>
+            <div class="sched-row">
+              <div><label class="lbl" for="schedPreset">When</label><select id="schedPreset" class="field mt-1">
+                <option value="m15">Every 15 minutes</option><option value="hourly">Every hour</option><option value="daily">Every day at…</option><option value="weekdays">Weekdays at…</option><option value="weekly">Every week on…</option><option value="monthly">Monthly on the 1st at…</option><option value="custom">Custom (type below)</option></select></div>
+              <div id="schedTimeRow" class="sched-row" style="grid-template-columns:1fr 1fr">
+                <div id="schedDowWrap"><label class="lbl" for="schedDow">Day</label><select id="schedDow" class="field mt-1"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
+                <div><label class="lbl" for="schedTime">Time</label><input id="schedTime" type="time" class="field mt-1" value="09:00"></div>
+              </div>
+            </div>
+            <div><label class="lbl" for="schedCron">When (plain English or cron)</label><input id="schedCron" class="field mt-1 mono" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="every weekday at 9am · in 20 minutes · 0 9 * * 1-5"></div>
+            <div class="mono text-[11.5px] text-yl" id="schedPreview" aria-live="polite"></div>
+            <div class="sched-row">
+              <div><label class="lbl" for="schedChat">Chat</label><select id="schedChat" class="field mt-1"><option value="new">New chat each run</option><option value="same">Same chat every run</option></select></div>
+              <label class="flex items-center gap-2 text-sm self-end pb-2" for="schedCatch"><input type="checkbox" id="schedCatch" class="accent-emerald-400 w-4 h-4" checked> Catch up on a missed run</label>
+            </div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn" id="btnSchedCancel">Cancel</button><button type="submit" class="btn btn-solid cut cut-sm">Save</button></div>
+          </form>
+          <div id="schedList" class="flex flex-col gap-2"></div>
+          <div><button class="btn btn-ghost" id="btnSchedNotify" hidden>Notify me when a scheduled run finishes</button></div>
+        </div>
+    </section>
+
+    <!-- FLOWS -->
+    <section class="m-screen overflow-y-auto" data-panel="flows" hidden>
+      <div class="p-4 flex flex-col gap-3" id="flowsPanel"></div>
+    </section>
+
+    <!-- PLAYBOOKS -->
+    <section class="m-screen overflow-y-auto" data-panel="playbooks" hidden>
+      <div class="p-4 flex flex-col gap-3" id="playbooksPanel"></div>
+    </section>
+
+    <!-- GRAPH -->
+    <section class="m-screen" data-panel="graph" hidden>
+      <div class="m-sub">
+        <button class="icon-btn" id="btnGraphBack" aria-label="Back" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="disp text-yl font-bold text-[14px] truncate flex-1 min-w-0" id="graphTitle">Graph</span>
+        <button class="btn btn-ghost" id="btnGraphLocal" aria-pressed="false">Local</button>
+        <button class="btn btn-ghost" id="btnGraphFit">Center</button>
+      </div>
+      <canvas id="graphCv" class="flex-1 min-h-0 w-full" style="touch-action:none;display:block" aria-label="Graph of leaves and threads. Tap a node to open it."></canvas>
+      <div class="hud px-3 py-2 border-t border-line">tap a node to open · drag to pan · pinch to zoom · <span class="text-rd">pink</span> = not written yet</div>
+    </section>
+  </main>
+
+  <nav class="m-nav" role="tablist" aria-label="Screens">
+    <button class="tab" role="tab" data-tab="chat" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+    <button class="tab" role="tab" data-tab="term" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>Shell</button>
+    <button class="tab" role="tab" data-tab="files" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Leaves</button>
+    <button class="tab" role="tab" data-tab="sched" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Schedule<span class="badge" id="schedBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="flows" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="3.5" width="7" height="5.5" rx="1"/><rect x="14" y="15" width="7" height="5.5" rx="1"/><circle cx="17.5" cy="6.25" r="2.75"/><path d="M10 6.25h4.75M6.5 9v5.25a3 3 0 0 0 3 3H14"/></svg>Rituals<span class="badge" id="flowBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="playbooks" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 9l2 2 3.5-4M8.5 15.5h7"/></svg>Playbooks<span class="badge" id="pbBadge" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="apps" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/></svg>Apps</button>
+    <button class="tab" role="tab" data-tab="tasks" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks<span class="badge" id="taskBadge" hidden>0</span></button>
+  </nav>
+</div>
+
+<!-- DRAWER: chats + status -->
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-label="Chats and status">
+  <div class="p-3 flex items-center justify-between gap-2">
+    <div class="pane-h">Branches</div>
+    <span class="flex items-center gap-2"><button class="btn btn-ghost cut cut-sm" id="btnLetters" hidden title="Letters for you from your branches">✉ <span id="lettersN">0</span></button>
+    <button class="btn btn-solid cut cut-sm" id="btnNew">+ New branch</button></span>
+  </div>
+  <div class="sess-search"><input id="sessSearch" class="field" type="search" placeholder="Search branches…" aria-label="Search branches by what was said in them" autocomplete="off" spellcheck="false"></div>
+  <div id="sessSearchNote" class="hint sess-search-note" hidden></div>
+  <div id="sessList" class="overflow-y-auto min-h-0"></div>
+  <div class="status-grid">
+    <label class="lbl" for="provSel">Provider</label>
+    <select id="provSel" class="field cut-sm cut"><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select>
+    <label class="lbl" for="modelSel">Model</label>
+    <select id="modelSel" class="field cut-sm cut" style="border-color:var(--line-hot);color:var(--yl)"></select>
+    <span class="chip" id="chipOllama" title="Ollama connection"><span class="dot" id="dotOllama"></span><span id="txtOllama">OLLAMA</span></span>
+    <span class="chip" id="chipShell" title="Shell engine"><span class="dot" id="dotShell"></span><span id="txtShell">SHELL</span></span>
+    <span class="chip" id="chipOllaya" title="Decision models" hidden><span class="dot" id="dotOllaya"></span><span id="txtOllaya">OLLAYA</span></span>
+    <div class="mono text-[10px] tracking-[.18em] text-dim mt-1">PANDORA DEE · ATELIER OF THE ONEMOMENT FREE COMPANY</div>
+  </div>
+</aside>
+
+<!-- SETTINGS -->
+<div class="modal-bg" id="settings" hidden>
+  <div class="frame cut w-full" style="max-width:680px;max-height:calc(100% - 32px);display:flex">
+    <div class="inner p-5 overflow-y-auto w-full flex flex-col gap-5">
+      <div class="flex items-center justify-between"><div class="logo" style="font-size:20px" data-text="CONFIG">CONFIG</div><button class="btn btn-ghost" id="btnCloseSettings">Close</button></div>
+      <div class="set-top"><div class="set-tabs" id="setTabs" role="tablist"><button type="button" role="tab" class="set-tab" data-tab="model" aria-selected="false">Model</button><button type="button" role="tab" class="set-tab" data-tab="memory" aria-selected="false">Memory</button><button type="button" role="tab" class="set-tab" data-tab="tools" aria-selected="false">Tools</button><button type="button" role="tab" class="set-tab" data-tab="connect" aria-selected="false">Connect</button><button type="button" role="tab" class="set-tab" data-tab="look" aria-selected="false">Appearance</button><button type="button" role="tab" class="set-tab" data-tab="app" aria-selected="false">App</button></div><input id="setSearch" type="search" class="field" placeholder="Search settings" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <p class="hint" id="setNone" hidden>No setting matches that.</p>
+
+      <section data-tab="model" class="flex flex-col gap-3">
+        <div class="pane-h">Model provider</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sProvider">Provider</label><select id="sProvider" class="field mt-1"><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud (ollama.com)</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible endpoint</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div data-prov="local"><label class="lbl" for="sHost">Ollama address</label><input id="sHost" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div id="sModelFbWrap" style="grid-column:1/-1"><label class="lbl" for="sModelFb">If its model can't answer, try these models on the same provider first</label><input id="sModelFb" class="field mt-1" placeholder="e.g. qwen3.8:27b, kitti" autocapitalize="off" autocorrect="off" spellcheck="false"><div class="hint mt-1">Comma-separated, in order: cloud or local models on the same provider. When a cloud model hits its limit, she goes on with the next one here before trying another provider, and switches back once it has rested.</div></div>
+          <div id="sFallbackWrap" style="grid-column:1/-1"><div class="lbl">If it fails, try these in order</div><div id="fbList" class="flex flex-col mt-1"></div><div class="hint mt-1">Used when the provider can't be reached, times out, or hits a rate limit. Pandora switches back automatically when it returns.</div></div>
+          <div data-prov="local2"><label class="lbl" for="sHost2">Second Ollama address</label><input id="sHost2" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="llamacpp"><label class="lbl" for="sLcppHost">llama.cpp server address</label><input id="sLcppHost" class="field mt-1" placeholder="http://localhost:8080" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="llamacpp"><label class="lbl" for="sLcppKey">llama.cpp API key (only if started with --api-key)</label><input id="sLcppKey" type="password" class="field mt-1" autocomplete="off"></div>
+          <div data-prov="cloud"><label class="lbl" for="sCloudKey">Ollama API key</label><input id="sCloudKey" type="password" class="field mt-1" autocomplete="off" placeholder="from ollama.com/settings/keys"></div>
+          <div data-prov="groq"><label class="lbl" for="sGroqKey">Groq API key</label><input id="sGroqKey" type="password" class="field mt-1" autocomplete="off" placeholder="gsk_… from console.groq.com/keys"></div>
+          <div data-prov="openai"><label class="lbl" for="sOaiHost">Base URL</label><input id="sOaiHost" class="field mt-1" placeholder="https://api.example.com/v1" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="openai"><label class="lbl" for="sOaiKey">API key</label><input id="sOaiKey" type="password" class="field mt-1" autocomplete="off"></div>
+          <div data-prov="aicord"><label class="lbl" for="sAicKey">AICord API key</label><input id="sAicKey" type="password" class="field mt-1" autocomplete="off" placeholder="your AICord authorization token" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sModel">Model</label><div class="flex gap-2 mt-1"><select id="sModel" class="field"></select><button class="btn" id="btnRefresh">Scan</button></div></div>
+          <div><label class="lbl" for="sTemp">Temperature</label><input id="sTemp" type="number" step="0.1" min="0" max="2" class="field mt-1"></div>
+          <div><label class="lbl" for="sCtx">Context window (num_ctx)</label><input id="sCtx" type="number" step="1024" min="2048" class="field mt-1"></div>
+          <div><label class="lbl" for="sTurns">Max tool rounds per prompt</label><input id="sTurns" type="number" min="1" max="200" class="field mt-1"></div>
+          <div class="flex items-end gap-2 pb-2"><input type="checkbox" id="sThink" class="accent-emerald-400 w-4 h-4"><label for="sThink" class="text-sm">Thinking mode (for models that support it)</label></div>
+        </div>
+        <p class="hint leading-relaxed" id="provHint" hidden></p>
+        <p class="hint leading-relaxed" id="corsHint">Ollama must allow this page's origin. Start it with <span class="text-yl">OLLAMA_ORIGINS="*" ollama serve</span> (or set the variable in the Ollama app's environment and restart it). Pick a model with tool support, such as qwen3, gpt-oss, llama3.1 or mistral-small.</p>
+      </section>
+
+      <section data-tab="tools" class="flex flex-col gap-3" id="mcpSection">
+        <div class="flex items-center justify-between gap-2"><div class="pane-h">MCP servers</div><span class="hint" id="mcpCount"></span></div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Works like pi: servers live in <span class="text-yl">Pandora/mcp.json</span> and connect in the background. <b>codemode</b> (default) keeps their tools out of the prompt; Pandora writes a short script that calls them. <b>deferred</b> loads tools on demand with tool_search, <b>direct</b> shows them like built-in tools, <b>hidden</b> turns them off. Streamable HTTP servers only; a stdio server needs an HTTP bridge such as <span class="mono text-yl">npx -y supergateway --stdio "…" --outputTransport streamableHttp</span>.</p>
+        <div id="mcpList" class="flex flex-col gap-2"></div>
+        <div class="mcp-add">
+          <div class="lbl">Add a server</div>
+          <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+            <input id="mcpName" class="field" placeholder="name, e.g. github" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <select id="mcpExposure" class="field"><option>codemode</option><option>deferred</option><option>direct</option><option>hidden</option></select>
+          </div>
+          <input id="mcpUrl" class="field" placeholder="https://example.com/mcp" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <input id="mcpHeader" class="field" placeholder="optional header, e.g. Authorization: Bearer ${GITHUB_TOKEN}" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-solid cut cut-sm" id="btnMcpAdd">Add server</button><button type="button" class="btn btn-ghost" id="btnMcpEdit">Edit mcp.json</button></div>
+        </div>
+        <div><label class="lbl" for="mcpSecrets">Secrets for headers (NAME=value per line, used as ${NAME}; kept out of the Atelier)</label><textarea id="mcpSecrets" class="field mt-1 mono" rows="2" spellcheck="false" autocapitalize="off" placeholder="GITHUB_TOKEN=ghp_…"></textarea></div>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Heartbeat</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Every so often Pandora wakes up, reads <span class="text-yl">Pandora/HEARTBEAT.md</span> and checks what it lists. If all is well she answers HEARTBEAT_OK and stays quiet; otherwise you get a notification. An empty checklist costs nothing.</p>
+        <label class="flex items-center gap-2 text-sm" for="sHbOn"><input type="checkbox" id="sHbOn" class="accent-emerald-400 w-4 h-4"> Heartbeat on</label>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+          <div><label class="lbl" for="sHbEvery">Every (minutes)</label><input id="sHbEvery" type="number" min="1" max="1440" class="field mt-1"></div>
+          <div><label class="lbl" for="sHbStart">Active from</label><input id="sHbStart" type="time" class="field mt-1"></div>
+          <div><label class="lbl" for="sHbEnd">Until</label><input id="sHbEnd" type="time" class="field mt-1"></div>
+        </div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <div><label class="lbl" for="sHbProv">Heartbeat model</label><select id="sHbProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div id="sHbModelWrap" hidden><label class="lbl" for="sHbModel">Model</label><div class="flex gap-2 mt-1"><select id="sHbModel" class="field"></select><button type="button" class="btn" id="btnHbScan">Scan</button></div></div>
+          <div><label class="lbl" for="sHbChat">Where it runs</label><select id="sHbChat" class="field mt-1"><option value="own">Its own “♥ Heartbeat” chat</option><option value="current">The chat that is open</option></select></div>
+        </div>
+        <div><label class="lbl" for="sHbPrompt">Heartbeat prompt (optional)</label><textarea id="sHbPrompt" class="field mt-1" rows="2"></textarea></div>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-ghost" id="btnHbEdit">Edit HEARTBEAT.md</button><button type="button" class="btn btn-ghost" id="btnHbRun">Run now</button></div>
+        <div class="hint" id="hbStatus"></div>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Background</div>
+        <div><label class="lbl" for="sBgMode">Keep Pandora running when the app is in the background</label><select id="sBgMode" class="field mt-1"><option value="agent">While she is working (recommended)</option><option value="always">Always while the app is open (keeps schedules firing)</option><option value="off">Off</option></select></div>
+        <label class="flex items-center gap-2 text-sm" for="sBgNotify"><input type="checkbox" id="sBgNotify" class="accent-emerald-400 w-4 h-4"> Notify me when a run finishes in the background</label>
+        <div id="bgNative" class="flex flex-col gap-2"><div class="text-sm flex items-center gap-2" id="bgBattery"></div><div><button type="button" class="btn btn-ghost" id="btnBattery">Allow unrestricted battery</button></div><p class="hint leading-relaxed">The app shows a small notification while it keeps Pandora alive. Android needs that to let her finish work with the screen off.</p></div>
+        <div id="kioskNative" class="flex flex-col gap-2" hidden>
+          <label class="flex items-center gap-2 text-sm" for="sKiosk"><input type="checkbox" id="sKiosk" class="accent-emerald-400 w-4 h-4"> Kiosk mode: Pandora is the home screen, full screen and always in front</label>
+          <div class="text-sm flex items-center gap-2 flex-wrap" id="kioskStatus"></div>
+          <p class="hint leading-relaxed">For a computer or tablet that only runs Pandora. She starts when it boots, and this switch is the way out. Without more setup Android pins the screen (hold Back and Overview to unpin). For a full lock, run this once from a computer with USB debugging on: <code>adb shell dpm set-device-owner app.netrunner.vault/app.netrunner.jade.AdminReceiver</code></p>
+        </div>
+        <p class="hint leading-relaxed" id="bgWeb">In a browser tab, Pandora keeps working while the tab stays open, but the browser may slow it down in the background. Install the Android app for real background runs.</p>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Backup</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Export to a JSON file. <b>Everything</b> = all leaves and files, chats, schedules, memory, skills and settings. <b>Config</b> = settings, SOUL.md, AGENTS.md, SYSTEM.md, memory and skills. Import a file to restore it: a full backup replaces what is here, a config file merges in.</p>
+        <label class="flex items-center gap-2 text-sm" for="sBackupKeys"><input type="checkbox" id="sBackupKeys" class="accent-emerald-400 w-4 h-4"> Include API keys (keep that file private)</label>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-solid cut cut-sm" id="btnExportAll">Export everything</button><button type="button" class="btn" id="btnExportCfg">Export config</button><label class="btn btn-ghost" for="importBackup">Import…</label><input type="file" id="importBackup" accept=".json,application/json" hidden><button type="button" class="btn btn-ghost" id="btnBackupCopy" hidden>Copy JSON</button></div>
+        <div class="hint" id="backupNote"></div>
+        <div class="mt-2 p-3 rounded border border-white/10" id="abBox">
+          <label class="flex items-center gap-2 text-sm" for="sAbOn"><input type="checkbox" id="sAbOn" class="accent-emerald-400 w-4 h-4"> <b>Scheduled backup to a server</b></label>
+          <div class="hint mt-1">Uploads a backup on a schedule to your own backup server (server/jade-backup-server.py; setup in docs/backup-server.md). It runs while the app is running, like the heartbeat.</div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="col-span-2"><label class="lbl" for="sAbUrl">Server address</label><input id="sAbUrl" class="field mt-1" placeholder="http://192.168.1.20:8787" autocomplete="off"></div>
+            <div class="col-span-2"><label class="lbl" for="sAbToken">Token</label><input id="sAbToken" type="password" class="field mt-1" autocomplete="off"></div>
+            <div><label class="lbl" for="sAbHours">Every (hours)</label><input id="sAbHours" type="number" min="1" max="720" class="field mt-1"></div>
+            <div><label class="lbl" for="sAbKind">What</label><select id="sAbKind" class="field mt-1"><option value="full">Everything</option><option value="config">Config only</option></select></div>
+          </div>
+          <label class="flex items-center gap-2 text-sm mt-2" for="sAbEncrypt"><input type="checkbox" id="sAbEncrypt" class="accent-emerald-400 w-4 h-4"> Encrypt on this device before sending (the server never sees your notes)</label>
+          <label class="flex items-center gap-2 text-sm mt-1" for="sAbKeys"><input type="checkbox" id="sAbKeys" class="accent-emerald-400 w-4 h-4"> Include API keys and SSH hosts (forces encryption)</label>
+          <div class="mt-1"><label class="lbl" for="sAbPass">Passphrase (needed to restore an encrypted backup; if you lose it the backup cannot be opened)</label><input id="sAbPass" type="password" class="field mt-1" autocomplete="off"></div>
+          <div class="flex flex-wrap items-center gap-2 mt-2"><button type="button" id="abNow" class="btn btn-solid cut cut-sm">Back up now</button><button type="button" id="abTest" class="btn btn-ghost">Test connection</button><button type="button" id="abPick" class="btn btn-ghost">Restore from server…</button></div>
+          <div id="abRestoreRow" class="flex gap-2 mt-2" hidden><select id="abSel" class="field flex-1"></select><button type="button" id="abRestore" class="btn">Restore this</button></div>
+          <div class="hint mt-1" id="abStatus"></div>
+        </div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">Persona, instructions & skills</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]"><span class="text-yl">SOUL.md</span> is who Pandora is. <span class="text-yl">AGENTS.md</span> holds your standing instructions. <span class="text-yl">SYSTEM.md</span> (optional) replaces her base prompt. All three are leaves, read fresh on every message; text inside &lt;!-- comments --&gt; is not sent.</p>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-ghost" id="btnOpenSoul">SOUL.md</button><button type="button" class="btn btn-ghost" id="btnOpenAgents">AGENTS.md</button><button type="button" class="btn btn-ghost" id="btnOpenSystem">SYSTEM.md</button></div>
+        <div class="flex items-center justify-between gap-2 mt-1"><div class="lbl">Skills · run with /skill:name, or Pandora picks them</div><button type="button" class="btn btn-ghost" id="btnNewSkill">+ Skill</button></div>
+        <div id="skillList" class="flex flex-col gap-1"></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">Long-term memory</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora keeps what she learns about you in the leaf <span class="text-yl">Pandora/Memory</span> and reads it at the start of every chat. When you leave a chat (or after a few quiet minutes) she writes a short entry in her quest log under <span class="text-yl">Pandora/Journal</span> and adds new facts to memory. Both are plain leaves you can edit or delete.</p>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryOn"><input type="checkbox" id="sMemoryOn" class="accent-emerald-400 w-4 h-4"> Use long-term memory (memory tool + memory in every chat)</label>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryRag"><input type="checkbox" id="sMemoryRag" class="accent-emerald-400 w-4 h-4"> Rank memories: put only the lines that match your message in the prompt (keywords + meaning when embeddings are on, BM25 otherwise)</label>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryRagK"><span>Memories to inject (BM25)</span><input type="number" id="sMemoryRagK" class="field" min="1" max="30" step="1" style="width:5rem"></label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalOn"><input type="checkbox" id="sJournalOn" class="accent-emerald-400 w-4 h-4"> Write finished chats into the quest log and learn facts from them</label>
+        <label class="flex items-center gap-2 text-sm" for="sStoryOn"><input type="checkbox" id="sStoryOn" class="accent-emerald-400 w-4 h-4"> Storybook: write each chat as the next scene of its branch's book, in two voices: what happened in the room, and her own thoughts inside</label>
+        <label class="flex items-center gap-2 text-sm" for="sLibraryOn"><input type="checkbox" id="sLibraryOn" class="accent-emerald-400 w-4 h-4"> Keep her memory on disk: with the Fae-library connected (pandora-mcp's fae_ tools), her books, journal, memory, Chronicle and letters are written to a folder there too, and brought back from it if this browser ever loses them</label>
+        <label class="flex items-center gap-2 text-sm" for="sLibraryDir"><span>Folder in the Fae-library</span><input type="text" id="sLibraryDir" class="field" style="width:12rem" placeholder="Atelier"></label>
+        <div class="hint" id="libStatus"></div>
+        <label class="flex items-center gap-2 text-sm" for="sChronicleOn"><input type="checkbox" id="sChronicleOn" class="accent-emerald-400 w-4 h-4"> Chronicle: with each journal entry, a line on what you said there, so every branch knows it</label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalRecall"><input type="checkbox" id="sJournalRecall" class="accent-emerald-400 w-4 h-4"> Recall from the journal: before each turn, the entries from earlier days closest to what was just said (needs embeddings)</label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalQuietMin"><span>Journal a Vector or Discord chat once it has been quiet for</span><input type="number" id="sJournalQuietMin" class="field" min="0" max="1440" step="1" style="width:5rem"><span>minutes (0: after every turn)</span></label>
+        <label class="flex items-center gap-2 text-sm" for="sSisOn"><input type="checkbox" id="sSisOn" class="accent-emerald-400 w-4 h-4"> Letters: each branch's Fae can write to her sisters and to you, and a letter wakes the sister it's for when the Atelier is free</label>
+        <label class="flex items-center gap-2 text-sm" for="sSisWakeMin"><span>Wake each sister at most every</span><input type="number" id="sSisWakeMin" class="field" min="1" max="1440" step="1" style="width:5rem"><span>minutes</span></label>
+        <label class="flex items-center gap-2 text-sm" for="sSisRound"><input type="checkbox" id="sSisRound" class="accent-emerald-400 w-4 h-4"> Daily round: once a day the Heartbeat sees which sisters have gone quiet and can wake them (needs the heartbeat on)</label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchOn"><input type="checkbox" id="sWatchOn" class="accent-emerald-400 w-4 h-4"> Let SEASIDE keep watch: every 10 minutes, tell it the Atelier is open and how the round is going (only counts, never what anyone said), so it can warn you if the Atelier goes quiet</label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchUrl"><span>SEASIDE's address</span><input type="text" id="sWatchUrl" class="field" style="width:16rem" placeholder="http://localhost:15693"></label>
+        <div><button type="button" class="btn btn-ghost" id="btnOpenMemory">Open memory leaf</button></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3" id="embedSection">
+        <div class="pane-h">Embeddings (sqlite-vec)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora's memory search uses <b>hybrid search</b>: the words you used (SQLite FTS5) and what you meant (embeddings from Ollama, stored and searched with <span class="text-yl">sqlite-vec</span>), fused into one ranking. She also gets an <span class="text-yl">embeddings</span> tool for her own collections and your leaves. The index is the file <span class="text-yl">Pandora/.index/vectors.db</span>; delete it and it is rebuilt. It needs an embedding model on your Ollama: <span class="text-yl">ollama pull nomic-embed-text</span>. Without one she falls back to keyword search.</p>
+        <label class="flex items-center gap-2 text-sm" for="sEmbedOn"><input type="checkbox" id="sEmbedOn" class="accent-emerald-400 w-4 h-4"> Use embeddings (memory search, ranking and the embeddings tool)</label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedModel"><span>Embedding model</span><input type="text" id="sEmbedModel" class="field" placeholder="nomic-embed-text" autocomplete="off" spellcheck="false"></label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedHost"><span>Ollama address for embeddings (empty = the Ollama address above)</span><input type="text" id="sEmbedHost" class="field" placeholder="http://localhost:11434" autocomplete="off" spellcheck="false"></label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedKey"><span>API key for that address (only if it needs one)</span><input type="password" id="sEmbedKey" class="field" autocomplete="off"></label>
+        <label class="flex items-center gap-2 text-sm" for="sEmbedNotes"><input type="checkbox" id="sEmbedNotes" class="accent-emerald-400 w-4 h-4"> Also index all my leaves (so the embeddings tool can search the whole Atelier by meaning)</label>
+        <div class="grid grid-cols-3 gap-2 embed-tuning"><label class="flex flex-col gap-1 text-sm" for="sEmbedBatch"><span>Texts per request</span><input type="number" id="sEmbedBatch" class="field" min="1" max="512" step="1" placeholder="16"></label><label class="flex flex-col gap-1 text-sm" for="sEmbedParallel"><span>Requests at once</span><input type="number" id="sEmbedParallel" class="field" min="1" max="8" step="1" placeholder="1"></label><label class="flex flex-col gap-1 text-sm" for="sEmbedSaveSecs"><span>Save progress every (s)</span><input type="number" id="sEmbedSaveSecs" class="field" min="5" max="600" step="5" placeholder="30"></label></div>
+        <p class="hint">A faster embedding server can take more texts per request and more requests at once (Ollama runs several together when <code>OLLAMA_NUM_PARALLEL</code> allows). Changes apply to a build already running, from its next round.</p>
+        <div class="flex items-center gap-3 flex-wrap"><button type="button" class="btn btn-ghost" id="btnEmbedRebuild">Test and rebuild the index</button><span class="text-sm text-dim" id="embedStatus"></span></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">History compaction</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Long chats overflow the model's context window. Compaction has the model summarise the older turns; from then on it sees the summary instead of them. The full history stays visible here.</p>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sCompactAuto"><input type="checkbox" id="sCompactAuto" class="accent-emerald-400 w-4 h-4"> Compact automatically</label>
+          <div><label class="lbl" for="sCompactAfter">Compact after this many turns</label><input id="sCompactAfter" type="number" min="2" max="200" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sCompactKeep">Recent turns kept word for word</label><input id="sCompactKeep" type="number" min="0" max="20" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sCompactPct">Also compact when context is this full (%)</label><input id="sCompactPct" type="number" min="40" max="98" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sAuxProv">Model for compaction & quest log</label><select id="sAuxProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div id="sAuxModelWrap" hidden><label class="lbl" for="sAuxModel">Model</label><div class="flex gap-2 mt-1"><select id="sAuxModel" class="field"></select><button type="button" class="btn" id="btnAuxScan">Scan</button></div></div>
+        </div>
+        <p class="hint leading-relaxed">A small, fast model is usually enough for summaries and saves your main model's time. If it fails, the chat model is used. A turn is one message from you plus everything the agent does in reply. Type <span class="text-yl">/compact</span> to compact now.</p>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3" id="trajSection">
+        <div class="pane-h">Trajectory log (fine-tuning data)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Records every agent run exactly as the model saw it: system prompt, tools, your messages, its replies, tool calls and results. It stays on this device until you export it as JSONL for fine-tuning your own model. Rate replies with 👍 / 👎 in the chat to choose what goes in.</p>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sTrajOn"><input type="checkbox" id="sTrajOn" class="accent-emerald-400 w-4 h-4"> Log trajectories</label>
+          <label class="flex items-center gap-2 text-sm" for="sTrajThink"><input type="checkbox" id="sTrajThink" class="accent-emerald-400 w-4 h-4"> Include thinking</label>
+          <div><label class="lbl" for="sTrajFormat">Export format</label><select id="sTrajFormat" class="field mt-1"><option value="openai">OpenAI chat: messages + tools (Unsloth, Axolotl, TRL)</option><option value="sharegpt">ShareGPT with tools (LLaMA-Factory)</option></select></div>
+          <div><label class="lbl" for="sTrajFilter">Which runs</label><select id="sTrajFilter" class="field mt-1"><option value="clean">Finished runs, minus 👎</option><option value="good">Only 👍 replies</option><option value="all">Everything (errors too)</option></select></div>
+        </div>
+        <div class="mono text-xs text-dim" id="trajStats">…</div>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-solid" id="btnTrajExport">Export JSONL</button><button type="button" class="btn btn-red" id="btnTrajClear">Clear log</button></div>
+        <label class="flex items-center gap-2 text-sm" for="sStampOn"><input type="checkbox" id="sStampOn" class="accent-emerald-400 w-4 h-4"> Tell Pandora the date and time of each message</label>
+      </section>
+
+      <section data-tab="look" class="flex flex-col gap-3">
+        <div class="pane-h">Pandora's colors</div>
+        <div><div class="lbl">Gemstone theme</div><p class="hint leading-relaxed mt-1">Choose a color for Pandora's outfit accents and the app highlights.</p><div class="gem-theme-grid mt-2" id="jadeThemePicker" role="group" aria-label="Choose Pandora's gemstone theme"></div>
+          <div class="theme-custom-controls mt-2" id="jadeSpectrumControls" hidden><div class="theme-color-fields"><label class="theme-color-field" for="jadeSpectrumColor"><span class="lbl">Spectrum color</span><input type="color" id="jadeSpectrumColor" class="theme-color-input" value="#bd72f3" aria-describedby="jadeSpectrumHint"></label></div><p class="hint mt-2" id="jadeSpectrumHint">Choose any hue with the full spectrum color picker.</p></div>
+          <div class="theme-custom-controls mt-2" id="jadeGradientControls" hidden><div class="theme-color-fields"><label class="theme-color-field" for="jadeGradientStart"><span class="lbl">Gradient start</span><input type="color" id="jadeGradientStart" class="theme-color-input" value="#f34b68"></label><label class="theme-color-field" for="jadeGradientEnd"><span class="lbl">Gradient end</span><input type="color" id="jadeGradientEnd" class="theme-color-input" value="#62a4ff"></label><div><label class="lbl" for="jadeGradientDirection">Direction</label><select id="jadeGradientDirection" class="field mt-1"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option><option value="diagonal">Diagonal</option></select></div></div><p class="hint mt-2">Blend Pandora's accents between your two colors.</p></div><div class="jade-appearance-panel mt-3"><div class="lbl">Customize Pandora's appearance</div><p class="hint leading-relaxed mt-1">Choose independent colors for hair, clothes, stockings, boots, and skin.</p><div id="jadeAppearancePicker" class="jade-appearance-grid mt-2"></div></div></div>
+      </section>
+      <section data-tab="look" class="flex flex-col gap-3">
+        <div class="pane-h">Atmosphere</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sJadeFollow"><input type="checkbox" id="sJadeFollow" class="accent-emerald-400 w-4 h-4"> Her eyes follow the pointer</label>
+          <label class="flex items-center gap-2 text-sm" for="sScanlines"><input type="checkbox" id="sScanlines" class="accent-emerald-400 w-4 h-4"> Scanlines over the screen (the old CRT look)</label>
+          <label class="flex items-center gap-2 text-sm" for="sCyberGrid"><input type="checkbox" id="sCyberGrid" class="accent-emerald-400 w-4 h-4"> Cyber grid (the floor under her and the page background)</label>
+        </div>
+        <p class="hint leading-relaxed">Pandora is a fantasy companion: these bring back the cyberpunk touches she came with. Saved when you press Save.</p>
+      </section>
+      <section data-tab="look" class="flex flex-col gap-3">
+        <div class="pane-h">Text &amp; layout</div>
+        <div><label class="lbl" for="sUiScale">Text size</label><select id="sUiScale" class="field mt-1"></select><div class="hint mt-1">Scales the whole interface, on this device.</div></div>
+        <p class="hint leading-relaxed">With room to spare the Atelier widens; drag the handles beside it to set its width. When it is wide, Leaves shows the list beside the open leaf and Chat puts Pandora beside the conversation, each with a divider to drag. The editor's Split mode and Pandora's height (on a phone) drag too. Double-click a handle to reset it. Your layout is kept with your settings.</p>
+        <div><button type="button" class="btn" id="btnUiReset">Reset layout</button></div>
+      </section>
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Pandora companion</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sJadeShow"><input type="checkbox" id="sJadeShow" class="accent-emerald-400 w-4 h-4"> Show the avatar</label>
+          <label class="flex items-center gap-2 text-sm" for="sJadeVoice"><input type="checkbox" id="sJadeVoice" class="accent-emerald-400 w-4 h-4"> Read replies aloud</label>
+          <div><label class="lbl" for="sVoice">Voice</label><select id="sVoice" class="field mt-1"></select></div>
+          <div><label class="lbl" for="sPitch">Pitch <span class="mono" id="sPitchVal"></span></label><input id="sPitch" type="range" min="0.5" max="2" step="0.05" class="w-full mt-2 accent-emerald-400"></div>
+          <div><label class="lbl" for="sRate">Speed <span class="mono" id="sRateVal"></span></label><input id="sRate" type="range" min="0.6" max="1.6" step="0.05" class="w-full mt-2 accent-emerald-400"></div>
+          <div class="flex items-end"><button class="btn" id="btnTestVoice">Test voice</button></div>
+        </div>
+        <p class="hint leading-relaxed">Voices come from your browser and operating system, so the list differs between machines. British female voices are picked first when set to Auto. Pandora lip-syncs to whatever voice you choose.</p>
+      </section>
+
+      <section data-tab="model" class="flex flex-col gap-3">
+        <div class="pane-h">Decision models</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Ollaya, or Ollama 0.35 and newer, runs decision models locally. It doesn't write text: it answers questions you define with calibrated probabilities. When it's on, the agent gets a <span class="mono text-yl">decide</span> tool for triage, classification, scoring and yes/no checks. Ollama still does the chatting.</p>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sOllayaOn"><input type="checkbox" id="sOllayaOn" class="accent-emerald-400 w-4 h-4"> Give the agent the decide tool</label>
+          <div><label class="lbl" for="sDecideProv">Server</label><select id="sDecideProv" class="field mt-1"><option value="ollaya">Ollaya</option><option value="ollama">Ollama (0.35+)</option></select></div>
+          <div><label class="lbl" for="sOllayaHost">Address</label><input id="sOllayaHost" class="field mt-1" placeholder="http://localhost:11435"></div>
+          <div><label class="lbl" for="sOllayaModel">Decision model</label><div class="flex gap-2 mt-1"><select id="sOllayaModel" class="field"></select><button class="btn" id="btnOllayaScan">Scan</button></div></div>
+          <div><label class="lbl" for="sOllayaKey">API key (only if the server needs one)</label><input id="sOllayaKey" type="password" class="field mt-1" placeholder="optional"></div>
+        </div>
+        <div class="flex gap-2 items-center flex-wrap"><button class="btn btn-cy" id="btnOllayaTest">Run a test decision</button><span class="hint" id="ollayaNote"></span></div>
+        <pre class="mono text-[11.5px] whitespace-pre-wrap border border-line p-2 text-[#cde3da]" id="ollayaResult" hidden></pre>
+        <p class="hint leading-relaxed">Ollaya: install from ollaya.dev, run <span class="text-yl">ollaya serve</span> and pull a model (for example <span class="text-yl">ollaya pull laya</span>). Ollama: version 0.35 or newer serves decision models on the same API; pull one with <span class="text-yl">ollama pull</span> and leave the address blank to use the Ollama address above. Both accept requests from localhost and local files by default; for the hosted page, start them with <span class="text-yl">OLLAYA_ORIGINS="*"</span> or <span class="text-yl">OLLAMA_ORIGINS="*"</span>.</p>
+      </section>
+
+      <section data-tab="tools" class="flex flex-col gap-3">
+        <div class="pane-h">BusyBox WASM</div>
+        <div class="text-sm leading-relaxed text-[#c2d6ce]">BusyBox 1.37 is built into this page. Each applet runs as a fresh WebAssembly instance in a worker, on a copy of the virtual filesystem that is written back when it exits. Pipes, redirects, <span class="mono text-yl">sh -c</span> and <span class="mono text-yl">xargs</span> are handled by the page's own shell, because WebAssembly cannot fork.</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sEngine">Shell engine</label>
+            <select id="sEngine" class="field mt-1"><option value="auto">BusyBox WASM, JS for missing applets</option><option value="wasm">BusyBox WASM only</option><option value="js">JS applets only</option></select></div>
+          <div class="flex items-end"><span class="chip w-full" id="bbStatus"><span class="dot"></span>Not loaded</span></div>
+        </div>
+      </section>
+
+      <section data-tab="tools" class="flex flex-col gap-3" id="tplSection">
+        <div class="pane-h">Leaf scripts &amp; templates</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Leaves can run JavaScript like Obsidian's Dataview and Templater: <span class="mono text-cy">```dataviewjs</span> (or <span class="mono text-cy">```jade-js</span>) blocks and inline <span class="mono text-cy">`$= …`</span> show live results in Read view, and leaves in your templates folder fill in <span class="mono text-cy">&lt;% tp.date.now() %&gt;</span> tags when you insert them with the <b class="text-yl">{ }</b> button in the editor. Scripts run sandboxed: they read the Atelier, with no network and no file changes.</p>
+        <label class="flex items-center gap-2 text-sm" for="sTplOn"><input type="checkbox" id="sTplOn" class="accent-emerald-400 w-4 h-4"> Run JavaScript in leaves</label>
+        <label class="flex items-start gap-2 text-sm" for="sTplTools"><input type="checkbox" id="sTplTools" class="accent-emerald-400 w-4 h-4 mt-0.5"> <span>Let leaf scripts and templates call Pandora's tools (pandora.tool, pandora.decide, pandora.ask, pandora.ritual). Only if you trust every leaf: a leaf written from web content could then run tools just by being opened.</span></label>
+        <div><label class="lbl" for="sTplDir">Templates folder</label><input id="sTplDir" class="field mt-1 mono" placeholder="/Templates" autocapitalize="off" spellcheck="false"></div>
+      </section>
+
+      <section data-tab="connect" class="flex flex-col gap-3" id="apiSection">
+        <div class="pane-h">API endpoint</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Let other apps and scripts talk to Pandora. They send a GET request and get JSON back. A message sent this way goes through the normal chat: it appears in the app and Pandora answers there.</p>
+        <div id="apiNative" class="flex flex-col gap-3">
+          <label class="flex items-center gap-2 text-sm" for="sApiOn"><input type="checkbox" id="sApiOn" class="accent-emerald-400 w-4 h-4"> Enable the API (stays running in the background while on)</label>
+          <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+            <div><label class="lbl" for="sApiPort">Port</label><input id="sApiPort" type="number" min="1024" max="65535" step="1" class="field mt-1"></div>
+            <div class="flex items-end"><label class="flex items-center gap-2 text-sm" for="sApiLan"><input type="checkbox" id="sApiLan" class="accent-emerald-400 w-4 h-4"> Allow other devices on my Wi-Fi</label></div>
+          </div>
+          <div><label class="lbl" for="sApiToken">Access token (required on every call)</label>
+            <div class="flex gap-2 mt-1"><input id="sApiToken" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="made for you when you enable the API"><button type="button" class="btn" id="btnApiCopy">Copy</button><button type="button" class="btn btn-ghost" id="btnApiToken">New</button></div></div>
+          <div class="text-sm flex items-center gap-2 flex-wrap" id="apiStatus"></div>
+          <div><div class="lbl">Try it</div><pre class="field mt-1" id="apiExample" style="white-space:pre-wrap;word-break:break-all;margin:0"></pre><div class="mt-1"><button type="button" class="btn btn-ghost" id="btnApiCopyEx">Copy example</button></div></div>
+          <details class="text-sm"><summary class="cursor-pointer text-[#c2d6ce]">Request and reply format</summary>
+<pre class="hint leading-relaxed mt-2" style="white-space:pre-wrap;overflow-x:auto">GET /v1/chat?message=TEXT
+  session=new | CHAT_ID   start a new chat or continue one
+                          (default: the chat open in the app)
+  wait=0                  answer 202 at once; poll /v1/status,
+                          then read /v1/history
+  tools=0                 leave tool_calls out of the reply
+  timeout=SECONDS         how long to wait (default 300, max 1800)
+  json={"message":"hi","new":true}
+                          the same parameters as one JSON object
+
+Reply: {"ok":true,"api":1,"reply":"...",
+  "session":{"id","title","messages"},
+  "tool_calls":[{"name","arguments","ok","result"}],
+  "model","elapsed_ms","error":null}
+
+GET /v1/status   busy flag, model, open chat
+GET /v1/history?limit=20&amp;session=CHAT_ID
+GET /v1/chats    list of chats
+GET /v1/health   no token needed
+
+Errors: {"ok":false,"error":{"code","message"}} with HTTP
+400 bad request, 401 token, 404 unknown chat, 409 busy,
+502 model error, 504 timeout (Pandora keeps going in the app).
+
+Send the token as  Authorization: Bearer TOKEN  or  ?token=TOKEN.
+Over Wi-Fi the traffic is plain HTTP, so use a trusted network.</pre></details>
+        </div>
+        <p class="hint leading-relaxed" id="apiWeb">The API runs inside the Android app. A browser tab cannot listen for requests.</p>
+      </section>
+
+      <section data-tab="connect" class="flex flex-col gap-3" id="vecSection">
+        <div class="pane-h">Vector messenger (Pandora as a bot)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora lives on <span class="text-cy">Vector</span> as a bot account: she answers DMs and channels, reacts, sends files, sees images, plays Mini Apps, joins and leaves communities, and takes messages for you. Vector itself runs in the <b>Pandora's Vector bridge</b> on a computer that stays on (Mac, Linux or Docker: see the pandora-vector folder), and this app connects to it like it does to Ollama.</p>
+        <label class="flex items-center gap-2 text-sm" for="sVecOn"><input type="checkbox" id="sVecOn" class="accent-emerald-400 w-4 h-4"> Run Pandora on Vector</label>
+        <div id="vecStatus" class="text-sm"></div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sVecUrl">Bridge URL</label><input id="sVecUrl" class="field mt-1" placeholder="http://192.168.1.20:8787/mcp" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sVecToken">Bridge token</label><input id="sVecToken" type="password" class="field mt-1" placeholder="printed by setup.sh" autocomplete="off"></div>
+          <div><label class="lbl" for="sVecOwner">Partner npub (absolute power)</label><input id="sVecOwner" class="field mt-1" placeholder="npub1… (your own Vector account)" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sVecOwnerName">Your name (what Pandora calls you to others)</label><input id="sVecOwnerName" class="field mt-1" placeholder="e.g. Sam"></div>
+          <div><label class="lbl" for="sVecAdmins">Admin whitelist (npubs)</label><textarea id="sVecAdmins" class="field mt-1" rows="2" placeholder="one per line: they can have Pandora join, leave, invite, moderate and message people on Vector" spellcheck="false"></textarea></div>
+          <div><label class="flex items-center gap-2 text-sm" for="sVecHearAll"><input type="checkbox" id="sVecHearAll" class="accent-emerald-400 w-4 h-4"> Hear every channel of every community she's in</label><div class="hint mt-1">On: no whitelist to keep. Off: only the channels listed below.</div></div>
+          <div><label class="lbl" for="sVecChannels">Channel whitelist (only when the box above is off)</label><textarea id="sVecChannels" class="field mt-1" rows="2" placeholder="channel ids, community ids or names where Pandora takes part" spellcheck="false"></textarea></div>
+          <div><label class="lbl" for="sVecDm">Who can DM her</label><select id="sVecDm" class="field mt-1"><option value="anyone">Anyone (general chat)</option><option value="known">Only her Partner + admins</option><option value="owner">Only me</option></select></div>
+          <div><label class="lbl" for="sVecTrigger">In channels she answers</label><select id="sVecTrigger" class="field mt-1"><option value="mention">When named or replied to</option><option value="digest">When named, and a digest of the rest</option><option value="all">Every message</option></select></div>
+          <div><label class="lbl" for="sVecDigest">Digest every (minutes)</label><input id="sVecDigest" type="number" min="5" max="1440" class="field mt-1" placeholder="30"></div>
+          <div class="col-span-full text-xs text-dim mt-2">Vector and Discord: catching up after being away</div>
+          <div><label class="lbl" for="sBlMax">Hold missed messages when more than … arrive at once after being away (0 = off)</label><input id="sBlMax" type="number" min="0" max="500" class="field mt-1" placeholder="8"></div>
+          <div><label class="lbl" for="sBlAway">Away means no check for … minutes</label><input id="sBlAway" type="number" min="1" max="1440" class="field mt-1" placeholder="10"></div>
+          <div class="col-span-full"><label class="lbl" for="sVecBridge">Bridge accounts (optional)</label><input id="sVecBridge" class="field mt-1" placeholder="npubs of a bridge that mirrors Discord here; otherwise one is learned from its name-header posts" spellcheck="false"></div>
+          <div><label class="lbl" for="sVecWords">Trigger words</label><input id="sVecWords" class="field mt-1" placeholder="jade, @jade, hey jade"></div>
+          <div><label class="lbl" for="sVecNotify">Messages for you</label><select id="sVecNotify" class="field mt-1"><option value="inbox">Go to the inbox</option><option value="urgent">Inbox; urgent ones right away</option><option value="now">Tell me right away</option></select></div>
+          <div><label class="lbl" for="sVecPoll">Check every (seconds)</label><input id="sVecPoll" type="number" min="2" max="120" class="field mt-1"></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm" for="sVecImages"><input type="checkbox" id="sVecImages" class="accent-emerald-400 w-4 h-4"> Let her see images people send</label>
+        <label class="flex items-center gap-2 text-sm" for="sVecXdc"><input type="checkbox" id="sVecXdc" class="accent-emerald-400 w-4 h-4"> Wake her when a Mini App she joined gets new moves</label>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-solid" id="btnVecTest">Connect</button><button type="button" class="btn" id="btnVecInbox">Open inbox</button><button type="button" class="btn" id="btnVecCopy">Copy her npub</button></div>
+        <p class="hint leading-relaxed">You (her Partner) get the same Pandora as in this app, with every tool. Admins get Vector powers but never your leaves, memory or files. Everyone else can chat, play Mini Apps and leave you messages. Each Vector chat has its own chat here (💬). Keep the app running for her to answer: Config → Background mode keeps it alive on Android.</p>
+      </section>
+
+      <section data-tab="connect" class="flex flex-col gap-3" id="dcSection">
+        <div class="pane-h">Discord (Pandora as a bot)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora lives on <span class="text-cy">Discord</span> as a bot: she answers DMs and channels, reacts, sends files, sees images, and takes messages for you. It works at the same time as Vector. The bot runs in the <b>Pandora's Discord bridge</b> (<span class="mono">pandora-discord/</span>, built on discord.py) on a computer you keep on; paste its URL and token here. Create the bot at discord.com/developers/applications → <b>Bot</b>, give its token to the bridge (<span class="mono">--set-token</span>), and turn on <b>Message Content Intent</b>. Then use <b>Copy invite link</b> and open it to add her to your server.</p>
+        <label class="flex items-center gap-2 text-sm" for="sDcOn"><input type="checkbox" id="sDcOn" class="accent-emerald-400 w-4 h-4"> Run Pandora on Discord</label>
+        <div id="dcStatus" class="text-sm"></div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sDcUrl">Bridge URL</label><input id="sDcUrl" class="field mt-1" placeholder="http://192.168.1.20:8788/mcp" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sDcToken">Bridge token</label><input id="sDcToken" type="password" class="field mt-1" placeholder="printed by the bridge (--print-token)" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sDcPoll">Check for messages every (seconds)</label><input id="sDcPoll" type="number" min="1" max="120" class="field mt-1" placeholder="3"></div>
+          <div><label class="lbl" for="sDcOwner">Partner user id (absolute power)</label><input id="sDcOwner" class="field mt-1" placeholder="your Discord user id (Developer Mode → Copy User ID)" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sDcOwnerName">Your name (what Pandora calls you to others)</label><input id="sDcOwnerName" class="field mt-1" placeholder="e.g. Sam"></div>
+          <div><label class="lbl" for="sDcArchiveName">What you call the archive (optional)</label><input id="sDcArchiveName" class="field mt-1" placeholder="e.g. the Library"></div>
+          <div><label class="lbl" for="sDcAdmins">Admin whitelist (user ids)</label><textarea id="sDcAdmins" class="field mt-1" rows="2" placeholder="one per line: they can have Pandora message people, kick, ban and leave servers" spellcheck="false"></textarea></div>
+          <div><label class="lbl" for="sDcChannels">Channel whitelist</label><textarea id="sDcChannels" class="field mt-1" rows="2" placeholder="channel ids, server ids or names, #channel-names where Pandora takes part" spellcheck="false"></textarea></div>
+          <div><label class="lbl" for="sDcMirrored">Servers mirrored on Vector</label><textarea id="sDcMirrored" class="field mt-1" rows="2" placeholder="servers she hears on Vector instead: a name or id, or Name = Community (they are ignored here, and she answers on Vector)" spellcheck="false"></textarea><div class="flex flex-wrap gap-2 mt-1"><select id="sDcMirrorPickD" class="field flex-1 min-w-0"><option value="">Pick a Discord server…</option></select><select id="sDcMirrorPickV" class="field flex-1 min-w-0"><option value="">…and its Vector community (optional)</option></select><button type="button" class="btn btn-ghost" id="btnDcMirrorAdd">Add</button></div><div class="hint mt-1">One entry per server: a name or id, or Name = Community. Entries are separated by commas or new lines; names may have spaces. Never a channel.</div><div id="dcMirrorState" class="hint mt-2"></div></div>
+          <div><label class="lbl" for="sDcDm">Who can DM her</label><select id="sDcDm" class="field mt-1"><option value="anyone">Anyone (general chat)</option><option value="known">Only her Partner + admins</option><option value="owner">Only me</option></select></div>
+          <div><label class="lbl" for="sDcTrigger">In channels she answers</label><select id="sDcTrigger" class="field mt-1"><option value="mention">When @mentioned, named or replied to</option><option value="all">Every message</option></select></div>
+          <div><label class="lbl" for="sDcWords">Trigger words</label><input id="sDcWords" class="field mt-1" placeholder="jade, hey jade"></div>
+          <div><label class="lbl" for="sDcNotify">Messages for you</label><select id="sDcNotify" class="field mt-1"><option value="inbox">Go to the inbox</option><option value="urgent">Inbox; urgent ones right away</option><option value="now">Tell me right away</option></select></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm" for="sDcImages"><input type="checkbox" id="sDcImages" class="accent-emerald-400 w-4 h-4"> Let her see images people send</label>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-solid" id="btnDcTest">Connect</button><button type="button" class="btn" id="btnDcInbox">Open inbox</button><button type="button" class="btn" id="btnDcInvite">Copy invite link</button></div>
+        <p class="hint leading-relaxed">You (her Partner) get the same Pandora as in this app, with every tool. Admins get Discord powers but never your leaves, memory or files. Everyone else can chat and leave you messages. Each Discord chat has its own chat here (🎮). Jade never pings @everyone or roles, and ignores other bots. Vector and Discord share one Jade: she answers one conversation at a time. Keep the app running for her to answer: Config → Background mode keeps it alive on Android.</p>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3" id="senseSection">
+        <div class="pane-h">Voice &amp; senses</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Talk to Pandora without touching the screen (the <span class="text-yl">Talk</span> button next to Voice), and let her use the phone's camera, microphone, location and sensors: <span class="text-yl">senses</span> (photos, video, sound level, GPS, accelerometer, gyroscope, magnetic field, light, battery, Wi-Fi signal…), <span class="text-yl">look</span> (open any image or video in the vault), <span class="text-yl">litert</span> (run .tflite models). Android asks you the first time. She can also build her own tools, skills and flows on top of these.</p>
+        <label class="flex items-center gap-2 text-sm" for="sSensesOn"><input type="checkbox" id="sSensesOn" class="accent-emerald-400 w-4 h-4"> Let Pandora use the camera, microphone, location and sensors (the senses tool and the Talk button)</label>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sVoiceLang">Speech language (empty = the phone's)</label><input id="sVoiceLang" class="field mt-1" placeholder="en-US" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sWakeWords">Wake phrases for hands-free (empty = always listening)</label><input id="sWakeWords" class="field mt-1" placeholder="hey pandora" autocomplete="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sVadMs">Pause that ends a sentence (ms, transcription model only)</label><input id="sVadMs" type="number" min="400" max="3000" step="100" class="field mt-1" placeholder="900"></div>
+          <div><label class="lbl" for="sSttProv">Speech to text (hands-free listening)</label><select id="sSttProv" class="field mt-1"></select></div>
+          <div><label class="lbl" for="sSttModel">Transcription model</label><input id="sSttModel" class="field mt-1" list="dlStt" placeholder="e.g. whisper-large-v3-turbo" autocomplete="off" spellcheck="false"><datalist id="dlStt"></datalist></div>
+          <div><label class="lbl" for="sVisProv">Picture understanding</label><select id="sVisProv" class="field mt-1"></select></div>
+          <div><label class="lbl" for="sVisModel">Vision model</label><input id="sVisModel" class="field mt-1" list="dlVis" placeholder="e.g. gemma3:12b" autocomplete="off" spellcheck="false"><datalist id="dlVis"></datalist></div>
+        </div>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="btnSttScan">List transcription models</button><button type="button" class="btn btn-ghost" id="btnVisScan">List vision models</button></div>
+        <p class="hint leading-relaxed">When a vision model is picked, every picture (yours, from the camera, or from <span class="text-yl">look</span>) is described by it and the chat model reads the description, so the chat model does not need to see images. With a transcription model, Pandora records each phrase and sends it there (Groq/OpenAI-style <span class="mono">/audio/transcriptions</span>, or an audio-capable chat model); it needs a connection to that provider.</p>
+        <label class="flex items-center gap-2 text-sm" for="sSttOffline"><input type="checkbox" id="sSttOffline" class="accent-emerald-400 w-4 h-4"> Prefer on-device speech recognition (works without internet when the phone has its offline language pack)</label>
+        <label class="flex items-center gap-2 text-sm" for="sHfSolo"><input type="checkbox" id="sHfSolo" class="accent-emerald-400 w-4 h-4"> Hands-free shows only her avatar and background (tap ✕, double-tap, or Back to leave)</label>
+        <label class="flex items-center gap-2 text-sm" for="sBrowserOn"><input type="checkbox" id="sBrowserOn" class="accent-emerald-400 w-4 h-4"> Let Pandora use her own web browser (open pages, click, type, screenshots)</label>
+        <label class="flex items-center gap-2 text-sm" for="sScreenOn"><input type="checkbox" id="sScreenOn" class="accent-emerald-400 w-4 h-4"> Let Pandora drive other apps on the phone (needs turning on in Android Accessibility settings too)</label>
+        <label class="flex items-center gap-2 text-sm" for="sPhoneOn"><input type="checkbox" id="sPhoneOn" class="accent-emerald-400 w-4 h-4"> Let Pandora control the phone (alarms, calls, texts, Bluetooth, casting, apps)</label>
+        <div class="mt-3 p-3 rounded border border-white/10">
+          <label class="flex items-center gap-2 text-sm" for="sCuOn"><input type="checkbox" id="sCuOn" class="accent-emerald-400 w-4 h-4"> <b>Curiosity wake-ups</b>: Pandora wakes at random times and chooses for herself what to do</label>
+          <div class="hint mt-1">Off by default. She picks from a ranked menu (learning progress + her track record), or rests, and what she does is measured by what actually changed in the vault. Needs the app to stay running, like the heartbeat. Write what you want her to know (interests, things to look into, things to keep away from) in CURIOSITY.md.</div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div><label class="lbl" for="sCuMin">Soonest (minutes)</label><input id="sCuMin" type="number" min="1" class="field mt-1"></div>
+            <div><label class="lbl" for="sCuMax">Latest (minutes)</label><input id="sCuMax" type="number" min="1" class="field mt-1"></div>
+            <div><label class="lbl" for="sCuFrom">Active from</label><input id="sCuFrom" type="time" class="field mt-1"></div>
+            <div><label class="lbl" for="sCuTo">Active until</label><input id="sCuTo" type="time" class="field mt-1"></div>
+            <div><label class="lbl" for="sCuCap">At most per day</label><input id="sCuCap" type="number" min="1" max="48" class="field mt-1"></div>
+            <div><label class="lbl" for="sCuTools">Tools while awake</label><select id="sCuTools" class="field mt-1"><option value="notes">Notes and memory only</option><option value="web">Notes, memory and web</option><option value="all">All tools</option></select></div>
+          </div>
+          <div class="lbl mt-2">Things she may choose to do</div><div id="cuActs" class="mt-1 space-y-1"></div>
+          <div class="flex items-center gap-2 mt-2"><button type="button" id="cuEdit" class="btn btn-ghost">Edit CURIOSITY.md</button><button type="button" id="cuNow" class="btn btn-ghost">Wake her now</button><span id="cuStatus" class="hint"></span></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm" for="sDelegateOn"><input type="checkbox" id="sDelegateOn" class="accent-emerald-400 w-4 h-4"> Let Pandora hand side jobs to a sub-agent (its own clean context; read-only unless she says otherwise)</label>
+        <label class="flex items-center gap-2 text-sm" for="sThinkOn"><input type="checkbox" id="sThinkOn" class="accent-emerald-400 w-4 h-4"> Let Pandora search several lines of reasoning and verify them (tree of thoughts)</label>
+        <label class="flex items-center gap-2 text-sm" for="sSentryPackOn"><input type="checkbox" id="sSentryPackOn" class="accent-emerald-400 w-4 h-4"> Let Pandora set up Sentry rules (react to sensors, calls, texts, the camera…)</label>
+        <label class="flex items-center gap-2 text-sm" for="sLookOn"><input type="checkbox" id="sLookOn" class="accent-emerald-400 w-4 h-4"> Let Pandora look at images and videos in the Atelier (look) and run models on this device: .tflite (litert) and .onnx (onnx)</label>
+        <label class="flex items-center gap-2 text-sm" for="sUsbOn"><input type="checkbox" id="sUsbOn" class="accent-emerald-400 w-4 h-4"> Let Pandora use USB devices you plug in and allow, one at a time (usb)</label>
+        <label class="flex items-center gap-2 text-sm" for="sChatHistoryOn"><input type="checkbox" id="sChatHistoryOn" class="accent-emerald-400 w-4 h-4"> Let Pandora search and read every branch's past conversations, word for word (chat_history; needs memory on). Her sisters use it to read each other's threads</label>
+        <label class="flex items-center gap-2 text-sm" for="sPlaybookOn"><input type="checkbox" id="sPlaybookOn" class="accent-emerald-400 w-4 h-4"> Playbooks: saved automations you approve, run without the model (adds the Playbooks tab, the playbook tool and playbook schedules)</label>
+        <label class="flex items-center gap-2 text-sm" for="sSkillRouterOn"><input type="checkbox" id="sSkillRouterOn" class="accent-emerald-400 w-4 h-4"> Skill router: with many skills, put only the ones that match the message in the prompt (find_skill for the rest)</label>
+        <div><label class="lbl" for="sToolRouter">Tool router</label><select id="sToolRouter" class="field mt-1"><option value="off">Off: every tool that is on goes to the model</option><option value="auto">Auto: only when it saves a lot of context</option><option value="on">On: send the tools that match the message, more_tools for the rest</option></select></div>
+        <p class="hint leading-relaxed">Each switch above removes that whole set of tools from what Pandora is told, which also saves some of the model's context (the estimate is on each line).</p>
+        <div class="flex flex-col gap-2 mt-2 p-3 rounded-lg" style="border:1px solid var(--bd,#2f6)" id="sentryBox">
+          <div class="lbl">Sentry: reacts to events by itself</div>
+          <label class="flex items-center gap-2 text-sm" for="sySentryOn"><input type="checkbox" id="sySentryOn" class="accent-emerald-400 w-4 h-4"> Sentry is on (runs the rules in /Pandora/Config/Sentry.json)</label>
+          <div class="hint leading-relaxed">Systems: add or remove each source. A system only uses battery while it is ticked <em>and</em> a rule needs it.</div>
+          <div id="sySystems" class="flex flex-col gap-1"></div>
+          <div><label class="lbl" for="syAllow">Numbers Sentry may text or call by itself (emergency contacts)</label><textarea id="syAllow" class="field mt-1" rows="2" placeholder="one number per line" spellcheck="false"></textarea></div>
+          <div class="flex items-center gap-2 text-sm"><label for="syLimit">At most</label><input id="syLimit" type="number" min="1" max="60" class="field" style="width:5rem"><span>texts or calls per hour</span></div>
+          <div class="flex items-center gap-3 flex-wrap"><button type="button" class="btn btn-ghost" id="btnSyNotif">Notification access…</button><span class="text-sm text-dim" id="syStatus"></span></div>
+          <p class="hint leading-relaxed">Camera and microphone checks only measure change and loudness; nothing is recorded or sent anywhere. While Sentry is working, a notice lists what it is using. Pandora cannot edit the numbers above.</p>
+        </div>
+        <div class="flex flex-col gap-2 mt-2 p-3 rounded-lg" style="border:1px solid var(--bd,#2f6)" id="sshBox">
+          <div class="lbl">SSH hosts: machines Pandora can work on</div>
+          <label class="flex items-center gap-2 text-sm" for="sSshOn"><input type="checkbox" id="sSshOn" class="accent-emerald-400 w-4 h-4"> Let Pandora open SSH sessions</label>
+          <div class="hint leading-relaxed">Pandora asks for a machine by name. The password or key below is sent straight from here to the SSH connection &mdash; it is never shown to her and never appears in the chat. The first connection asks you to approve the machine's host-key fingerprint; after that a changed key is refused.</div>
+          <div id="sshList" class="flex flex-col gap-2"></div>
+          <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="btnSshAdd">Add a machine</button><span class="text-sm text-dim" id="sshStatus"></span></div>
+          <p class="hint leading-relaxed">These are kept with your API keys, so a backup exported <em>with</em> keys contains them in the clear: treat that file like a private key. &ldquo;Ask before each command&rdquo; is on by default. Sentry-triggered flows cannot use a machine unless you tick it for them.</p>
+        </div>
+        <label class="flex items-center gap-2 text-sm" for="sAskRisky"><input type="checkbox" id="sAskRisky" class="accent-emerald-400 w-4 h-4"> Ask me before Pandora places a call, sends a text or sends an email</label>
+        <div class="flex items-center gap-3 flex-wrap"><button type="button" class="btn btn-ghost" id="btnSenseTest">Check permissions</button><span class="text-sm text-dim" id="senseStatus"></span></div>
+        <p class="hint leading-relaxed">Hands-free listens while the app is open and the screen is on, and stops listening while Pandora is talking so she does not hear herself. Some phones beep each time the recognizer restarts; turn the phone's system sounds down if that bothers you.</p>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3" id="diskSection" hidden>
+        <div class="pane-h">Vault storage</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Every note and file is a real file on the phone, so other apps (a file manager, Pydroid, a sync app) can open and edit them. Pandora only keeps the list of files in memory and reads a file when she needs it.</p>
+        <div class="text-sm flex flex-col gap-1" id="diskStatus"></div>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="btnDiskShared">Use the JadeVault folder</button><button type="button" class="btn btn-ghost" id="btnDiskRescan">Rescan the folder</button></div>
+        <p class="hint leading-relaxed">Changes made by other apps show up when you come back to Pandora, or when you tap Rescan. Files over about 16 MB are not handed to shell commands, Python or scripts, but Pandora can still open, move and delete them.</p>
+      </section>
+
+      <section data-tab="connect" class="flex flex-col gap-3" id="seasPair">
+        <div class="pane-h">Pair with PDA SEASIDE</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Some servers block pages from reading their answers (CORS: many MCP servers, a local Ollama, SearXNG). Paired with a PDA SEASIDE desktop, this page sends those requests through it instead. Make a pairing code on the desktop (Settings &rarr; Classic &rarr; Classic opened elsewhere) and paste it here. A request that may already have arrived is never sent twice.</p>
+        <div class="flex gap-2"><input id="seasCode" class="field flex-1" placeholder="http://192.168.1.20:15693#pdd_..." autocomplete="off" spellcheck="false"><button type="button" class="btn btn-solid" id="seasPairBtn">Pair</button></div>
+        <label class="flex items-center gap-2 text-sm" for="seasAlways"><input type="checkbox" id="seasAlways" class="accent-emerald-400 w-4 h-4"> Send every outside request through the desktop (not only blocked ones)</label>
+        <div class="flex items-center gap-3 flex-wrap"><span class="text-sm text-dim" id="seasStatus"></span><button type="button" class="btn btn-ghost" id="seasUnpair" hidden>Unpair</button></div>
+      </section>
+
+      <section data-tab="tools" class="flex flex-col gap-3" id="secretSection">
+        <div class="pane-h">Secrets (API keys for Pandora's HTTP requests)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora writes <code class="text-cy">{{NAME}}</code> in a URL, header or body and the app fills in the value when the request goes out. She never sees the value, so it stays out of chats, the trajectory log and replies (any echo is blanked). Node scripts get them as <code class="text-cy">process.env.NAME</code>.</p>
+        <div id="secretList" class="flex flex-col gap-2"></div>
+        <div class="grid gap-2" style="grid-template-columns:minmax(110px,1fr) minmax(140px,2fr) minmax(140px,2fr) auto">
+          <input id="sSecretName" class="field" placeholder="NAME" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          <input id="sSecretValue" class="field" type="password" placeholder="value" autocomplete="off">
+          <input id="sSecretHosts" class="field" placeholder="only to (api.example.com)" autocapitalize="none" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn-solid" id="btnSecretAdd">Save</button>
+        </div>
+        <p class="hint">A secret tied to hosts is only ever sent there, and stays out of scripts. To change an existing one's hosts, press its button, edit the hosts and Save (no value needed).</p>
+        <label class="flex flex-col gap-1"><span class="text-sm text-[#c2d6ce]">Local addresses (this device, the home network or a tailnet aren't reached unless listed here)</span>
+          <input id="sHttpLocal" class="field" placeholder="e.g. 192.168.1.20, homeassistant.local" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+      </section>
+
+      <section data-tab="model" class="flex flex-col gap-3">
+        <div class="pane-h">Web search</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sSearch">Provider</label>
+            <select id="sSearch" class="field mt-1"><option value="auto">Auto (first that works)</option><option value="ollama">Ollama web search (API key)</option><option value="searxng">SearXNG instance</option><option value="ddg">DuckDuckGo instant answers</option><option value="wikipedia">Wikipedia</option></select></div>
+          <div><label class="lbl" for="sKey">Ollama API key</label><input id="sKey" type="password" class="field mt-1" placeholder="from ollama.com/settings/keys"></div>
+          <div><label class="lbl" for="sSearx">SearXNG URL</label><input id="sSearx" class="field mt-1" placeholder="https://searx.example.org"></div>
+        </div>
+        <p class="hint leading-relaxed">The key stays in this browser. web_fetch uses Ollama's fetch API when a key is set, otherwise r.jina.ai's reader.</p>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Danger zone</div>
+        <div class="flex gap-2 flex-wrap"><button class="btn btn-red" id="btnDelAllChats">Delete all branches</button><button class="btn btn-red" id="btnResetFs">Reset filesystem</button><span class="hint self-center" id="resetNote"></span></div>
+      </section>
+
+      <div class="flex justify-end gap-2 set-foot"><button class="btn" id="btnCancel">Cancel</button><button class="btn btn-solid cut cut-sm" id="btnSave">Save &amp; reconnect</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><div class="frame cut"><div class="inner px-4 py-3 text-sm" id="toastMsg"></div></div></div>
+
+<script type="application/octet-stream" id="bb-wasm">/*@@include page/assets/bb-wasm.txt@@*/</script>
+<script type="application/octet-stream" id="bb-glue">/*@@include page/assets/bb-glue.txt@@*/</script>
+<script type="application/octet-stream" id="jade-core-wasm">/*@@gen jade-core-wasm@@*/</script>
+<script type="application/octet-stream" id="sqlite-wasm">/*@@gen sqlite-wasm@@*/</script>
+<script type="application/octet-stream" id="tfjs-src">/*@@gen tfjs@@*/</script>
+<script type="application/octet-stream" id="xdc-jadelink">/*@@gen jade-link-xdc@@*/</script>
+<!-- ===== Jade Cat Live2D runtime (Pixi 6.5.10, Live2D Cubism Core, pixi-live2d-display 0.4.0 Cubism 4) ===== -->
+<script id="lib-pixi">/*@@include page/assets/lib-pixi.txt@@*/</script>
+<script id="lib-cubism-core">/*@@include page/assets/lib-cubism-core.txt@@*/</script>
+<script id="lib-cubism4">/*@@include page/assets/lib-cubism4.txt@@*/</script>
+<script type="application/json" id="l2d-model">{"Version":3,"FileReferences":{"Moc":"jadecat.moc3","Textures":["jadecat.16384/texture_00.png"],"Physics":"jadecat.physics3.json","DisplayInfo":"jadecat.cdi3.json"},"Groups":[{"Target":"Parameter","Name":"LipSync","Ids":[]},{"Target":"Parameter","Name":"EyeBlink","Ids":[]}]}</script>
+<script type="application/json" id="l2d-physics">{"Version":3,"Meta":{"PhysicsSettingCount":9,"TotalInputCount":18,"TotalOutputCount":9,"VertexCount":27,"Fps":30,"EffectiveForces":{"Gravity":{"X":0,"Y":-1},"Wind":{"X":0,"Y":0}},"PhysicsDictionary":[{"Id":"PhysicsSetting1","Name":"boobsx"},{"Id":"PhysicsSetting2","Name":"boobsy"},{"Id":"PhysicsSetting3","Name":"hairsideshortx"},{"Id":"PhysicsSetting4","Name":"hairsidebigx"},{"Id":"PhysicsSetting5","Name":"hairupdown"},{"Id":"PhysicsSetting6","Name":"clothing"},{"Id":"PhysicsSetting7","Name":"eyeblob"},{"Id":"PhysicsSetting8","Name":"earx"},{"Id":"PhysicsSetting9","Name":"eary"}]},"PhysicsSettings":[{"Id":"PhysicsSetting1","Input":[{"Source":{"Target":"Parameter","Id":"ParamBodyAngleX"},"Weight":100,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamBodyAngleZ"},"Weight":100,"Type":"Angle","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param"},"VertexIndex":1,"Scale":50,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":11.8},"Mobility":0.88,"Delay":1,"Acceleration":1,"Radius":11.8},{"Position":{"X":0,"Y":23.7},"Mobility":0.85,"Delay":1,"Acceleration":1,"Radius":11.9}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting2","Input":[{"Source":{"Target":"Parameter","Id":"ParamBodyAngleY"},"Weight":100,"Type":"X","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param2"},"VertexIndex":1,"Scale":60,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":11.6},"Mobility":0.89,"Delay":1,"Acceleration":1,"Radius":11.6},{"Position":{"X":0,"Y":23.1},"Mobility":0.87,"Delay":1,"Acceleration":1,"Radius":11.5}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting3","Input":[{"Source":{"Target":"Parameter","Id":"ParamAngleX"},"Weight":100,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamAngleZ"},"Weight":100,"Type":"Angle","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"ParamHairSide"},"VertexIndex":1,"Scale":3,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":17},"Mobility":0.85,"Delay":1,"Acceleration":1,"Radius":17},{"Position":{"X":0,"Y":34.2},"Mobility":0.87,"Delay":1,"Acceleration":1,"Radius":17.2}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting4","Input":[{"Source":{"Target":"Parameter","Id":"ParamAngleX"},"Weight":100,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamAngleZ"},"Weight":100,"Type":"Angle","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param3"},"VertexIndex":1,"Scale":30,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":9.5},"Mobility":0.92,"Delay":0.78,"Acceleration":1,"Radius":9.5},{"Position":{"X":0,"Y":22.6},"Mobility":0.91,"Delay":1.04,"Acceleration":1,"Radius":13.1}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting5","Input":[{"Source":{"Target":"Parameter","Id":"ParamBodyAngleY"},"Weight":100,"Type":"X","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"ParamHairFront"},"VertexIndex":1,"Scale":3,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":19.1},"Mobility":0.97,"Delay":1,"Acceleration":1,"Radius":19.1},{"Position":{"X":0,"Y":36.8},"Mobility":0.95,"Delay":1,"Acceleration":1,"Radius":17.7}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting6","Input":[{"Source":{"Target":"Parameter","Id":"ParamBodyAngleX"},"Weight":50,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamBodyAngleY"},"Weight":50,"Type":"X","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param4"},"VertexIndex":1,"Scale":40,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":22},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":22},{"Position":{"X":0,"Y":38.5},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":16.5}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting7","Input":[{"Source":{"Target":"Parameter","Id":"ParamEyeLOpen"},"Weight":40,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamEyeROpen"},"Weight":40,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamAngleX"},"Weight":10,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamEyeBallX"},"Weight":5,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamEyeBallY"},"Weight":5,"Type":"X","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param5"},"VertexIndex":1,"Scale":50,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":10},"Mobility":0.95,"Delay":1,"Acceleration":1,"Radius":10},{"Position":{"X":0,"Y":20},"Mobility":0.95,"Delay":1,"Acceleration":1,"Radius":10}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting8","Input":[{"Source":{"Target":"Parameter","Id":"ParamAngleX"},"Weight":100,"Type":"X","Reflect":false},{"Source":{"Target":"Parameter","Id":"ParamAngleZ"},"Weight":50,"Type":"Angle","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param6"},"VertexIndex":1,"Scale":60,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":29.6},"Mobility":0.85,"Delay":1.54,"Acceleration":1,"Radius":29.6},{"Position":{"X":0,"Y":60.2},"Mobility":0.83,"Delay":1.69,"Acceleration":1,"Radius":30.6}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}},{"Id":"PhysicsSetting9","Input":[{"Source":{"Target":"Parameter","Id":"ParamAngleY"},"Weight":100,"Type":"X","Reflect":false}],"Output":[{"Destination":{"Target":"Parameter","Id":"Param7"},"VertexIndex":1,"Scale":60,"Weight":100,"Type":"Angle","Reflect":false}],"Vertices":[{"Position":{"X":0,"Y":0},"Mobility":1,"Delay":1,"Acceleration":1,"Radius":0},{"Position":{"X":0,"Y":29.6},"Mobility":0.88,"Delay":1.54,"Acceleration":1,"Radius":29.6},{"Position":{"X":0,"Y":60.2},"Mobility":0.87,"Delay":1.69,"Acceleration":1,"Radius":30.6}],"Normalization":{"Position":{"Minimum":-10,"Default":0,"Maximum":10},"Angle":{"Minimum":-10,"Default":0,"Maximum":10}}}]}</script>
+<script type="application/json" id="l2d-cdi">{"Version":3,"Parameters":[{"Id":"ParamAngleX","GroupId":"","Name":"Angle X"},{"Id":"ParamAngleY","GroupId":"","Name":"Angle Y"},{"Id":"ParamAngleZ","GroupId":"","Name":"Angle Z"},{"Id":"ParamEyeLOpen","GroupId":"","Name":"EyeL Open"},{"Id":"ParamEyeLSmile","GroupId":"","Name":"EyeL Smile"},{"Id":"ParamEyeROpen","GroupId":"","Name":"EyeR Open"},{"Id":"ParamEyeRSmile","GroupId":"","Name":"EyeR Smile"},{"Id":"ParamEyeBallX","GroupId":"","Name":"Eyeball X"},{"Id":"ParamEyeBallY","GroupId":"","Name":"Eyeball Y"},{"Id":"ParamBrowLX","GroupId":"","Name":"BrowL X"},{"Id":"ParamBrowLY","GroupId":"","Name":"BrowL Y"},{"Id":"ParamBrowRX","GroupId":"","Name":"BrowR X"},{"Id":"ParamBrowRY","GroupId":"","Name":"BrowR Y"},{"Id":"ParamBrowLAngle","GroupId":"","Name":"BrowL Angle"},{"Id":"ParamBrowLForm","GroupId":"","Name":"BrowL Form"},{"Id":"ParamBrowRAngle","GroupId":"","Name":"BrowR Angle"},{"Id":"ParamBrowRForm","GroupId":"","Name":"BrowR Form"},{"Id":"ParamMouthForm","GroupId":"","Name":"Mouth Form"},{"Id":"ParamMouthOpenY","GroupId":"","Name":"Mouth Open"},{"Id":"ParamCheek","GroupId":"","Name":"Cheek"},{"Id":"ParamBodyAngleX","GroupId":"","Name":"Body X"},{"Id":"ParamBodyAngleY","GroupId":"","Name":"Body Y"},{"Id":"ParamBodyAngleZ","GroupId":"","Name":"Body Z"},{"Id":"ParamBreath","GroupId":"","Name":"Breath"},{"Id":"ParamHairSide","GroupId":"","Name":"Hair Move Side"},{"Id":"ParamHairFront","GroupId":"","Name":"Hair Move updown"},{"Id":"Param3","GroupId":"","Name":"hair move side big"},{"Id":"ParamHairBack","GroupId":"","Name":"Hair Move Back"},{"Id":"Param6","GroupId":"","Name":"earx"},{"Id":"Param7","GroupId":"","Name":"eary"},{"Id":"Param","GroupId":"","Name":"boobx"},{"Id":"Param2","GroupId":"","Name":"booby"},{"Id":"Param4","GroupId":"","Name":"clothing"},{"Id":"Param5","GroupId":"","Name":"eyeblob"}],"ParameterGroups":[],"Parts":[{"Id":"Part18","Name":"FootageCrate-Angry_Anime_Sticker_1-prev-full.png"},{"Id":"Part17","Name":"openmouth.png"},{"Id":"Part16","Name":"pupillefthighlight.png"},{"Id":"Part15","Name":"pupilrighthighlight.png"},{"Id":"Part14","Name":"eyeright.png"},{"Id":"Part13","Name":"eyeleft.png"},{"Id":"Part12","Name":"eyebrowright.png"},{"Id":"Part11","Name":"eyebrowleft.png"},{"Id":"Part10","Name":"pupilrighthighlight.png"},{"Id":"Part9","Name":"pupilright.png"},{"Id":"Part8","Name":"pupillefthighlight.png"},{"Id":"Part7","Name":"pupilleft.png"},{"Id":"Part6","Name":"nose.png"},{"Id":"Part5","Name":"mouth.png"},{"Id":"Part4","Name":"face.png"},{"Id":"Part3","Name":"eyerightback.png"},{"Id":"Part2","Name":"eyeleftback.png"},{"Id":"Part","Name":"eyebrowright.png"}],"CombinedParameters":[["ParamAngleX","ParamAngleY"],["ParamEyeBallX","ParamEyeBallY"],["ParamBrowLX","ParamBrowLY"],["ParamBrowRX","ParamBrowRY"],["ParamMouthForm","ParamMouthOpenY"],["ParamBodyAngleX","ParamBodyAngleY"],["Param","Param2"]]}</script>
+<script type="application/octet-stream" id="l2d-moc">/*@@include page/assets/l2d-moc.txt@@*/</script>
+<script type="text/plain" id="l2d-tex">/*@@include page/assets/l2d-tex.txt@@*/</script>
+<script type="module">
+/*@@leaf core/01-start-storage-settings-companion.js@@*/
+/*@@leaf core/02-cron-filesystem-busybox.js@@*/
+/*@@leaf core/03-shell.js@@*/
+/*@@leaf core/04-shell-builtins-applets.js@@*/
+/*@@leaf core/05-node-terminal-ollama-tools.js@@*/
+/*@@leaf core/06-decision-models.js@@*/
+/*@@leaf core/07-sessions-chat-rendering.js@@*/
+/*@@leaf core/08-agent-loop.js@@*/
+/*@@leaf core/09-compaction-turn-loop-slash.js@@*/
+/*@@leaf core/10-ui-wiring.js@@*/
+/*@@leaf core/11-scheduled-prompts.js@@*/
+/*@@leaf core/12-mobile-glue.js@@*/
+/*@@leaf core/13-boot.js@@*/
+</script>
+
+</html>

@@ -104,6 +104,11 @@ function fmtLeft(ms) {
   if (ms < 60000) return 'under a minute left';
   const m = Math.round(ms / 60000); return m < 90 ? `about ${m} min left` : `about ${Math.floor(m / 60)} h ${m % 60} min left`;
 }
+// the three fields as numbers in range; an empty field means the default
+function embedTuningForm() {
+  const n = (id, lo, hi) => { const v = Math.round(+$(id).value); return v ? Math.max(lo, Math.min(hi, v)) : undefined; };
+  return { embedBatch: n('#sEmbedBatch', 1, 512), embedParallel: n('#sEmbedParallel', 1, 8), embedSaveSecs: n('#sEmbedSaveSecs', 5, 600) };
+}
 function embedProgressText(p) {
   if (p.error) return `Embedding stopped at ${p.done.toLocaleString()} of ${p.total.toLocaleString()}: ${p.error}. The rest is kept and tried again later.`;
   if (p.end) return `Embedded ${p.done.toLocaleString()} text${p.done === 1 ? '' : 's'}.`;
@@ -333,7 +338,20 @@ async function vmemCompare(a, b) {
 /* ---------- memory that uses it ---------- */
 // ranked memory lines for the prompt: computed before each turn (the prompt builder itself is synchronous)
 let vmemCtx = { q: '', hits: null };
+// Recall from the journal: before each turn, the few journal entries from earlier days closest to what was just said, so
+// she remembers without having to think of searching (S.journalRecall, on unless switched off; needs embeddings).
+let jRecall = { q: '', hits: [] };
+async function journalPrefetch() {
+  if (!S.memoryOn || S.journalRecall === false || S.embedOn === false) { jRecall = { q: '', hits: [] }; return; }
+  const q = memoryQuery(); if (!q.trim() || jRecall.q === q) return;
+  try {
+    const recent = new Set([...vfs.nodes.keys()].filter(p => p.startsWith(JOURNAL_DIR + '/') && isNote(p)).sort().slice(-2));   // already in the window
+    const r = await Promise.race([vmemSearch(q, { colls: ['journal'], k: 6, mode: 'hybrid', sync: false }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
+    jRecall = { q, hits: r.hits.filter(h => !recent.has(h.src) && (h.kw || (h.distance !== null && h.distance < 0.55))).slice(0, 3) };
+  } catch { jRecall = { q, hits: [] }; }
+}
 async function memoryPrefetch() {
+  await journalPrefetch();
   if (!S.memoryOn || !S.memoryRag || S.embedOn === false) { vmemCtx = { q: '', hits: null }; return; }
   const q = memoryQuery(); if (!q.trim() || vmemCtx.q === q) return;
   try {

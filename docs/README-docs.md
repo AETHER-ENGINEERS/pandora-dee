@@ -1,6 +1,6 @@
 # Pandora Dee documentation
 
-Pandora Dee is a device-local Markdown Atelier with an AI companion, browser-based scripting, automations, and an Android wrapper, grown from Jade Vault. These guides follow **Pandora Dee 2.10.12**; UI labels may vary slightly between releases. Config has Model, Memory, Tools, Connect, and App tabs, plus a search box.
+Pandora Dee is a device-local Markdown Atelier with an AI companion, browser-based scripting, automations, and an Android wrapper, grown from Jade Vault. These guides follow **Pandora Dee 2.10.13**; UI labels may vary slightly between releases. Config has Model, Memory, Tools, Connect, and App tabs, plus a search box.
 
 ## Pandora Dee's words
 
@@ -24,7 +24,7 @@ Jade Vault's names keep working: `jade.*`, the `jade` and `flow` commands, `/v1/
 
 ## Version and compatibility
 
-These guides cover **Pandora Dee 2.10.12**. They began as Jade Vault 2.9.0's, and most of that still applies as written. What's newer is in the [CHANGELOG](../CHANGELOG.md); the larger pieces since 2.9.0 are the People layer and the Vault Tree, chats that can be read while a turn runs, Vector's [digest mode](vector.md#digest-mode), curiosity's [thread clustering and loop halt](automation.md#curiosity-wake-ups), (2.10.8) [read-only tools that run side by side, queued messages you can fix, and search across branches](jade-and-memory.md#tools-queued-messages-and-branches), (2.10.9) [embedding progress and build settings](jade-and-memory.md#the-embedding-index) and [backups of big vaults](backup-and-storage.md#export), and (2.10.11) [fallback models on the same provider and a second Ollama address](configuration.md#fallbacks-and-model-capabilities). For platform requirements, network access, background operation, and backup coverage, see [Compatibility and limitations](compatibility-and-limitations.md).
+These guides cover **Pandora Dee 2.10.13**. They began as Jade Vault 2.9.0's, and most of that still applies as written. What's newer is in the [CHANGELOG](../CHANGELOG.md); the larger pieces since 2.9.0 are the People layer and the Vault Tree, chats that can be read while a turn runs, Vector's [digest mode](vector.md#digest-mode), curiosity's [thread clustering and loop halt](automation.md#curiosity-wake-ups), (2.10.8) [read-only tools that run side by side, queued messages you can fix, and search across branches](pandora-and-memory.md#tools-queued-messages-and-branches), (2.10.9) [embedding progress and build settings](pandora-and-memory.md#the-embedding-index) and [backups of big vaults](backup-and-storage.md#export), (2.10.11) [fallback models on the same provider and a second Ollama address](configuration.md#fallbacks-and-model-capabilities), and (2.10.13) [the sisters](sisters.md): every branch her own Fae, with letters, names, the Chronicle and a daily round. For platform requirements, network access, background operation, and backup coverage, see [Compatibility and limitations](compatibility-and-limitations.md).
 
 ## Start here
 
@@ -41,7 +41,8 @@ These guides cover **Pandora Dee 2.10.12**. They began as Jade Vault 2.9.0's, an
 | [Compatibility and limitations](compatibility-and-limitations.md) | Platform requirements, network access, background work, backup coverage |
 | [Configuration and providers](configuration.md) | Ollama, cloud providers, llama.cpp, AICord, fallbacks, secrets |
 | [Notes and knowledge management](notes.md) | Markdown, links, tags, search, graph, images, attachments |
-| [Pandora, memory, and skills](jade-and-memory.md) | Chat, tools, steering files, journal, skills, context management |
+| [Pandora, memory, and skills](pandora-and-memory.md) | Chat, tools, steering files, journal, the Chronicle, skills, context management |
+| [The sisters](sisters.md) | Every branch her own Fae: letters, names, the shelf, the daily round, SEASIDE's watch |
 | [Shell and scripting](scripting.md) | BusyBox, JavaScript bridge, MicroPython, SQLite, TensorFlow.js |
 | [Note scripts and templates](note-scripts-and-templates.md) | Dataview-style queries, inline expressions, Templater syntax |
 | [Rituals and scheduling](automation.md) | Ritual JSON reference, expressions, schedules, crontab, heartbeat |

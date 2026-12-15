@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jade Vector: build Vector's vector-agent (patched for Jade) and run the bridge as a service.
+# Pandora Dee Vector: build Vector's vector-agent (patched for Pandora Dee) and run the bridge as a service.
 # macOS (launchd) and Linux (systemd --user). Re-run any time: it updates in place.
 #
 #   ./setup.sh            build + install + start the service
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 VECTOR_REPO="${VECTOR_REPO:-https://github.com/VectorPrivacy/Vector.git}"
-VECTOR_REF="${VECTOR_REF:-44fdb873464a99d8256ecdce7a1cfd1ddc2b45c4}"   # the commit the Jade patch was written against (widescreen branch)
+VECTOR_REF="${VECTOR_REF:-44fdb873464a99d8256ecdce7a1cfd1ddc2b45c4}"   # the commit the Pandora Dee patch was written against (widescreen branch)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HOME_DIR="${JADE_VECTOR_HOME:-$HOME/.jade-vector}"
 PORT="${JADE_VECTOR_PORT:-8787}"
@@ -68,19 +68,19 @@ fi
 git -C "$SRC" fetch --quiet origin "$VECTOR_REF" 2>/dev/null || git -C "$SRC" fetch --quiet origin
 git -C "$SRC" checkout --quiet --force "$VECTOR_REF"
 git -C "$SRC" clean -fdq crates/vector-agent
-say "Adding Jade's tools to vector-agent…"
+say "Adding Pandora Dee's tools to vector-agent…"
 python3 "$HERE/patch_vector_agent.py" "$SRC/crates/vector-agent"
 say "Building vector-agent (the first build takes a while)…"
 ( cd "$SRC/crates" && cargo build --release -p vector-agent )
 install -m 755 "$SRC/crates/target/release/vector-agent" "$HOME_DIR/bin/vector-agent"
-install -m 755 "$HERE/jade_vector_bridge.py" "$HOME_DIR/bin/jade_vector_bridge.py"
+install -m 755 "$HERE/pandora_vector_bridge.py" "$HOME_DIR/bin/pandora_vector_bridge.py"
 cat > "$HOME_DIR/run.sh" <<RUN
 #!/usr/bin/env bash
 export JADE_VECTOR_HOME="$HOME_DIR"
-exec python3 "$HOME_DIR/bin/jade_vector_bridge.py" --agent "$HOME_DIR/bin/vector-agent" --port "\${JADE_VECTOR_PORT:-$PORT}" --host "\${JADE_VECTOR_HOST:-$HOST}" "\$@"
+exec python3 "$HOME_DIR/bin/pandora_vector_bridge.py" --agent "$HOME_DIR/bin/vector-agent" --port "\${JADE_VECTOR_PORT:-$PORT}" --host "\${JADE_VECTOR_HOST:-$HOST}" "\$@"
 RUN
 chmod 755 "$HOME_DIR/run.sh"
-TOKEN="$(JADE_VECTOR_HOME="$HOME_DIR" python3 "$HOME_DIR/bin/jade_vector_bridge.py" --print-token)"
+TOKEN="$(JADE_VECTOR_HOME="$HOME_DIR" python3 "$HOME_DIR/bin/pandora_vector_bridge.py" --print-token)"
 
 # ---- service ----
 if [ "${1:-}" != --no-service ]; then
@@ -103,7 +103,7 @@ PLIST
     UNIT="$HOME/.config/systemd/user/jade-vector.service"; mkdir -p "$(dirname "$UNIT")"
     cat > "$UNIT" <<UNITF
 [Unit]
-Description=Jade Vector bridge (Vector messenger for Jade Vault)
+Description=Pandora Dee Vector bridge (Vector messenger for Jade Vault)
 After=network-online.target
 
 [Service]

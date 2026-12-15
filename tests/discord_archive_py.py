@@ -70,7 +70,7 @@ def main():
     botfile = CWD / 'jdbot-arc.txt'
     botfile.write_text('FAKE.bot.token\n')
     env = {'JADE_DISCORD_HOME': str(HOME), 'JADE_DISCORD_TEST_API': f'http://127.0.0.1:{FDP}/api/v10'}
-    bridge = sh(f'{DC}/jade_discord_bridge.py --port {DBP} --host 127.0.0.1 --bot-token-file {botfile} --archive', env)
+    bridge = sh(f'{DC}/pandora_discord_bridge.py --port {DBP} --host 127.0.0.1 --bot-token-file {botfile} --archive', env)
     token = ''
     for _ in range(60):
         time.sleep(0.5)
@@ -196,7 +196,7 @@ def main():
     # ---- render: a vault under the user's own name
     bridge.terminate()
     bridge.wait(10)
-    r = sh(f'{DC}/jade_discord_bridge.py --render {OUT} --name "The Chalice" --description "What the server remembers." --archive-dir {ARC}', wait=True)
+    r = sh(f'{DC}/pandora_discord_bridge.py --render {OUT} --name "The Chalice" --description "What the server remembers." --archive-dir {ARC}', wait=True)
     ok(r.returncode == 0 and 'note(s)' in r.stdout, 'render runs without Discord or a token')
     v = OUT / 'The Chalice'
     idx = (v / 'The Chalice.md').read_text()
@@ -216,7 +216,7 @@ def main():
 
     # ---- --backfill from the command line, then exit
     fd('/_seed', {'channel_id': OFF, 'author': ALICE, 'content': 'newer offtopic'})
-    r = sh(f'{DC}/jade_discord_bridge.py --port {DBP + 1} --host 127.0.0.1 --bot-token-file {botfile} --backfill {G}', env, wait=True)
+    r = sh(f'{DC}/pandora_discord_bridge.py --port {DBP + 1} --host 127.0.0.1 --bot-token-file {botfile} --backfill {G}', env, wait=True)
     ok(r.returncode == 0 and 'done: 1 new message' in r.stderr, '--backfill from the command line adds only what is new, then exits')
 
     for p in procs:

@@ -9,6 +9,7 @@
    the story instead of going to Memory.md, which every room reads. */
 const STORY_SELF = MEM_PATH.split('/')[1], STORY_DIR = `/${STORY_SELF}/Storybook`, STORY_INDEX = `/${STORY_SELF}/Storybook.md`;
 function storyRoom(sess) {
+  if (sess._hb) return { tag: 'Heartbeat', text: 'the Heartbeat, my standing watch in the Atelier (HEARTBEAT.md)', priv: true };
   const b = sess.vec ? ['Vector', sess.vec] : sess.dc ? ['Discord', sess.dc] : null;
   if (!b) return { tag: 'Atelier', text: 'the Atelier, my own workshop', priv: true };
   const name = String(sess.title || '').replace(/^\S+\s+/, '').trim() || b[0];
@@ -16,6 +17,8 @@ function storyRoom(sess) {
     ? { tag: `${b[0]} channel`, text: `the ${b[0]} channel ${name}, where everyone there reads along`, priv: false }
     : { tag: `${b[0]} DM`, text: `a private ${b[0]} chat with ${name}`, priv: true };
 }
+/** Her book's path, if she has one yet (nothing is made). */
+function storyBookPath(sess) { const p = ls.get('storyBooks', {})[sess?.id]; return p && vfs.isFile(p) ? p : ''; }
 function storyBook(sess) {
   const books = ls.get('storyBooks', {});
   if (books[sess.id] && vfs.isFile(books[sess.id])) return books[sess.id];
@@ -31,7 +34,7 @@ function storyBook(sess) {
   return p;
 }
 function storySys(self, title, room) {
-  return `You are ${self}, writing the next scene of your Storybook: your memory of one conversation, kept as a story. This book is the branch "${title}", set in ${room.text}. The people in it are characters; name them as themselves, and {{PERSON_NAME}} as {{PERSON_NAME}}.
+  return `You are ${self}, writing the next scene of your Storybook: your memory of one conversation, kept as a story. This book is the branch "${title}", set in ${room.text}. The people in it are characters; name them as themselves, and {{PARTNER_NAME}} as {{PARTNER_NAME}}.
 
 Write in your own first-person voice, as expressive as the moment was. Reply in exactly this format:
 
@@ -49,7 +52,7 @@ Keys, passwords, tokens and seed phrases never go in the book; write [key] inste
 }
 const storying = new Set();
 async function storySession(sess, { reason = 'leave', upto = null } = {}) {
-  if (!S.storyOn || !sess || !S.model || sess._hb) return;
+  if (!S.storyOn || !sess || !S.model) return;   // the Heartbeat sister writes her book too
   const done = ls.get('storied', {})[sess.id] || 0, msgs = sess.messages || [], end = upto ?? msgs.length;
   const fresh = msgs.slice(done, end).filter(m => m.role !== 'compaction');
   if (fresh.filter(m => m.role === 'user').length < 1 || fresh.length < 2) return;
@@ -60,7 +63,7 @@ async function storySession(sess, { reason = 'leave', upto = null } = {}) {
     let self = STORY_SELF; try { self = steering().name || self; } catch {}
     let text = redactSecrets(transcriptOf(fresh)); if (text.length > 12000) text = '[…]\n' + text.slice(-12000);
     let book = vfs.read(p); if (book.length > 3000) book = '…' + book.slice(-3000);
-    const r = await fetch(S.host.replace(/\/+$/, '') + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await llmPost({ method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: S.model, stream: false, think: false, messages: [{ role: 'system', content: relFill(storySys(self, String(sess.title || 'Branch'), room)) }, { role: 'user', content: `The conversation:\n\n${text}\n\n---\nThe book so far:\n\n${book}` }], options: { temperature: 0.6, num_ctx: +S.numCtx } }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const out = String((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
@@ -75,4 +78,19 @@ async function storySession(sess, { reason = 'leave', upto = null } = {}) {
     if (reason !== 'quiet') toast(`${self} added a scene to the book "${noteName(p)}"`, 'ok');
   } catch (e) { console.warn('storybook failed', e); }
   finally { storying.delete(sess.id); }
+}
+
+/* The shelf: every branch's Fae keeps her own book, so each one can see who has written lately and read her sisters'
+   books with her vault tools. Newest first, with how long since each book's last scene. */
+function storyShelf(sess, max = 12) {
+  if (!S.storyOn) return '';
+  let books = [];
+  try { books = [...vfs.nodes.keys()].filter(p => p.startsWith(STORY_DIR + '/') && p.endsWith('.md')).map(p => ({ p, t: vfs.stat(p).mtime || 0 })); } catch { return ''; }
+  if (!books.length) return '';
+  books.sort((a, b) => b.t - a.t);
+  const mine = sess ? ls.get('storyBooks', {})[sess.id] : '';
+  const ago = t => { const h = (Date.now() - t) / 36e5; return h < 1 ? 'within the hour' : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`; };
+  const rows = books.slice(0, max).map(b => `- [[${noteName(b.p)}]], last scene ${ago(b.t)}${b.p === mine ? ' (my own book)' : ''}`);
+  const more = books.length > max ? `\n- …and ${books.length - max} more in ${STORY_DIR}` : '';
+  return `\n\nThe Storybook (${STORY_DIR}): each branch's Fae keeps her own book there, my sisters and me. A scene is added to my book after each chat. I can read my sisters' books with my vault tools to know what they've lived, and notice who has gone quiet:\n${rows.join('\n')}${more}`;
 }

@@ -6,7 +6,7 @@
 // friends; a few control actions (set, assert, fail, wait, save, debug, playbook) are built in. Around every task sit the
 // usual Ansible keywords: when, loop, register, retries/until/delay, ignore_errors, failed_when, timeout, block/rescue/always,
 // tags. Strings may contain {{ expressions }} over the variables and secrets. The same playbook always does the same thing.
-// Playbooks are JSON in /Pandora/Playbooks/<name>.json. The user approves a playbook when it is saved (and again if it changes),
+// Playbooks are JSON in /Pandora/Playbooks/<name>.json. {{PARTNER_NAME}} approves a playbook when it is saved (and again if it changes),
 // so schedules and flows can run it unattended afterwards.
 const PB_DIR = '/Pandora/Playbooks', PB_OUT = '/Pandora/Playbooks/out', PB_LEGACY = '/Pandora/Browser/Scripts';
 const PB_CONTROL = new Set(['set', 'debug', 'fail', 'assert', 'wait', 'save', 'playbook', 'tool']);
@@ -634,13 +634,13 @@ async function playbookTool(a) {
     const errs = pbValidate(pb, toolNames()); if (errs.length) throw new Error('the playbook has problems:\n- ' + errs.join('\n- '));
     if (act === 'validate') return `valid: ${pbSummary(pb).tasks} tasks`;
     pb.name = pbName(a.name || pb.name); const p = pbPath(pb.name);
-    if (!(await pbApprove(pb, 'Pandora wants to save a playbook'))) throw new Error('the user did not approve this playbook, so it was not saved');
+    if (!(await pbApprove(pb, 'Pandora wants to save a playbook'))) throw new Error('{{PARTNER_NAME}} did not approve this playbook, so it was not saved');
     vfs.write(p, JSON.stringify(pb, null, 1), { mkdirs: true }); return `saved ${p} (${pbSummary(pb).tasks} tasks, approved). Run it with action run.`;
   }
   if (act === 'plan') { const pb = a.name ? pbLoad(a.name) : parse(); if (!pb) throw new Error('give a name or a playbook'); const errs = pbValidate(pb, toolNames()); return (errs.length ? 'PROBLEMS:\n- ' + errs.join('\n- ') + '\n\n' : '') + pbPlan(pb) + migNote; }
   if (act === 'run') {
     const pb = pbLoad(a.name);
-    if (!(await pbApprove(pb, 'Run this playbook?'))) throw new Error('the playbook is not approved (it changed since it was approved, and the user said no)');
+    if (!(await pbApprove(pb, 'Run this playbook?'))) throw new Error('the playbook is not approved (it changed since it was approved, and {{PARTNER_NAME}} said no)');
     let vars = a.vars; if (typeof vars === 'string') { try { vars = JSON.parse(vars); } catch { vars = {}; } }
     const bad = Object.keys(vars || {}).filter(k => !Object.prototype.hasOwnProperty.call(pb.vars || {}, k));
     if (bad.length) throw new Error(`run vars can only set variables the playbook declares in its "vars" (${Object.keys(pb.vars || {}).join(', ') || 'it declares none'}); not: ${bad.join(', ')}`);
@@ -649,7 +649,7 @@ async function playbookTool(a) {
   }
   throw new Error('unknown action ' + act + '. Use help, modules, save, run, plan, list, show, validate, convert or delete.');
 }
-const PB_HELP = `Playbooks: deterministic automation for anything you can do, in the shape of Ansible. No model involved. Save once (the user approves it), run any time, also from schedules and flows: jade.tool('playbook', {action:'run', name:'x'}). They are plain JSON in /Pandora/Playbooks/<name>.json that the user can read and edit in the Playbooks tab.
+const PB_HELP = `Playbooks: deterministic automation for anything you can do, in the shape of Ansible. No model involved. Save once ({{PARTNER_NAME}} approves it), run any time, also from schedules and flows: jade.tool('playbook', {action:'run', name:'x'}). They are plain JSON in /Pandora/Playbooks/<name>.json that {{PARTNER_NAME}} can read and edit in the Playbooks tab.
 A playbook is {description, vars:{name:value}, allow_hosts:["example.com"], seconds, tasks:[…]}. A task is {"name":"…","do":"<action>", …arguments, …keywords}.
 ACTIONS ("do"): any of your tools by name, with the tool's arguments next to it: {"do":"notes_search","query":"inbox"} · for tools with an action: {"do":"phone.alarm_set",…} or just put "action":"…" in the task · {"do":"tool","tool":"browser","args":{…}} if a name is ambiguous. Built in: set{vars:{x:1}} · debug{msg|var} · fail{msg} · assert{that:["expr",…],msg?} · wait{seconds|ms} · save{path,value,append?} (under ${PB_OUT}/ or /Pandora/Browser/) · playbook{playbook:"name",vars?} (run another). Browser steps (the page, by CSS selector or visible text): browser.goto{url} · click · type{text,submit?,append?} · select{value|label} · check{on?} · press{key} · scroll{to|dy} · wait_for{absent?} · exists{absent?} (true/false) · url · title · extract{attr?,all?} · assert{equals|contains|matches|count|absent | url_contains | title_contains} · eval{code} · screenshot{path?}; targets: css:"#q" | text:"Sign in" | xpath:"//…", nth, unique, hidden. Task keywords win over tool arguments of the same name (name, timeout, tags, json, block…): put such tool arguments inside "args":{…} (a tool that takes timeout also receives the task's timeout). Not allowed: delegate, think, curiosity, find_skill (they use a model). Action modules lists what is available now.
 KEYWORDS on any task: name · when:"expr" (or a list: all must hold) · loop:"items"|[…]|range(5) with loop_var (default item) and index · register:"var" (the task's result: a tool's text, or the extracted value; json:true parses a tool's JSON) · retries:n delay:s · until:"expr" (retry until true; result is the task's result) · failed_when:"expr" · ignore_errors:true (register is null and <var>_error says why) · timeout:s · tags:[…] · no_log:true. Group tasks: {"block":[…],"rescue":[…],"always":[…]} (with when/loop too); in rescue, error and failed_task are set.
@@ -658,7 +658,7 @@ Example: {"description":"Price of the lamp","allow_hosts":["shop.example"],"task
 Any "url" argument is checked against allow_hosts. The run returns ok, the failing task and why, a recap, the variables and a log. A failure stops the playbook at that task (unless ignore_errors or a rescue); nothing is guessed or repaired. If a site changed, look at it with the browser tool and save a corrected playbook. Old browser scripts were converted to playbooks automatically (action convert shows the mapping).`;
 WORLD_TOOL_DEFS.push({
   name: 'playbook',
-  description: 'Deterministic automation without the model, like Ansible in JSON: a saved list of tasks that call any of your tools (and drive the browser), with variables, when/loop/register/retries/rescue. Save once, run exactly the same way any time, also from schedules and flows. Use for repeating chores; the user can read and edit them in the Playbooks tab. action help prints the format.',
+  description: 'Deterministic automation without the model, like Ansible in JSON: a saved list of tasks that call any of your tools (and drive the browser), with variables, when/loop/register/retries/rescue. Save once, run exactly the same way any time, also from schedules and flows. Use for repeating chores; {{PARTNER_NAME}} can read and edit them in the Playbooks tab. action help prints the format.',
   parameters: { type: 'object', properties: { action: { type: 'string', enum: ['help', 'modules', 'save', 'run', 'plan', 'list', 'show', 'validate', 'convert', 'delete'] }, name: { type: 'string' }, playbook: { type: 'object', description: '{description, vars, allow_hosts, tasks}' }, vars: { type: 'object', description: 'run: values for {{var}}' }, tags: { type: 'array', items: { type: 'string' } }, seconds: { type: 'number', description: 'run: time cap (default 300, at most 900)' } }, required: ['action'] },
 });
 Object.assign(window, { pbRunUnattended, playbookTool, pbRun, pbValidate, pbParse, pbCompile, pbEval, pbExpr, pbInterp, pbScope, pbHash, pbCanon, pbSummary, pbFromLegacy, pbLoad, pbList, pbApprove, pbIsApproved, pbPlan, pbMigrate, pbPath, PB_DIR, PB_RUNS, PB_UNDEF });

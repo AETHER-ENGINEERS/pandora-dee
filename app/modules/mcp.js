@@ -181,6 +181,8 @@ function mcpAllTools() {   // [{name, server, tool, description, inputSchema, ex
     const ex = mcpExposureFor(srv, t.name); if (ex === 'hidden') continue;
     out.push({ name: mcpToolName(srv.name, t.name), server: srv.name, tool: t.name, description: t.description || t.title || '', inputSchema: t.inputSchema || { type: 'object', properties: {} }, exposure: ex, annotations: t.annotations });
   }
+  // direct tools are sent with every request: past ~24k characters of schemas, the rest load on demand via tool_search
+  let room = 24000; for (const t of out) if (t.exposure === 'direct') { const c = JSON.stringify(t.inputSchema).length + Math.min(1024, t.description.length) + 80; if (c > room) { t.exposure = 'deferred'; t.overflow = true; } else room -= c; }
   return out;
 }
 const mcpFind = name => mcpAllTools().find(t => t.name === name);
@@ -248,6 +250,7 @@ async function mcpRunTool(name, args, ui) {
     for (const c of r?.contents || []) parts.push(c.text != null ? c.text : `[${c.mimeType || 'binary'} saved to ${await mcpSaveBlob(c.blob, c.mimeType, 'resource')}]`);
     return parts.join('\n\n') || '(empty resource)';
   }
+  if (args && 'full' in args) { args = { ...args }; delete args.full; }   // the Atelier's own: the server never sees it
   const res = await mcpCallRaw(name, args, p => ui?.meta?.(`progress ${p.progress ?? ''}${p.total ? '/' + p.total : ''} ${p.message || ''}`));
   const text = await mcpResultText(res, name.split('__').pop());
   if (res?.isError) throw new Error(text);

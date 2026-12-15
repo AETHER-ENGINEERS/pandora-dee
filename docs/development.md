@@ -16,12 +16,15 @@ The app is a generated HTML application, not a conventional React/Vite frontend 
 
 | Path | Role |
 | --- | --- |
-| `app/page/page.html` | The page: markup, styles, and markers for the script and payloads |
+| `app/page/page.html` | The page's frame: head, payloads, and markers for its styles, markup and script |
+| `app/page/css/` | The page's styles, in order: layout and chat, panels, stage and mobile, vault, gemstone themes |
+| `app/page/html/` | The page's markup, in order: the app's screens, the drawer, the Config dialog in three parts |
 | `app/page/assets/` | Big one-line payloads (Live2D model and texture, BusyBox WebAssembly, PixiJS, Cubism) |
-| `app/core/` | The core script, one file per section, in the order the page runs them; `INDEX.md` maps functions to files |
+| `app/core/` | The core script, one file per feature (`01a-…`, `01b-…`), in the order the page runs them; `INDEX.md` maps every function to its file |
 | `app/build.py` | Stitches the page together (markers → files) and writes `dist/pandora-dee.html` |
 | `app/tools/core_index.py` | Rewrites `app/core/INDEX.md` (`--check` to test it's current) |
 | `app/modules/` | Features, each put in where a core file marks it |
+| `app/modules/<name>/` | The parts of a bigger module, in order; `app/modules/<name>.js` lists them |
 | `app/modules/node_prelude.js` | Worker JavaScript compatibility/runtime layer |
 | `app/tools/twbuild.mjs` | Tailwind compilation |
 | `app/tools/build_index.py` | Android/static page with core dependencies inlined |
@@ -42,14 +45,17 @@ The app is a generated HTML application, not a conventional React/Vite frontend 
 
 ### Feature map
 
-- Notes: `vault_core.js`, `vault_ui.js`, `seed.js`, `img.js`, `attach.js`.
-- Agent configuration: `providers.js`, `memory.js`, `steer.js`, `ctxguard.js`, `traj.js`.
-- Execution: `bridge.js`, `node_prelude.js`, `python.js`, `sqlite_glue.js`, `sqlite_main.js`.
-- Automation: `flows.js`, `cron.js`, `heartbeat.js`, `templates.js`.
-- Connectivity: `mcp.js`, `net.js`, `api.js`, `vector.js`, `discord.js`, `xdc.js`, `xdcwake.js`.
-- UI/settings/backup: `settings_tabs.js`, `replybar.js`, `extras.js`.
+- Notes: `vault_core.js`, `vault_ui/` (tree and search, note screen, editing and links, graph), `seed.js`, `img.js`, `attach.js`.
+- Agent configuration: `providers.js`, `memory/` (memory notes, BM25, the Chronicle, branch context, journal), `embed/`, `steer.js`, `ctxguard.js`, `traj.js`.
+- Thinking and senses: `think_tool/` (engine, persistence, verifiers, typing and auto mode, tool), `curiosity/`, `world/` (device and sensors, camera and mic, look, LiteRT and ONNX, senses tool, side models, hands-free voice, settings).
+- Execution: `bridge/` (the bridge, the jade.* API, shell commands), `node_prelude.js`, `python.js`, `sqlite_glue.js`, `sqlite_main.js`.
+- Automation: `flows/` (storage, expressions, running, triggers, the ritual tool, panel, editor), `playbook/`, `cron.js`, `heartbeat.js`, `templates.js`.
+- Connectivity: `mcp/`, `net/` (request guards, secrets, redaction, addressing), `api.js`, `vector/` (bridge and polling, the catch-up guard in three parts, digest and wake, scopes and tool, settings), `discord/`, `xdc/`, `xdcwake.js`.
+- UI/settings/backup: `settings_tabs.js`, `replybar.js`, `extras/` (fallback and compaction models, backup, background mode, settings copy).
 
-What's in these files is what ships: `app/build.py` doesn't edit anything, it only replaces markers with files. `/*@@include modules/x.js@@*/` in a core file is where a module goes; `/*@@gen name@@*/` pieces are made from `app/vendor/`, `node_modules` or `dist/` (see `GEN` in `app/build.py`). Until 2.10.13 the page was the pi-netrunner base plus ~2,300 lines of exact-match edits applied at build time; those were folded into these files with the output checked byte for byte, and the old layers are in git history.
+Each file stays small enough to read whole (the biggest part is about 30 KB) and holds one feature, so Pandora Dee Fae can read and work on any of them inside her context window.
+
+What's in these files is what ships: `app/build.py` doesn't edit anything, it only replaces markers with files. `/*@@include modules/x.js@@*/` in a core file is where a module goes; a line `/*@@leaf path@@*/` is replaced by that file (the core's leaves and the page's styles and markup in `page.html`, a module's parts in its list); `/*@@gen name@@*/` pieces are made from `app/vendor/`, `node_modules` or `dist/` (see `GEN` in `app/build.py`). Until 2.10.13 the page was the pi-netrunner base plus ~2,300 lines of exact-match edits applied at build time; those were folded into these files with the output checked byte for byte, and the old layers are in git history.
 
 ## Install and build
 

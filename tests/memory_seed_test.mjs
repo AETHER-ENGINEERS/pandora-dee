@@ -1,11 +1,11 @@
 // Memory's first notes (app/modules/memory.js): her own voice on a fresh vault, the old section headings kept in older ones.
-import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import vm from 'node:vm'; import assert from 'node:assert';
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import vm from 'node:vm'; import assert from 'node:assert'; import { appSource } from './_source.mjs';
 const files = new Map(), store = {};
 const ctx = { console, S: {}, document: { addEventListener() {} },
   ls: { get: (k, d) => store[k] ?? d, set: (k, v) => { store[k] = v; } },
   vfs: { isFile: p => files.has(p), exists: p => files.has(p), read: p => files.get(p), write: (p, t) => files.set(p, t), append: (p, t) => files.set(p, files.get(p) + t), nodes: files },
   todayStr: () => '2026-11-07', vmemSyncSoon() {}, isNote: p => p.endsWith('.md') };
-vm.createContext(ctx); vm.runInContext(fs.readFileSync(fileURLToPath(new URL('../app/modules/memory.js', import.meta.url)), 'utf8') + '\n;globalThis.__t = { memorySave, ensureMemory };', ctx);
+vm.createContext(ctx); vm.runInContext(appSource('modules/memory.js') + '\n;globalThis.__t = { memorySave, ensureMemory };', ctx);
 const { memorySave, ensureMemory } = ctx.__t;
 ensureMemory();
 assert.ok(files.get('/Pandora/Where I Am.md').startsWith('# Where I Am'));

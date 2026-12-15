@@ -1,0 +1,177 @@
+<!-- SETTINGS -->
+<div class="modal-bg" id="settings" hidden>
+  <div class="frame cut w-full" style="max-width:680px;max-height:calc(100% - 32px);display:flex">
+    <div class="inner p-5 overflow-y-auto w-full flex flex-col gap-5">
+      <div class="flex items-center justify-between"><div class="logo" style="font-size:20px" data-text="CONFIG">CONFIG</div><button class="btn btn-ghost" id="btnCloseSettings">Close</button></div>
+      <div class="set-top"><div class="set-tabs" id="setTabs" role="tablist"><button type="button" role="tab" class="set-tab" data-tab="model" aria-selected="false">Model</button><button type="button" role="tab" class="set-tab" data-tab="memory" aria-selected="false">Memory</button><button type="button" role="tab" class="set-tab" data-tab="tools" aria-selected="false">Tools</button><button type="button" role="tab" class="set-tab" data-tab="connect" aria-selected="false">Connect</button><button type="button" role="tab" class="set-tab" data-tab="look" aria-selected="false">Appearance</button><button type="button" role="tab" class="set-tab" data-tab="app" aria-selected="false">App</button></div><input id="setSearch" type="search" class="field" placeholder="Search settings" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <p class="hint" id="setNone" hidden>No setting matches that.</p>
+
+      <section data-tab="model" class="flex flex-col gap-3">
+        <div class="pane-h">Model provider</div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <div><label class="lbl" for="sProvider">Provider</label><select id="sProvider" class="field mt-1"><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud (ollama.com)</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible endpoint</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div data-prov="local"><label class="lbl" for="sHost">Ollama address</label><input id="sHost" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div id="sModelFbWrap" style="grid-column:1/-1"><label class="lbl" for="sModelFb">If its model can't answer, try these models on the same provider first</label><input id="sModelFb" class="field mt-1" placeholder="e.g. qwen3.8:27b, kitti" autocapitalize="off" autocorrect="off" spellcheck="false"><div class="hint mt-1">Comma-separated, in order: cloud or local models on the same provider. When a cloud model hits its limit, she goes on with the next one here before trying another provider, and switches back once it has rested.</div></div>
+          <div id="sFallbackWrap" style="grid-column:1/-1"><div class="lbl">If it fails, try these in order</div><div id="fbList" class="flex flex-col mt-1"></div><div class="hint mt-1">Used when the provider can't be reached, times out, or hits a rate limit. Pandora switches back automatically when it returns.</div></div>
+          <div data-prov="local2"><label class="lbl" for="sHost2">Second Ollama address</label><input id="sHost2" class="field mt-1" placeholder="http://localhost:11434" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="llamacpp"><label class="lbl" for="sLcppHost">llama.cpp server address</label><input id="sLcppHost" class="field mt-1" placeholder="http://localhost:8080" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="llamacpp"><label class="lbl" for="sLcppKey">llama.cpp API key (only if started with --api-key)</label><input id="sLcppKey" type="password" class="field mt-1" autocomplete="off"></div>
+          <div data-prov="cloud"><label class="lbl" for="sCloudKey">Ollama API key</label><input id="sCloudKey" type="password" class="field mt-1" autocomplete="off" placeholder="from ollama.com/settings/keys"></div>
+          <div data-prov="groq"><label class="lbl" for="sGroqKey">Groq API key</label><input id="sGroqKey" type="password" class="field mt-1" autocomplete="off" placeholder="gsk_… from console.groq.com/keys"></div>
+          <div data-prov="openai"><label class="lbl" for="sOaiHost">Base URL</label><input id="sOaiHost" class="field mt-1" placeholder="https://api.example.com/v1" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div data-prov="openai"><label class="lbl" for="sOaiKey">API key</label><input id="sOaiKey" type="password" class="field mt-1" autocomplete="off"></div>
+          <div data-prov="aicord"><label class="lbl" for="sAicKey">AICord API key</label><input id="sAicKey" type="password" class="field mt-1" autocomplete="off" placeholder="your AICord authorization token" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div><label class="lbl" for="sModel">Model</label><div class="flex gap-2 mt-1"><select id="sModel" class="field"></select><button class="btn" id="btnRefresh">Scan</button></div></div>
+          <div><label class="lbl" for="sTemp">Temperature</label><input id="sTemp" type="number" step="0.1" min="0" max="2" class="field mt-1"></div>
+          <div><label class="lbl" for="sCtx">Context window (num_ctx)</label><input id="sCtx" type="number" step="1024" min="2048" class="field mt-1"></div>
+          <div><label class="lbl" for="sTurns">Max tool rounds per prompt</label><input id="sTurns" type="number" min="1" max="200" class="field mt-1"></div>
+          <div class="flex items-end gap-2 pb-2"><input type="checkbox" id="sThink" class="accent-emerald-400 w-4 h-4"><label for="sThink" class="text-sm">Thinking mode (for models that support it)</label></div>
+        </div>
+        <p class="hint leading-relaxed" id="provHint" hidden></p>
+        <p class="hint leading-relaxed" id="corsHint">Ollama must allow this page's origin. Start it with <span class="text-yl">OLLAMA_ORIGINS="*" ollama serve</span> (or set the variable in the Ollama app's environment and restart it). Pick a model with tool support, such as qwen3, gpt-oss, llama3.1 or mistral-small.</p>
+      </section>
+
+      <section data-tab="tools" class="flex flex-col gap-3" id="mcpSection">
+        <div class="flex items-center justify-between gap-2"><div class="pane-h">MCP servers</div><span class="hint" id="mcpCount"></span></div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Works like pi: servers live in <span class="text-yl">Pandora/mcp.json</span> and connect in the background. <b>codemode</b> (default) keeps their tools out of the prompt; Pandora writes a short script that calls them. <b>deferred</b> loads tools on demand with tool_search, <b>direct</b> shows them like built-in tools, <b>hidden</b> turns them off. Streamable HTTP servers only; a stdio server needs an HTTP bridge such as <span class="mono text-yl">npx -y supergateway --stdio "…" --outputTransport streamableHttp</span>.</p>
+        <div id="mcpList" class="flex flex-col gap-2"></div>
+        <div class="mcp-add">
+          <div class="lbl">Add a server</div>
+          <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+            <input id="mcpName" class="field" placeholder="name, e.g. github" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <select id="mcpExposure" class="field"><option>codemode</option><option>deferred</option><option>direct</option><option>hidden</option></select>
+          </div>
+          <input id="mcpUrl" class="field" placeholder="https://example.com/mcp" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <input id="mcpHeader" class="field" placeholder="optional header, e.g. Authorization: Bearer ${GITHUB_TOKEN}" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-solid cut cut-sm" id="btnMcpAdd">Add server</button><button type="button" class="btn btn-ghost" id="btnMcpEdit">Edit mcp.json</button></div>
+        </div>
+        <div><label class="lbl" for="mcpSecrets">Secrets for headers (NAME=value per line, used as ${NAME}; kept out of the Atelier)</label><textarea id="mcpSecrets" class="field mt-1 mono" rows="2" spellcheck="false" autocapitalize="off" placeholder="GITHUB_TOKEN=ghp_…"></textarea></div>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Heartbeat</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Every so often Pandora wakes up, reads <span class="text-yl">Pandora/HEARTBEAT.md</span> and checks what it lists. If all is well she answers HEARTBEAT_OK and stays quiet; otherwise you get a notification. An empty checklist costs nothing.</p>
+        <label class="flex items-center gap-2 text-sm" for="sHbOn"><input type="checkbox" id="sHbOn" class="accent-emerald-400 w-4 h-4"> Heartbeat on</label>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+          <div><label class="lbl" for="sHbEvery">Every (minutes)</label><input id="sHbEvery" type="number" min="1" max="1440" class="field mt-1"></div>
+          <div><label class="lbl" for="sHbStart">Active from</label><input id="sHbStart" type="time" class="field mt-1"></div>
+          <div><label class="lbl" for="sHbEnd">Until</label><input id="sHbEnd" type="time" class="field mt-1"></div>
+        </div>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <div><label class="lbl" for="sHbProv">Heartbeat model</label><select id="sHbProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div id="sHbModelWrap" hidden><label class="lbl" for="sHbModel">Model</label><div class="flex gap-2 mt-1"><select id="sHbModel" class="field"></select><button type="button" class="btn" id="btnHbScan">Scan</button></div></div>
+          <div><label class="lbl" for="sHbChat">Where it runs</label><select id="sHbChat" class="field mt-1"><option value="own">Its own “♥ Heartbeat” chat</option><option value="current">The chat that is open</option></select></div>
+        </div>
+        <div><label class="lbl" for="sHbPrompt">Heartbeat prompt (optional)</label><textarea id="sHbPrompt" class="field mt-1" rows="2"></textarea></div>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-ghost" id="btnHbEdit">Edit HEARTBEAT.md</button><button type="button" class="btn btn-ghost" id="btnHbRun">Run now</button></div>
+        <div class="hint" id="hbStatus"></div>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Background</div>
+        <div><label class="lbl" for="sBgMode">Keep Pandora running when the app is in the background</label><select id="sBgMode" class="field mt-1"><option value="agent">While she is working (recommended)</option><option value="always">Always while the app is open (keeps schedules firing)</option><option value="off">Off</option></select></div>
+        <label class="flex items-center gap-2 text-sm" for="sBgNotify"><input type="checkbox" id="sBgNotify" class="accent-emerald-400 w-4 h-4"> Notify me when a run finishes in the background</label>
+        <div id="bgNative" class="flex flex-col gap-2"><div class="text-sm flex items-center gap-2" id="bgBattery"></div><div><button type="button" class="btn btn-ghost" id="btnBattery">Allow unrestricted battery</button></div><p class="hint leading-relaxed">The app shows a small notification while it keeps Pandora alive. Android needs that to let her finish work with the screen off.</p></div>
+        <div id="kioskNative" class="flex flex-col gap-2" hidden>
+          <label class="flex items-center gap-2 text-sm" for="sKiosk"><input type="checkbox" id="sKiosk" class="accent-emerald-400 w-4 h-4"> Kiosk mode: Pandora is the home screen, full screen and always in front</label>
+          <div class="text-sm flex items-center gap-2 flex-wrap" id="kioskStatus"></div>
+          <p class="hint leading-relaxed">For a computer or tablet that only runs Pandora. She starts when it boots, and this switch is the way out. Without more setup Android pins the screen (hold Back and Overview to unpin). For a full lock, run this once from a computer with USB debugging on: <code>adb shell dpm set-device-owner app.netrunner.vault/app.netrunner.jade.AdminReceiver</code></p>
+        </div>
+        <p class="hint leading-relaxed" id="bgWeb">In a browser tab, Pandora keeps working while the tab stays open, but the browser may slow it down in the background. Install the Android app for real background runs.</p>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">Backup</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Export to a JSON file. <b>Everything</b> = all leaves and files, chats, schedules, memory, skills and settings. <b>Config</b> = settings, SOUL.md, AGENTS.md, SYSTEM.md, memory and skills. Import a file to restore it: a full backup replaces what is here, a config file merges in.</p>
+        <label class="flex items-center gap-2 text-sm" for="sBackupKeys"><input type="checkbox" id="sBackupKeys" class="accent-emerald-400 w-4 h-4"> Include API keys (keep that file private)</label>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-solid cut cut-sm" id="btnExportAll">Export everything</button><button type="button" class="btn" id="btnExportCfg">Export config</button><label class="btn btn-ghost" for="importBackup">Import…</label><input type="file" id="importBackup" accept=".json,application/json" hidden><button type="button" class="btn btn-ghost" id="btnBackupCopy" hidden>Copy JSON</button></div>
+        <div class="hint" id="backupNote"></div>
+        <div class="mt-2 p-3 rounded border border-white/10" id="abBox">
+          <label class="flex items-center gap-2 text-sm" for="sAbOn"><input type="checkbox" id="sAbOn" class="accent-emerald-400 w-4 h-4"> <b>Scheduled backup to a server</b></label>
+          <div class="hint mt-1">Uploads a backup on a schedule to your own backup server (server/jade-backup-server.py; setup in docs/backup-server.md). It runs while the app is running, like the heartbeat.</div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="col-span-2"><label class="lbl" for="sAbUrl">Server address</label><input id="sAbUrl" class="field mt-1" placeholder="http://192.168.1.20:8787" autocomplete="off"></div>
+            <div class="col-span-2"><label class="lbl" for="sAbToken">Token</label><input id="sAbToken" type="password" class="field mt-1" autocomplete="off"></div>
+            <div><label class="lbl" for="sAbHours">Every (hours)</label><input id="sAbHours" type="number" min="1" max="720" class="field mt-1"></div>
+            <div><label class="lbl" for="sAbKind">What</label><select id="sAbKind" class="field mt-1"><option value="full">Everything</option><option value="config">Config only</option></select></div>
+          </div>
+          <label class="flex items-center gap-2 text-sm mt-2" for="sAbEncrypt"><input type="checkbox" id="sAbEncrypt" class="accent-emerald-400 w-4 h-4"> Encrypt on this device before sending (the server never sees your notes)</label>
+          <label class="flex items-center gap-2 text-sm mt-1" for="sAbKeys"><input type="checkbox" id="sAbKeys" class="accent-emerald-400 w-4 h-4"> Include API keys and SSH hosts (forces encryption)</label>
+          <div class="mt-1"><label class="lbl" for="sAbPass">Passphrase (needed to restore an encrypted backup; if you lose it the backup cannot be opened)</label><input id="sAbPass" type="password" class="field mt-1" autocomplete="off"></div>
+          <div class="flex flex-wrap items-center gap-2 mt-2"><button type="button" id="abNow" class="btn btn-solid cut cut-sm">Back up now</button><button type="button" id="abTest" class="btn btn-ghost">Test connection</button><button type="button" id="abPick" class="btn btn-ghost">Restore from server…</button></div>
+          <div id="abRestoreRow" class="flex gap-2 mt-2" hidden><select id="abSel" class="field flex-1"></select><button type="button" id="abRestore" class="btn">Restore this</button></div>
+          <div class="hint mt-1" id="abStatus"></div>
+        </div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">Persona, instructions & skills</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]"><span class="text-yl">SOUL.md</span> is who Pandora is. <span class="text-yl">AGENTS.md</span> holds your standing instructions. <span class="text-yl">SYSTEM.md</span> (optional) replaces her base prompt. All three are leaves, read fresh on every message; text inside &lt;!-- comments --&gt; is not sent.</p>
+        <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-ghost" id="btnOpenSoul">SOUL.md</button><button type="button" class="btn btn-ghost" id="btnOpenAgents">AGENTS.md</button><button type="button" class="btn btn-ghost" id="btnOpenSystem">SYSTEM.md</button></div>
+        <div class="flex items-center justify-between gap-2 mt-1"><div class="lbl">Skills · run with /skill:name, or Pandora picks them</div><button type="button" class="btn btn-ghost" id="btnNewSkill">+ Skill</button></div>
+        <div id="skillList" class="flex flex-col gap-1"></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">Long-term memory</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora keeps what she learns about you in the leaf <span class="text-yl">Pandora/Memory</span> and reads it at the start of every chat. When you leave a chat (or after a few quiet minutes) she writes a short entry in her quest log under <span class="text-yl">Pandora/Journal</span> and adds new facts to memory. Both are plain leaves you can edit or delete.</p>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryOn"><input type="checkbox" id="sMemoryOn" class="accent-emerald-400 w-4 h-4"> Use long-term memory (memory tool + memory in every chat)</label>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryRag"><input type="checkbox" id="sMemoryRag" class="accent-emerald-400 w-4 h-4"> Rank memories: put only the lines that match your message in the prompt (keywords + meaning when embeddings are on, BM25 otherwise)</label>
+        <label class="flex items-center gap-2 text-sm" for="sMemoryRagK"><span>Memories to inject (BM25)</span><input type="number" id="sMemoryRagK" class="field" min="1" max="30" step="1" style="width:5rem"></label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalOn"><input type="checkbox" id="sJournalOn" class="accent-emerald-400 w-4 h-4"> Write finished chats into the quest log and learn facts from them</label>
+        <label class="flex items-center gap-2 text-sm" for="sStoryOn"><input type="checkbox" id="sStoryOn" class="accent-emerald-400 w-4 h-4"> Storybook: write each chat as the next scene of its branch's book, in two voices: what happened in the room, and her own thoughts inside</label>
+        <label class="flex items-center gap-2 text-sm" for="sLibraryOn"><input type="checkbox" id="sLibraryOn" class="accent-emerald-400 w-4 h-4"> Keep her memory on disk: with the Fae-library connected (pandora-mcp's fae_ tools), her books, journal, memory, Chronicle and letters are written to a folder there too, and brought back from it if this browser ever loses them</label>
+        <label class="flex items-center gap-2 text-sm" for="sLibraryDir"><span>Folder in the Fae-library</span><input type="text" id="sLibraryDir" class="field" style="width:12rem" placeholder="Atelier"></label>
+        <div class="hint" id="libStatus"></div>
+        <label class="flex items-center gap-2 text-sm" for="sChronicleOn"><input type="checkbox" id="sChronicleOn" class="accent-emerald-400 w-4 h-4"> Chronicle: with each journal entry, a line on what you said there, so every branch knows it</label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalRecall"><input type="checkbox" id="sJournalRecall" class="accent-emerald-400 w-4 h-4"> Recall from the journal: before each turn, the entries from earlier days closest to what was just said (needs embeddings)</label>
+        <label class="flex items-center gap-2 text-sm" for="sJournalQuietMin"><span>Journal a Vector or Discord chat once it has been quiet for</span><input type="number" id="sJournalQuietMin" class="field" min="0" max="1440" step="1" style="width:5rem"><span>minutes (0: after every turn)</span></label>
+        <label class="flex items-center gap-2 text-sm" for="sSisOn"><input type="checkbox" id="sSisOn" class="accent-emerald-400 w-4 h-4"> Letters: each branch's Fae can write to her sisters and to you, and a letter wakes the sister it's for when the Atelier is free</label>
+        <label class="flex items-center gap-2 text-sm" for="sSisWakeMin"><span>Wake each sister at most every</span><input type="number" id="sSisWakeMin" class="field" min="1" max="1440" step="1" style="width:5rem"><span>minutes</span></label>
+        <label class="flex items-center gap-2 text-sm" for="sSisRound"><input type="checkbox" id="sSisRound" class="accent-emerald-400 w-4 h-4"> Daily round: once a day the Heartbeat sees which sisters have gone quiet and can wake them (needs the heartbeat on)</label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchOn"><input type="checkbox" id="sWatchOn" class="accent-emerald-400 w-4 h-4"> Let SEASIDE keep watch: every 10 minutes, tell it the Atelier is open and how the round is going (only counts, never what anyone said), so it can warn you if the Atelier goes quiet</label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchUrl"><span>SEASIDE's address</span><input type="text" id="sWatchUrl" class="field" style="width:16rem" placeholder="http://localhost:15693"></label>
+        <div><button type="button" class="btn btn-ghost" id="btnOpenMemory">Open memory leaf</button></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3" id="embedSection">
+        <div class="pane-h">Embeddings (sqlite-vec)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Pandora's memory search uses <b>hybrid search</b>: the words you used (SQLite FTS5) and what you meant (embeddings from Ollama, stored and searched with <span class="text-yl">sqlite-vec</span>), fused into one ranking. She also gets an <span class="text-yl">embeddings</span> tool for her own collections and your leaves. The index is the file <span class="text-yl">Pandora/.index/vectors.db</span>; delete it and it is rebuilt. It needs an embedding model on your Ollama: <span class="text-yl">ollama pull nomic-embed-text</span>. Without one she falls back to keyword search.</p>
+        <label class="flex items-center gap-2 text-sm" for="sEmbedOn"><input type="checkbox" id="sEmbedOn" class="accent-emerald-400 w-4 h-4"> Use embeddings (memory search, ranking and the embeddings tool)</label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedModel"><span>Embedding model</span><input type="text" id="sEmbedModel" class="field" placeholder="nomic-embed-text" autocomplete="off" spellcheck="false"></label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedHost"><span>Ollama address for embeddings (empty = the Ollama address above)</span><input type="text" id="sEmbedHost" class="field" placeholder="http://localhost:11434" autocomplete="off" spellcheck="false"></label>
+        <label class="flex flex-col gap-1 text-sm" for="sEmbedKey"><span>API key for that address (only if it needs one)</span><input type="password" id="sEmbedKey" class="field" autocomplete="off"></label>
+        <label class="flex items-center gap-2 text-sm" for="sEmbedNotes"><input type="checkbox" id="sEmbedNotes" class="accent-emerald-400 w-4 h-4"> Also index all my leaves (so the embeddings tool can search the whole Atelier by meaning)</label>
+        <div class="grid grid-cols-3 gap-2 embed-tuning"><label class="flex flex-col gap-1 text-sm" for="sEmbedBatch"><span>Texts per request</span><input type="number" id="sEmbedBatch" class="field" min="1" max="512" step="1" placeholder="16"></label><label class="flex flex-col gap-1 text-sm" for="sEmbedParallel"><span>Requests at once</span><input type="number" id="sEmbedParallel" class="field" min="1" max="8" step="1" placeholder="1"></label><label class="flex flex-col gap-1 text-sm" for="sEmbedSaveSecs"><span>Save progress every (s)</span><input type="number" id="sEmbedSaveSecs" class="field" min="5" max="600" step="5" placeholder="30"></label></div>
+        <p class="hint">A faster embedding server can take more texts per request and more requests at once (Ollama runs several together when <code>OLLAMA_NUM_PARALLEL</code> allows). Changes apply to a build already running, from its next round.</p>
+        <div class="flex items-center gap-3 flex-wrap"><button type="button" class="btn btn-ghost" id="btnEmbedRebuild">Test and rebuild the index</button><span class="text-sm text-dim" id="embedStatus"></span></div>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3">
+        <div class="pane-h">History compaction</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Long chats overflow the model's context window. Compaction has the model summarise the older turns; from then on it sees the summary instead of them. The full history stays visible here.</p>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sCompactAuto"><input type="checkbox" id="sCompactAuto" class="accent-emerald-400 w-4 h-4"> Compact automatically</label>
+          <div><label class="lbl" for="sCompactAfter">Compact after this many turns</label><input id="sCompactAfter" type="number" min="2" max="200" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sCompactKeep">Recent turns kept word for word</label><input id="sCompactKeep" type="number" min="0" max="20" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sCompactPct">Also compact when context is this full (%)</label><input id="sCompactPct" type="number" min="40" max="98" step="1" class="field mt-1"></div>
+          <div><label class="lbl" for="sAuxProv">Model for compaction & quest log</label><select id="sAuxProv" class="field mt-1"><option value="">Same as the chat model</option><option value="local">Ollama on my computer</option><option value="local2">Second Ollama (another address)</option><option value="llamacpp">llama.cpp server</option><option value="cloud">Ollama Cloud</option><option value="groq">Groq</option><option value="openai">OpenAI-compatible</option><option value="aicord">AICord (character chat)</option></select></div>
+          <div id="sAuxModelWrap" hidden><label class="lbl" for="sAuxModel">Model</label><div class="flex gap-2 mt-1"><select id="sAuxModel" class="field"></select><button type="button" class="btn" id="btnAuxScan">Scan</button></div></div>
+        </div>
+        <p class="hint leading-relaxed">A small, fast model is usually enough for summaries and saves your main model's time. If it fails, the chat model is used. A turn is one message from you plus everything the agent does in reply. Type <span class="text-yl">/compact</span> to compact now.</p>
+      </section>
+
+      <section data-tab="memory" class="flex flex-col gap-3" id="trajSection">
+        <div class="pane-h">Trajectory log (fine-tuning data)</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">Records every agent run exactly as the model saw it: system prompt, tools, your messages, its replies, tool calls and results. It stays on this device until you export it as JSONL for fine-tuning your own model. Rate replies with 👍 / 👎 in the chat to choose what goes in.</p>
+        <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <label class="flex items-center gap-2 text-sm" for="sTrajOn"><input type="checkbox" id="sTrajOn" class="accent-emerald-400 w-4 h-4"> Log trajectories</label>
+          <label class="flex items-center gap-2 text-sm" for="sTrajThink"><input type="checkbox" id="sTrajThink" class="accent-emerald-400 w-4 h-4"> Include thinking</label>
+          <div><label class="lbl" for="sTrajFormat">Export format</label><select id="sTrajFormat" class="field mt-1"><option value="openai">OpenAI chat: messages + tools (Unsloth, Axolotl, TRL)</option><option value="sharegpt">ShareGPT with tools (LLaMA-Factory)</option></select></div>
+          <div><label class="lbl" for="sTrajFilter">Which runs</label><select id="sTrajFilter" class="field mt-1"><option value="clean">Finished runs, minus 👎</option><option value="good">Only 👍 replies</option><option value="all">Everything (errors too)</option></select></div>
+        </div>
+        <div class="mono text-xs text-dim" id="trajStats">…</div>
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-solid" id="btnTrajExport">Export JSONL</button><button type="button" class="btn btn-red" id="btnTrajClear">Clear log</button></div>
+        <label class="flex items-center gap-2 text-sm" for="sStampOn"><input type="checkbox" id="sStampOn" class="accent-emerald-400 w-4 h-4"> Tell Pandora the date and time of each message</label>
+      </section>
+

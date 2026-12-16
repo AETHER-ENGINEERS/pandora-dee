@@ -172,6 +172,7 @@ async function runTool(name, args, ui) {
     case 'curiosity': return curiosityTool(args);
     case 'backup': return await backupTool(args);
     case 'sidecar': return await sidecarTool(args);
+    case 'seaside': return await seasideTool(args);
     case 'playbook': return await playbookTool(args);
     case 'more_tools': return moreToolsTool(args);
     case 'discord_history': return await discordHistoryTool(args);

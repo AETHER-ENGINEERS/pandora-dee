@@ -175,7 +175,7 @@ with its notification.
 | --- | --- |
 | `app/base/` | The pi-netrunner base page (Live2D Pandora Dee, BusyBox WebAssembly shell, Ollama agent loop). |
 | `app/modules/` | Pandora Dee's layers: Atelier, memory, steering, providers, MCP, Python, SQLite, context guard, trajectories, HTTP, images, webxdc, Vector … |
-| `app/modules/main.js` | A snapshot of the base page's script, kept for reference. It isn't built, so don't start reading here: the app is the base page plus the layers `app/build.py` applies. [docs/development.md](docs/development.md) has the map. |
+| `app/base/pi-netrunner-mobile.html` | The base page: the app's own script. `app/build.py` applies the layers on top. [docs/development.md](docs/development.md) has the map; the same source folded and split into small files is on `release/2.10.x` (`app/core/INDEX.md`). |
 | `app/build.py` | Applies the layers to the base page with exact-match edits and writes `dist/pandora-dee.html`. |
 | `app/tools/` | Tailwind compile, the Android page (CDN-free basics inlined), her Vault Loci and her PNGtuber. |
 | `host/` | Her home host: her vault on one computer, her loop, bridges, residents and the Harbor. See [host/README.md](host/README.md) and the client contract, [host/API.md](host/API.md). |

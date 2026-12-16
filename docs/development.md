@@ -46,7 +46,7 @@ The app is a generated HTML application, not a conventional React/Vite frontend 
 - Connectivity: `mcp.js`, `net.js`, `api.js`, `vector.js`, `discord.js`, `xdc.js`, `xdcwake.js`.
 - UI/settings/backup: `settings_tabs.js`, `replybar.js`, `extras.js`.
 
-Inspect `app/build.py` to determine which fragment is actually inserted. `app/modules/main.js` contains a large parallel source snapshot; it is not a normal JavaScript module entry point imported by a bundler. Do not assume changing a similarly named function there changes generated output.
+Inspect `app/build.py` to determine which fragment is actually inserted. The app's own script is in `app/base/pi-netrunner-mobile.html`; `app/build.py`'s layers change it. (An unbuilt copy of that script used to sit at `app/modules/main.js`; it's gone, so nobody reads it as the app. The home host's fallback shell, the one piece of it still used, is `host/shell_fallback.js`.) For the same source folded and split into small files, see `app/core/INDEX.md` on `release/2.10.x`.
 
 ## Install and build
 

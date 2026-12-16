@@ -8,7 +8,7 @@
 //   SHELL                 the parser, the Shell, its builtins, JS applets and vault commands, and her node prelude
 //   SQLite                sqlite3 and SQLite for her node scripts (SQLite 3.53, embedded in the page)
 //   SCRIPT BRIDGE         node, and pandora: her tools, models and rituals, from the shell and from her node scripts
-// Without the built page (a checkout that hasn't been built), it falls back to the shell in app/modules/main.js (her
+// Without the built page (a checkout that hasn't been built), it falls back to the shell in host/shell_fallback.js (her
 // Atelier's 2.5.0 shell: JS applets, vault commands and node) and says which in `help`.
 //
 // Each of the page's Web Workers (BusyBox, SQLite, node) runs in a process of its own with Node's permission system
@@ -31,7 +31,7 @@ const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 const { createVaultFs } = require('./vault_fs.cjs');
 
-const MAIN = path.join(__dirname, '..', 'app', 'modules', 'main.js');
+const FALLBACK = path.join(__dirname, 'shell_fallback.js');
 const PAGE = path.join(__dirname, '..', 'dist', 'pandora-dee.html');
 const CHILD = path.join(__dirname, 'shell_node_child.cjs');
 const MAX_LINES = 2000, MAX_BYTES = 50 * 1024;
@@ -42,10 +42,12 @@ const between = (text, a, b) => {
   if (i < 0 || j < 0) throw new Error(`her shell was not found in her Atelier's page (${a.split('\n').pop().trim()})`);
   return text.slice(i, j);
 };
-/** Her Atelier's 2.5.0 shell (app/modules/main.js, between its SHELL and TERMINAL headings): the fallback. */
+/** Her Atelier's 2.5.0 shell (host/shell_fallback.js, from its SHELL heading on): the fallback. */
 function shellSource() {
-  const src = fs.readFileSync(MAIN, 'utf8').replace(/\r\n/g, '\n');
-  return between(src, H('SHELL'), H('TERMINAL'));
+  const src = fs.readFileSync(FALLBACK, 'utf8').replace(/\r\n/g, '\n');
+  const i = src.indexOf(H('SHELL'));
+  if (i < 0) throw new Error('her fallback shell (host/shell_fallback.js) has no SHELL heading');
+  return src.slice(i);
 }
 let pageCache = null;
 /** Her Atelier's built page, read once (again when it changes). */

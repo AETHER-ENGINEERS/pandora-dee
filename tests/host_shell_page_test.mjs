@@ -99,7 +99,7 @@ try {
   // ---------- without her built page ----------
   const old = createShell({ root: home, notes: createNotes({ root: home, herDir: () => 'Pandora' }), page: false, isHers: (vp) => /^\/Pandora\/keys(\/|$)/i.test(vp) });
   r = await old.bash({ command: 'help' });
-  ok(old.from === 'snapshot' && /JS applets/.test(r) && !/BusyBox WASM \(/.test(r), 'without her built page, the shell in app/modules/main.js answers, with her JS applets');
+  ok(old.from === 'snapshot' && /JS applets/.test(r) && !/BusyBox WASM \(/.test(r), 'without her built page, the shell in host/shell_fallback.js answers, with her JS applets');
 } catch (e) {
   fail.push('FAIL threw: ' + (e && e.stack || e));
 } finally {

@@ -1,4 +1,4 @@
-// Her vault as her Atelier's code sees it (the page's vfs: app/modules/main.js, class VFS), over the real files in her
+// Her vault as her Atelier's code sees it (the page's vfs: class VFS in app/base/pi-netrunner-mobile.html), over the real files in her
 // home on the host. The same calls and the same error words, so her Atelier's own code (her shell) runs on it as it
 // is. Never a path outside her home, never one of her own key files (they aren't there, as far as this vault knows),
 // never a symbolic link (it could lead outside), and every change asks the host first (mayWrite).

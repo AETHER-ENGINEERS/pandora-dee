@@ -1,5 +1,5 @@
 // More of her Atelier's tools, on the host (host/PARITY.md): searching the web, her schedules, and her task list.
-// Each does what her Atelier's own does (app/modules/main.js), in the same shapes, kept in her shared things
+// Each does what her Atelier's own does (the base page, app/base/pi-netrunner-mobile.html, with app/build.py's layers), in the same shapes, kept in her shared things
 // (host/state.cjs), so every device and the browser Atelier see the same schedules and tasks.
 //
 //   web_search   the web, through her search setting (Config → Web search): her Ollama key's search, her SearXNG,

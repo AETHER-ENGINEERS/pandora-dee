@@ -111,6 +111,7 @@ const PANDORA_SOUL_SEED = /*@@gen soul@@*/;
 /*@@include modules/chat_history.js@@*/
 /*@@include modules/curiosity.js@@*/
 /*@@include modules/autobackup.js@@*/
+/*@@include modules/sidecar.js@@*/
 /*@@include modules/tool_router.js@@*/
 /*@@include modules/playbook.js@@*/
 /*@@include modules/playbook_ui.js@@*/

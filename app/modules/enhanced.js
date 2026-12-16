@@ -18,6 +18,7 @@ function enhToolOn(n) {
     case 'chat_history': return !!S.chatHistoryOn && S.memoryOn !== false;
     case 'curiosity': return !!S.curiosityOn;
     case 'backup': return !!S.abOn;
+    case 'sidecar': return sidecarOn();
     case 'playbook': return !!S.playbookOn;
     default: return false;
   }

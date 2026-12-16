@@ -30,6 +30,7 @@ const TR_HINTS = {
   chat_history: 'previous earlier chat conversation history said remember session',
   curiosity: 'curiosity wake explore idle',
   backup: 'backup restore server export',
+  sidecar: 'sidecar jade-py server companion computer vault disk offload heavy',
   http_request: 'http api request post put get rest json endpoint download webhook',
   jade_link: 'link board jade link',
 };

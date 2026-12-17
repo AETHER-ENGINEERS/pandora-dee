@@ -73,7 +73,7 @@ Modules put in here, in order:
 
 ## core/06-decision-models.js
 
-214 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
+215 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
 
 ## core/07-sessions-chat-rendering.js
 
@@ -142,7 +142,7 @@ Modules put in here, in order:
 
 ## core/12-mobile-glue.js
 
-199 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
+200 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
 
 Modules put in here, in order:
 
@@ -241,7 +241,7 @@ Modules put in here, in order:
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
-- `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthCfg`, `hearthOn`, `hearthAuth`, `hearthCall`, `hearthQueue`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
+- `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthHex`, `hearthB64url`, `hearthCfg`, `hearthOn`, `hearthPrivate`, `hearthAuth`, `hearthCall`, `hearthSame`, `hearthApply`, `hearthQueue`, `hearthPending`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
 - `modules/seaside_bridge.js`: `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`
 - `modules/tool_router.js`: `trHidden`, `trUsedNames`, `trQuery`, `routeTools`, `moreToolsTool`
 - `modules/playbook.js`, in 5 parts:
@@ -277,6 +277,6 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/css/05-gem-themes.css` (48 lines)
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
-- `page/html/03-settings-model-app-memory.html` (190 lines)
+- `page/html/03-settings-model-app-memory.html` (203 lines)
 - `page/html/04-settings-look-tools-connect.html` (166 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

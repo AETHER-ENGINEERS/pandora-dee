@@ -149,7 +149,7 @@ Modules put in here, in order:
 - `modules/steer.js`: `stripComments`, `parseFront`, `ensureSteering`, `readCap`, `agentsFiles`, `listSkills`, `findSkill`, `steering`, `steeringContext`, `skillTool`, `expandSkillCommand`, `renderSkillsSettings`, `openSteer`, `resendFrom`, `updateSlashSuggest`
 - `modules/extras.js`, in 4 parts:
   - `modules/extras/01-fallback-compaction-model.js` (43 lines): `loadFbDraft`, `renderFbList`, `fillAuxModels`, `pick`
-  - `modules/extras/02-backup.js` (209 lines): `b64enc`, `b64dec`, `rawDb`, `dbDump`, `dbRestore`, `isText`, `isConfigPath`, `buildBackup`, `backupHead`, `backupFilePieces`, `dbKeys`, `dbGet`, `backupStream`, `backupBlob`, `getDownloads`, `saveTextFile`, `backupPieces`, `isOutOfMemory`, `errText`, `exportBackup`, `readBackupFile`, `readBackupLines`, `importBackup`
+  - `modules/extras/02-backup.js` (255 lines): `b64enc`, `b64dec`, `rawDb`, `dbDump`, `dbRestore`, `isText`, `isConfigPath`, `buildBackup`, `backupHead`, `backupWants`, `backupExtraRecords`, `restoreExtras`, `backupFilePieces`, `dbKeys`, `dbGet`, `backupStream`, `backupBlob`, `getDownloads`, `saveTextFile`, `backupPieces`, `isOutOfMemory`, `errText`, `exportBackup`, `readBackupFile`, `readBackupLines`, `importBackup`
   - `modules/extras/03-background-mode.js` (46 lines): `nativeBG`, `bgSync`, `bgState`, `bgFinished`, `nativeKiosk`, `renderKiosk`, `renderBgSettings`
   - `modules/extras/04-settings-copy.js` (8 lines): `applyPendingSettings`
 - `modules/heartbeat.js`: `ensureHeartbeatFile`, `heartbeatBody`, `hmToMin`, `inActiveHours`, `hbEveryMs`, `hbSetStatus`, `renderHbStatus`, `withModel`, `hbIsAck`, `runHeartbeat`, `hbTick`, `fillModelPicker`, `renderHbSettings`, `readHbSettings`

@@ -128,3 +128,4 @@ console.log('PASS a delete on HEARTH while away goes here too; her new files sta
   assert.ok(b.hearth.calls.every(c => c.auth === `Bearer ${ID}.${SECRET}`));
   console.log('PASS over HTTPS the key travels as a Bearer');
 }
+console.log('ALL PASS hearth_link_test');

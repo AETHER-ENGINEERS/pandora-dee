@@ -19,6 +19,7 @@ function enhToolOn(n) {
     case 'curiosity': return !!S.curiosityOn;
     case 'backup': return !!S.abOn;
     case 'sidecar': return sidecarOn();
+    case 'hearth': return hearthOn();
     case 'seaside': return seasideOn();
     case 'playbook': return !!S.playbookOn;
     default: return false;

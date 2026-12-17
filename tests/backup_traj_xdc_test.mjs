@@ -72,3 +72,4 @@ assert.deepEqual(Object.keys(lean.db), ['session:a', 'schedules']);
 const cfg = JSON.parse(await text(a.ctx.backupStream('config', false, {})));
 assert.strictEqual(cfg.db, undefined); assert.strictEqual(cfg.sections, undefined);
 console.log('PASS the settings leave them out, and a config backup never carries them');
+console.log('ALL PASS backup_traj_xdc_test');

@@ -276,6 +276,6 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/css/05-gem-themes.css` (48 lines)
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
-- `page/html/03-settings-model-app-memory.html` (190 lines)
+- `page/html/03-settings-model-app-memory.html` (192 lines)
 - `page/html/04-settings-look-tools-connect.html` (166 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

@@ -99,7 +99,7 @@ function vecAddressee(m, group) {
   const named = bridgeNamesMe(t, S.vecWords);
   const replyTo = !me && m.replied_to_npub ? vecName(m.replied_to_npub) : '';
   const mentions = me ? [] : [...new Set((t.match(/npub1[02-9ac-hj-np-z]{20,}/g) || []).filter(n => n !== mine))].map(vecName);
-  return { me: me || (named && !replyTo && !mentions.length), line: bridgeForLine({ me, named, replyTo, mentions }) };
+  return { me: me || named, line: bridgeForLine({ me, named, replyTo, mentions }) };
 }
 function vecTriggered(m) {
   if (S.vecTrigger === 'all') return true;

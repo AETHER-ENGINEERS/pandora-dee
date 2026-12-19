@@ -169,7 +169,7 @@ Modules put in here, in order:
   - `modules/net/01-request-guards.js` (102 lines): `secretsMap`, `fillSecrets`, `redactSecrets`, `isPrivateHost`, `hostList`, `hostMatches`, `secretHosts`, `scriptSecrets`, `secretsIn`, `checkDestination`, `isTextType`, `httpRequest`
   - `modules/net/02-secrets-config.js` (35 lines): `renderSecrets`, `setSecretHosts`
   - `modules/net/03-redaction.js` (69 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
-  - `modules/net/04-addressing.js` (44 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeTail`, `bridgeAtelierNote`
+  - `modules/net/04-addressing.js` (48 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeTail`, `bridgeAtelierNote`
 - `modules/img.js`: `isImagePath`, `resolveFile`, `vaultBlobUrl`, `hydrateMedia`, `openLightbox`, `showImageFile`, `shrinkImage`, `saveImageFile`, `embedRef`, `insertAtCursor`, `isImageFile`, `addImagesToNote`
 - `modules/xdc.js`, in 4 parts:
   - `modules/xdc/01-zip-install-updates.js` (100 lines): `XDC_USER`, `XdcDB`, `unzip`, `parseToml`, `xmime`, `xdcInstall`, `xdcInstallBytes`, `xdcInstallFromVault`, `xdcRefresh`, `xdcFind`, `xdcSendUpdate`, `xdcPublic`, `xdcDeliver`
@@ -184,7 +184,7 @@ Modules put in here, in order:
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`
-  - `modules/vector/05-digest-wake.js` (157 lines): `vecDigestAdd`, `vecDigestDue`, `vecDigestText`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
+  - `modules/vector/05-digest-wake.js` (163 lines): `vecDigestAdd`, `vecDigestDue`, `vecWriter`, `vecDigestText`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
   - `modules/vector/06-scopes-tool.js` (129 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
 - `modules/discord.js`, in 4 parts:

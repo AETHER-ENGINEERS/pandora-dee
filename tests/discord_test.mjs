@@ -69,7 +69,7 @@ await ctx.route('**/*', async route => {
     let step = { content: 'ok' };
     if (/set off the dice/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!roll 2d6' }) : { content: 'NO_REPLY' };
     else if (/ask babalon/.test(u)) step = k === 0 ? T('discord', { action: 'apps' }) : k === 1 ? T('discord', { action: 'send', to: 'here', text: '@Babalon what do you see? @DiceBot too, and <@&70000000000000773>' }) : { content: 'NO_REPLY' };
-    else if (/ask douglas/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '@Douglas Adams and @Readers, any towel?' }) : { content: 'NO_REPLY' };
+    else if (/ask douglas/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '@Douglas Adams and @Readers, any towel? @LUCID Lab' }) : { content: 'NO_REPLY' };
     else if (/through your webhook/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!babalon hello', as: 'webhook' }) : { content: 'NO_REPLY' };
     else if (/webhook in offtopic/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: C_OFF, text: '!x', as: 'webhook' }) : { content: 'NO_REPLY' };
     else if (/tell the readers/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: `<@&70000000000000773> <@${ALICE}> <@&${G1}> new book`, ping: true }) : { content: 'NO_REPLY' };
@@ -272,7 +272,7 @@ ok(a1.length && /Babalon/.test(a1[0].u) && await page.evaluate(h => DC.names[h +
 // no archive, and nothing said since the bridge started: the channel's recent messages tell who is a character
 await fd('/_seed', { channel_id: C_GEN, bot: true, author: { id: HOOK, username: 'Douglas Adams' }, webhook_id: HOOK, content: 'Mostly harmless.' });
 a1 = await ask('ask douglas'); const dg = a1.find(x => /any towel/.test(x.content || ''));
-ok(dg && dg.content === '<@&70000000000000774> and @Readers, any towel?' && same(dg.allowed_mentions, { parse: [], roles: ['70000000000000774'], replied_user: false }), 'a name tag works for a character who spoke a while ago, and a plain role stays text: ' + JSON.stringify(dg));
+ok(dg && dg.content === '<@&70000000000000774> and @Readers, any towel? <@&70000000000000775>' && same({ ...dg.allowed_mentions, roles: [...dg.allowed_mentions.roles].sort() }, { parse: [], roles: ['70000000000000774', '70000000000000775'], replied_user: false }), 'a name tag works for a character who spoke a while ago, a role anyone may mention is a tag too, and any other role stays text: ' + JSON.stringify(dg));
 await page.evaluate(() => APPS.called.clear());
 // an answer that fills in later
 await page.evaluate(c => APPS.called.set(c, Date.now()), C_GEN); const nb = calls.length;

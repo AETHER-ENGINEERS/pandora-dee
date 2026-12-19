@@ -181,7 +181,7 @@ with its notification.
 | Path | What |
 | --- | --- |
 | `app/page/page.html` | The page: markup and styles, with markers where the script and the big payloads go. Its one-line payloads (Live2D model, BusyBox, PixiJS) are in `app/page/assets/`. |
-| `app/core/` | The app's core script in order, one file per section (start, filesystem, shell, tools, sessions, agent loop, compaction, UI, schedules, boot). [`app/core/INDEX.md`](app/core/INDEX.md) says which file holds which function. |
+| `app/core/` | The app's core script in order, one file per feature (start, companion, filesystem, shell, tools, sessions, agent loop, compaction, turn loop, UI, schedules, boot). [`app/core/INDEX.md`](app/core/INDEX.md) says which file holds which function, modules and their parts included. |
 | `app/modules/` | Features: Atelier, memory, steering, providers, MCP, Python, SQLite, context guard, trajectories, HTTP, images, webxdc, Vector, Discord … each put in where a core file marks it. |
 | `app/build.py` | Stitches those files together and writes `dist/pandora-dee.html`. What you read in them is what ships. |
 | `app/tools/` | Tailwind compile, and the Android page (CDN-free basics inlined). |

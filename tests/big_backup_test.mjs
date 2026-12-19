@@ -28,7 +28,7 @@ await E(() => {
   const s0 = JSON.stringify, p0 = JSON.parse; window.__json = { s0, p0 };
   JSON.stringify = function (...a) { const r = s0.apply(JSON, a); if (typeof r === 'string' && r.length > 50e6) throw new RangeError('Invalid string length'); return r; };
   JSON.parse = function (t, ...a) { if (typeof t === 'string' && t.length > 50e6) throw new RangeError('Invalid string length'); return p0.call(JSON, t, ...a); };
-  window.__blobs = []; const c0 = URL.createObjectURL; URL.createObjectURL = b => { if (b instanceof Blob) window.__blobs.push(b); return c0.call(URL, b); };
+  window.__blobs = []; const c0 = URL.createObjectURL; URL.createObjectURL = b => { if (b instanceof Blob && b.type !== 'text/javascript') window.__blobs.push(b); return c0.call(URL, b); };   // saved files only: a worker started meanwhile (busybox) makes a script blob too
   delete window.NetrunnerAndroid.saveFile;   // the browser's own download path
 });
 const oldWay = await E(async () => { try { JSON.stringify(await buildBackup('full', false), null, 1); return 'no error'; } catch (e) { return String(e.message || e); } });

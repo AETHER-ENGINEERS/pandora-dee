@@ -22,7 +22,7 @@ const missing = [...names].filter(n => KEY_LIKE.test(n) && !NOT_SECRET.has(n) &&
 assert.deepEqual(missing, [], `key-like settings a backup would carry without "Include API keys": ${missing.join(', ')}`);
 
 // the ones this test was written for
-for (const k of ['apiToken', 'dcToken', 'vecToken', 'aicKey', 'embedKey', 'abToken', 'abPass', 'secrets', 'mcpSecrets']) assert.ok(secretKeys.has(k), `${k} is left out of backups`);
+for (const k of ['apiToken', 'dcToken', 'vecToken', 'aicKey', 'embedKey', 'abToken', 'abPass', 'sidecarToken', 'secrets', 'mcpSecrets']) assert.ok(secretKeys.has(k), `${k} is left out of backups`);
 
 // and the backup builder uses the list
 assert.match(html, /if \(!withKeys\) for \(const k of SECRET_KEYS\) delete settings\[k\]/);

@@ -8,6 +8,10 @@ Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reache
   each line with who wrote it and who they were answering. A burst is no longer answered at its first line, and an
   exchange between two people is no longer a turn per line. Channels wait for 20 quiet seconds (90 at the longest);
   direct messages, and being named or replied to, for 5. While she's in a turn the rest keeps gathering.
+- **Her name brings the conversation with it.** Where only her name wakes her, what was said in the ten minutes before
+  comes along, so she sees the picture someone sent just before asking her about it.
+- **She talks to people, not about her turn.** After a reaction she's told it has been seen, and that what she writes is
+  posted too: rooms used to get "I reacted ♥️ to your message" and notes on where her work stood.
 - **Her own timers, room by room.** `pace` in the vector and discord tools: listen to what's for her, a digest or
   everything, how long to wait and how long at most. Discord has the digest now too.
 - **Typing and edits.** With the newer bridges she waits while someone is still typing, reads an edited message as it

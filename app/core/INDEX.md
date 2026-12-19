@@ -171,7 +171,7 @@ Modules put in here, in order:
   - `modules/net/03-redaction.js` (69 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
   - `modules/net/04-addressing.js` (67 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeFree`, `bridgeRoomNote`, `bridgeTail`, `bridgeAtelierNote`
   - `modules/net/05-dm-friends.js` (68 lines): `friendIds`, `friendAllTools`, `bridgeDmScope`, `friendHere`, `friendFolder`, `friendPath`, `friendFile`, `friendFiles`, `friendNote`, `friendApprove`
-  - `modules/net/06-pace.js` (123 lines): `paceKey`, `paceOf`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeSpoken`, `bridgeQuiet`, `quietNote`
+  - `modules/net/06-pace.js` (132 lines): `paceKey`, `paceOf`, `paceHear`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeSpoken`, `bridgeQuiet`, `quietNote`
   - `modules/net/07-asks.js` (77 lines): `asksRead`, `asksWrite`, `askHours`, `askTell`, `askPartner`, `asksTool`, `askNote`, `askInboxOpen`, `askTurnText`, `askWake`, `asksTick`
 - `modules/img.js`: `isImagePath`, `resolveFile`, `vaultBlobUrl`, `hydrateMedia`, `openLightbox`, `showImageFile`, `shrinkImage`, `saveImageFile`, `embedRef`, `insertAtCursor`, `isImageFile`, `addImagesToNote`
 - `modules/xdc.js`, in 4 parts:
@@ -183,7 +183,7 @@ Modules put in here, in order:
 - `modules/sisters.js`: `sisRead`, `sisLoad`, `sisSaveNow`, `sisSave`, `sisNamesSave`, `sisName`, `sisSign`, `sisKey`, `sisAgo`, `sisRooms`, `sisWaiting`, `sisList`, `sisFind`, `sisHop`, `sisWoke`, `sisAsk`, `sisResume`, `sisBusy`, `sisPump`, `sisLetterText`, `sisWake`, `sisWrite`, `sisToPartner`, `sisBadge`, `lettersTool`, `sisNote`, `sisQuiet`, `sisRoundDue`, `sisRoundText`, `sisRoundDone`, `sisBeat`, `sisBeatEvery`
 - `modules/library.js`: `libDir`, `libWanted`, `libTool`, `libCall`, `libPath`, `libNote`, `libFlush`, `libQueueAll`, `libRestore`, `libConnect`, `libStatus`
 - `modules/vector.js`, in 7 parts:
-  - `modules/vector/01-bridge-polling.js` (163 lines): `npubShort`, `vecList`, `vecRole`, `vecName`, `vecEnsureName`, `vcall`, `vjson`, `vecConnect`, `vecStop`, `vecSchedule`, `vecRefreshCommunities`, `vecHearsAll`, `vecChannelAllowed`, `vecLearnChannel`, `vecNoteUnheard`, `vecAddressee`, `vecTriggered`, `vecPoll`, `vecIsDm`, `vecIncoming`
+  - `modules/vector/01-bridge-polling.js` (164 lines): `npubShort`, `vecList`, `vecRole`, `vecName`, `vecEnsureName`, `vcall`, `vjson`, `vecConnect`, `vecStop`, `vecSchedule`, `vecRefreshCommunities`, `vecHearsAll`, `vecChannelAllowed`, `vecLearnChannel`, `vecNoteUnheard`, `vecAddressee`, `vecTriggered`, `vecPoll`, `vecIsDm`, `vecIncoming`
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`

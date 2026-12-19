@@ -46,7 +46,7 @@ await fd('/_file', { name: 'cat.png', base64: CAT.toString('base64') });
 }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
-await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false, bridgePace: { '*': { quiet: 0, max: 0 } } })); });
+await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false, bridgePace: { '*': { quiet: 0, max: 0, before: 0 } } })); });
 const page = autoTabs(await ctx.newPage()); page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 const calls = [];
 await ctx.route('**/*', async route => {
@@ -236,7 +236,7 @@ await page.waitForFunction(() => !PACE.wait.size, null, { timeout: 30000 }).catc
 const c13 = calls.slice(n13).map(c => c.u).join(' ');
 ok(heldWhileTyping, 'while someone is typing she waits');
 ok(/we meet at the bridge/.test(c13) && !/pond/.test(c13), 'and reads what they ended up saying: ' + c13.slice(0, 160));
-await page.evaluate(() => { S.bridgePace = { '*': { quiet: 0, max: 0 } }; saveSettings(); });
+await page.evaluate(() => { S.bridgePace = { '*': { quiet: 0, max: 0, before: 0 } }; saveSettings(); });
 // ---- 14. Gateway: the bridge resumes on its own ----
 await fd('/_kill', {}); await new Promise(r => setTimeout(r, 4000));
 const st14 = await fd('/_state');

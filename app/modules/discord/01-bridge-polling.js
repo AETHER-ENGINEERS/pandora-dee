@@ -137,7 +137,7 @@ function dcIncoming(m) {
     const pol = S.dcDm || 'anyone';
     answer = pol === 'anyone' || role === 'owner' || (pol === 'known' && role === 'admin');
     if (!answer) why = 'DM policy';
-  } else { const inRoom = role === 'owner' || dcChannelAllowed(m.chat_id, m.guild_id); direct = inRoom && dcTriggered(m); answer = direct || (inRoom && paceOf('Discord', m.chat_id, true).listen !== 'mention'); }
+  } else { const inRoom = role === 'owner' || dcChannelAllowed(m.chat_id, m.guild_id); direct = inRoom && dcTriggered(m); answer = direct || (inRoom && paceOf('Discord', m.chat_id, true).listen !== 'mention'); if (inRoom && !answer) paceHear('Discord', { chat_id: m.chat_id, sender, role, msgs: [m] }); }
   if (!answer) {
     if (why && S.dcInboxUnanswered !== false) dcInboxAdd({ from: sender, chat: m.chat_id, text: m.text || (m.attachments?.length ? '[file]' : ''), note: 'not answered: DM policy' });
     return;

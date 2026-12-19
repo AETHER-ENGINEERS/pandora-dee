@@ -152,6 +152,7 @@ function vecIncoming(m) {
     const inRoom = heard;
     direct = inRoom && vecTriggered(m);
     answer = direct || (inRoom && paceOf('Vector', m.chat_id, true).listen !== 'mention');
+    if (inRoom && !answer) paceHear('Vector', { chat_id: m.chat_id, sender, role, msgs: [m] });
   }
   if (!answer) {
     if (why && S.vecInboxUnanswered !== false) vecInboxAdd({ from: sender, chat: m.chat_id, text: m.content || (m.attachments?.length ? '[file]' : ''), note: 'not answered: DM policy' });

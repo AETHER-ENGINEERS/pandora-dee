@@ -34,6 +34,17 @@ const called = await E(({ ALICE, BOB }) => { say({ id: 'n1', npub: ALICE, conten
 ok(!called.early && called.then && called.item.named === 'n2' && called.item.sender === BOB && called.item.msgs.length === 3, "named, it reaches her in seconds, with what was said before and the rest of the person's thought");
 ok(/→ Bob \(message n2\)/.test(called.text) && /Answer the message marked →/.test(called.text) && !/→ Alice/.test(called.text), 'and the one for her is marked');
 
+// ---- in a room where only her name wakes her, being named brings the last minutes along
+const heard = await E(({ ALICE, BOB }) => {
+  S.vecTrigger = 'mention'; const r = {};
+  say({ id: 'h0', npub: BOB, content: 'long ago' }, -700); say({ id: 'h1', npub: ALICE, content: '', attachments: [{ name: 'flag.png', extension: 'png', size: 9 }] }, 0); say({ id: 'h2', npub: ALICE, content: 'typo' }, 5); paceEvent('Vector', { chat_id: 'build', type: 'update', message_id: 'h2', edited: true, content: 'painted it today' }); say({ id: 'h3', npub: BOB, content: 'oops' }, 6); paceEvent('Vector', { chat_id: 'build', type: 'deleted', message_id: 'h3' });
+  r.quiet = !W(); say({ id: 'h4', npub: ALICE, content: 'Pandora, what do you think of it?' }, 20); r.one = paceItem(W()); clean();
+  say({ id: 'h5', npub: BOB, content: 'the red one is better' }, 30); say({ id: 'h6', npub: ALICE, content: 'pandora?' }, 40); r.two = batchText('Vector', paceItem(W()), 'here'); clean(); PACE.heard.clear();
+  S.bridgePace = { 'Vector:build': { before: 0 } }; say({ id: 'h7', npub: BOB, content: 'x' }, 50); say({ id: 'h8', npub: ALICE, content: 'pandora?' }, 51); r.none = W().msgs.length; S.bridgePace = {}; clean(); PACE.heard.clear(); S.vecTrigger = 'all'; return r;
+}, { ALICE, BOB });
+ok(heard.quiet && heard.one.msgs.map(m => m.id).join() === 'h1,h2,h4' && heard.one.msgs[1].content === 'painted it today' && heard.one.sender === ALICE && !heard.one.digest, 'a picture sent just before her name comes with it: ' + heard.one.msgs.map(m => m.id));
+ok(/Bob \(message h5\): the red one is better/.test(heard.two) && /→ Alice \(message h6\)/.test(heard.two) && heard.none === 1, "and so does what others said; how far back is hers to set");
+
 // ---- typing holds it, edits land, deletions go
 const typing = await E(({ ALICE, BOB, ME }) => {
   const t = (at, e) => paceEvent('Vector', { chat_id: 'build', ...e }, T0 + at * 1000); const r = {};
@@ -107,6 +118,7 @@ ok(/#1 "Alice would like/.test(ask.note) && /#1 .*Alice would like/.test(ask.ope
 ok(ask.in[0] === '' && /the door code changed/.test(ask.in[1]) && !/done already|you know this/.test(ask.in.join()) && ask.in[2] === '' && ask.in.slice(3).every(Boolean), "what only went into an inbox is shown to her every day while it's open: " + ask.in.map(x => x.length));
 ok(/^Kept as question/.test(ask.later[0]) && ask.later[1] === 'one for later', "a question asked while they couldn't be reached goes out once they can");
 ok(await E(() => { cur.vec = { chat_id: 'build', is_group: true, sender: 'x' }; cur.vecScope = 'public'; const a = systemPrompt(); S.bridgeReach = 'rooms'; const b = systemPrompt(); S.bridgeReach = ''; delete cur.vec; delete cur.vecScope; return [a, b].every(t => /offer once, not as if it was said to you/.test(t) && /the decision is yours/.test(t) && /Don't tell the room that you're going to ask/.test(t) && /opened with web_fetch/.test(t)); }), 'every room she is in carries how she wants to take part');
+ok(await E(async (ALICE) => { const client = VEC.client; VEC.client = { request: async () => ({ content: [{ type: 'text', text: '{}' }] }) }; cur.vec = { chat_id: 'build', is_group: true, sender: ALICE }; cur.vecScope = 'public'; const t = await vectorTool({ action: 'react', message_id: 'm', emoji: '💎' }), p = systemPrompt(); delete cur.vec; delete cur.vecScope; VEC.client = client; return /^Reacted 💎, and they can see it\./.test(t) && /answer NO_REPLY/.test(t) && /Your answer is something you say to the people there/.test(p); }, ALICE), 'after a reaction she is told it has been seen, so she has no need to report it');
 
 // ---- the same on Discord
 const dc = await E(() => {

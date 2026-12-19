@@ -61,7 +61,7 @@ async function discordTool(a) {
       const r = await dcSend(w, String(a.text ?? a.content ?? ''), a.message_id || a.reply_to);
       return `Sent to ${w.user_id ? dcName(w.user_id) : (DC.chans[w.chat_id]?.label || 'the chat')} (message id ${r.id || '?'}).`;
     }
-    case 'react': { const w = dcWhere(a.to, sc, here); await dcCall('react', { ...w, message_id: String(a.message_id), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}.`; }
+    case 'react': { const w = dcWhere(a.to, sc, here); await dcCall('react', { ...w, message_id: String(a.message_id), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}, and they can see it. Whatever you write as your answer is posted to them too, so either say something to them or answer NO_REPLY: the reaction has already said it.`; }
     case 'typing': { const w = dcWhere(a.to, sc, here); await dcCall('send_typing', w); return 'typing…'; }
     case 'edit': { const w = dcWhere(a.to, sc, here); await dcCall('edit_message', { ...w, message_id: String(a.message_id), content: String(a.text ?? '').slice(0, 2000) }); return 'Edited.'; }
     case 'delete': { const w = dcWhere(a.to, sc, here); await dcCall('delete_message', { ...w, message_id: String(a.message_id) }); return 'Deleted.'; }
@@ -124,7 +124,7 @@ const DC_TOOL_DEFS = [
   { name: 'discord', description: 'Discord: you are a bot account there. Message people (DM by user id) and channels, reply, react, show typing, send or download files, read channels, look people up, list servers and channels, and (for admins) kick, ban, unban or leave servers. A plain answer in a Discord chat is already sent as a reply: use this tool for anything else, or to write somewhere other than the current chat. Messages never ping @everyone, @here or roles.',
     parameters: { type: 'object', properties: {
       action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'profile', 'guilds', 'channels', 'members', 'leave', 'kick', 'ban', 'unban', 'pace', 'files'] },
-      listen: { type: 'string', enum: ['named', 'digest', 'all'], description: 'pace: how this channel reaches you, yours to set' }, quiet: { type: 'number', description: 'pace: seconds of silence before you read it' }, max: { type: 'number', description: 'pace: the longest it waits, in seconds' }, named: { type: 'number', description: 'pace: seconds before what is for you reaches you' }, every: { type: 'number', description: 'pace: a digest\'s minutes' }, reset: { type: 'boolean' },
+      listen: { type: 'string', enum: ['named', 'digest', 'all'], description: 'pace: how this channel reaches you, yours to set' }, quiet: { type: 'number', description: 'pace: seconds of silence before you read it' }, max: { type: 'number', description: 'pace: the longest it waits, in seconds' }, named: { type: 'number', description: 'pace: seconds before what is for you reaches you' }, before: { type: 'number', description: 'pace: minutes of earlier conversation that come along when you are named' }, every: { type: 'number', description: 'pace: a digest\'s minutes' }, reset: { type: 'boolean' },
       to: { type: 'string', description: 'channel id, #channel-name, user id or user:ID (DM), "partner" ({{PARTNER_NAME}}) or "here"' },
       text: { type: 'string', description: 'send/reply/edit: the message (max 2000 characters per message, longer text is split)' },
       message_id: { type: 'string', description: 'reply/react/edit/delete/download: the message' },

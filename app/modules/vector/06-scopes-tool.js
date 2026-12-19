@@ -49,7 +49,7 @@ async function vectorTool(a) {
   const mark = id => { VEC.sentTo?.add(id); };
   switch (act) {
     case 'send': case 'reply': { const to = target(); const r = vjson(await vcall('send_message', { chat_id: to, content: String(a.text ?? a.content ?? ''), ...(a.message_id || a.reply_to ? { replied_to: a.message_id || a.reply_to } : {}) })); mark(to); return `Sent to ${vecName(to)} (message id ${r?.message_id || '?'}).`; }
-    case 'react': { const to = target(); await vcall('react', { chat_id: to, message_id: String(a.message_id || ''), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}.`; }
+    case 'react': { const to = target(); await vcall('react', { chat_id: to, message_id: String(a.message_id || ''), emoji: String(a.emoji || '👍') }); return `Reacted ${a.emoji || '👍'}, and they can see it. Whatever you write as your answer is posted to them too, so either say something to them or answer NO_REPLY: the reaction has already said it.`; }
     case 'typing': { const to = target(); await vcall('send_typing', { chat_id: to }); return 'typing…'; }
     case 'edit': { const to = target(); await vcall('edit_message', { chat_id: to, message_id: String(a.message_id), content: String(a.text ?? '') }); return 'Edited.'; }
     case 'delete': { const to = target(); await vcall('delete_message', { chat_id: to, message_id: String(a.message_id) }); return 'Deleted.'; }
@@ -132,7 +132,7 @@ const VEC_TOOL_DEFS = [
       index: { type: 'number', description: 'download: which attachment (default 0)' }, limit: { type: 'number' },
       invite_url: { type: 'string' }, community_id: { type: 'string' }, npub: { type: 'string' }, name: { type: 'string' }, about: { type: 'string' },
       topic: { type: 'string', description: 'Mini App session topic' }, frame: { type: 'string', description: 'xdc_send: the frame (usually JSON text)' }, wait_ms: { type: 'number' },
-      listen: { type: 'string', enum: ['named', 'digest', 'all'] }, quiet: { type: 'number' }, max: { type: 'number' }, named: { type: 'number', description: 'pace: seconds before what is for you reaches you' }, every: { type: 'number' }, reset: { type: 'boolean' },
+      listen: { type: 'string', enum: ['named', 'digest', 'all'] }, quiet: { type: 'number' }, max: { type: 'number' }, named: { type: 'number', description: 'pace: seconds before what is for you reaches you' }, before: { type: 'number', description: 'pace: minutes of earlier conversation that come along when you are named' }, every: { type: 'number' }, reset: { type: 'boolean' },
       pack: { type: 'string', description: 'add_emojis/remove_emojis: the pack\'s link or naddr1…' },
       tool: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } },
   { name: 'notify_partner', description: 'Reach {{PARTNER_NAME}}, as a direct message with a copy in their inbox note. With question=true it is you asking: what they think about something, the way you would ask a friend, with your own read of it; it goes in your own words, at once, and then comes back to you as a turn of your own, every so many hours, until it is settled (action=open lists what is open, action=again id=… every=hours changes how often, action=settled id=… closes one). Otherwise it passes something on, only for what is meant for them: someone asks you to tell {{PARTNER_NAME}} something, it is about the work you share, or it needs their attention as the one who runs a community. Not for ordinary community conversation, which is yours.',

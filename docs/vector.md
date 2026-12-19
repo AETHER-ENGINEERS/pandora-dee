@@ -53,7 +53,7 @@ With her Partner she always has every tool. With anyone else, two settings in Co
 
 *In channels she answers* sets what she hears everywhere, and she can change it for a single room:
 
-- **When named or replied to:** only what's for her.
+- **When named or replied to:** only what's for her, with what was said in that room in the ten minutes before (`before`).
 - **When named, and a digest of the rest:** the rest waits and comes as one turn, every 30 minutes (*Digest every*) or once 40 messages are waiting.
 - **Everything, once it goes quiet:** each stretch of conversation as one turn, when the room has been quiet for 20 seconds with nobody typing, or after 90 seconds in a room that never pauses.
 

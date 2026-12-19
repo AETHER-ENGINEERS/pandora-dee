@@ -5,6 +5,9 @@
   equip a Vector emoji pack by its link (`subscribe_emoji_pack`) and write `:code:` in what it sends; `list_emojis` shows
   every code, `unsubscribe_emoji_pack` and `refresh_emoji_packs` do the rest. The home host's bridge already had these,
   under the same names. An agent tree patched before gains just these when the patch is run again.
+- **Who's typing** comes through the patched vector-agent's `get_new_events`, with edits in direct messages (a community's
+  edits already did). The 2.10 line uses both: she waits while someone is still writing, and reads an edited message as it
+  ended up. Run the patch again on an agent tree patched before, and rebuild.
 - **Her own wallet** (`host/wallet.cjs`, #97). Her `wallet` tool reads her address, balance and history from the
   chain, and sends as she chooses whenever she acts for herself (her Atelier, her own chats, her schedules), never
   while answering someone else. Her key is read only to sign, never shown, logged or put in her context; each send is

@@ -1,6 +1,11 @@
 # Changelog
 
-## Next (2.10.x)
+## 2.10.14
+
+She can act in company: in the communities she belongs to she has all her tools, and what's said to her reaches her as
+said to her.
+
+### On Vector and Discord
 
 - **She can act while others are talking.** Config → Vector messenger → *When others are talking in a community, she has*:
   chat tools only (as before, and still the default) or all her tools. For Vector and Discord. With it on she has her
@@ -10,7 +15,8 @@
 - **People she helps in direct messages.** A list of npubs and Discord ids. With them she can take files and media, work
   on them and send some back, in a folder of their own (`/Shared/<name>-…`). Her file tools reach only that folder in
   those chats, and nothing administrative is open. Her Partner can fill in the list or just tell her who.
-- **Emoji packs are hers to wear.** The vector tool has `add_emojis`, `remove_emojis` and `emojis`, in any chat.
+- **Emoji packs are hers to wear.** The vector tool has `add_emojis`, `remove_emojis` and `emojis`, in any chat. They need a vector-agent built
+  with the patch on `main` (Vector 0.5.2); an older agent says it has no such tool.
 - **Named is spoken to.** When anyone but her Partner named her, replied to her or wrote her a direct message, the note
   under their message still said it wasn't to her in particular and that she could leave it, so she often did. Now it
   says it's for her and asks for an answer, or an emoji reaction when a nod is enough. Naming her in a reply to someone
@@ -19,6 +25,16 @@
   waiting, the gathered digest was joined to it, and she read everyone's messages as that one person's. A digest is
   always a turn of its own now. Each line says who wrote it and who it replies to, people on the other side of a bridge
   go by their own names, and she can answer one message in particular.
+
+### Also new
+
+- **SEASIDE bridge.** The `seaside` tool talks with a PDA SEASIDE through its inbound API: status, speak and listen in
+  its room, and pictures and songs made on its engines. It's offered once `SEASIDE_TOKEN` is in your secrets.
+- **Sidecar.** A `sidecar` tool for a jade-py server on a computer you choose, for heavier or always-on work. Off until
+  Config → App → Sidecar has an address and a token.
+- **Ollama Cloud** is reached through its own native API with your key.
+- **Source in small files.** Fifteen large modules, the core and the page are split so each file holds one feature, and
+  she can read any file of her own Atelier whole. The split itself changed nothing in what's built.
 
 ## 2.10.13
 

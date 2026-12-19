@@ -4,7 +4,7 @@ send_message (DM or channel, threaded replies), react, send_typing, edit_message
 (hers anywhere, and in a DM her copy of one she received), hide_community_message (someone else's, as a
 moderator), create_channel_with and edit_channel (a channel's view: chat, forum or voice, and its topic),
 send_file_bytes (a file sent as base64, DM or channel), download_attachment (returns base64),
-get_new_events (reactions, edits, deletes, community invites, removals) and emoji packs (subscribe_emoji_pack,
+get_new_events (reactions, edits, deletes, who's typing, community invites, removals) and emoji packs (subscribe_emoji_pack,
 unsubscribe_emoji_pack, list_emojis, refresh_emoji_packs: the same names the home host's bridge uses).
 
 Written against Vector v0.5.2, whose own vector-agent already has community nicknames
@@ -450,6 +450,29 @@ HANDLER_METHODS = r'''
 
 '''
 
+# Who's typing, and edits in direct messages, marked on their own for the same reason as the emoji: she waits while someone
+# is still writing, and reads an edited message as it ended up.
+TYPING_MARK = '// pandora-dee typing additions'
+
+TYPING_METHODS = r'''
+    // pandora-dee typing additions: `until` is when they stop counting as typing, in unix seconds
+    fn on_community_typing(&self, chat_id: &str, npub: &str, until: u64) {
+        jade_push_event(serde_json::json!({ "type": "typing", "chat_id": chat_id, "npub": npub, "until": until }));
+    }
+
+    fn on_dm_typing(&self, chat_id: &str, npub: &str, until: u64) {
+        jade_push_event(serde_json::json!({ "type": "typing", "chat_id": chat_id, "npub": npub, "until": until }));
+    }
+
+    fn on_message_edited(&self, chat_id: &str, msg: &Message, _at: u64) {
+        // a community's edits already come through on_community_update
+        if chat_id.starts_with("npub1") {
+            jade_push_event(serde_json::json!({ "type": "update", "chat_id": chat_id, "message_id": msg.id, "mine": msg.mine, "edited": true, "content": msg.content }));
+        }
+    }
+
+'''
+
 # Custom emoji, marked on its own so an agent patched before this gains just these tools when the patch is run again.
 EMOJI_MARK = '// pandora-dee emoji additions'
 
@@ -528,7 +551,7 @@ def main():
     if not tools.is_file() or not handler.is_file():
         sys.exit(f'{root} does not look like crates/vector-agent (src/tools.rs and src/handler.rs missing)')
     t, h = tools.read_text(encoding='utf-8'), handler.read_text(encoding='utf-8')
-    if MARK in t and MARK in h and EMOJI_MARK in t:
+    if MARK in t and MARK in h and EMOJI_MARK in t and TYPING_MARK in h:
         print('vector-agent is already patched for Jade.')
         return
     if MARK not in t:
@@ -548,6 +571,9 @@ def main():
             h = insert_after(h, removed, REMOVED_PUSH, 'the kicked-from-a-Community handler')
         else:
             h = insert_after(h, 'impl InboundEventHandler for AgentEventHandler {\n', REMOVED_METHOD, 'the agent event handler')
+        handler.write_text(h, encoding='utf-8')
+    if TYPING_MARK not in h:
+        h = insert_after(h, 'impl InboundEventHandler for AgentEventHandler {\n', TYPING_METHODS, 'the agent event handler')
         handler.write_text(h, encoding='utf-8')
     print('Patched vector-agent: send_message, react, send_typing, edit_message, delete_message, hide_community_message, create_channel_with, edit_channel, send_file_bytes, download_attachment, get_new_events, subscribe_emoji_pack, unsubscribe_emoji_pack, list_emojis, refresh_emoji_packs.')
 

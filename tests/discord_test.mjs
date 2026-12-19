@@ -19,6 +19,9 @@ const procs = [];
 const spawnPy = (args, env) => { const p = py(args, env); p.err = ''; p.stderr.on('data', d => p.err += d); procs.push(p); return p; };
 process.on('exit', () => { for (const p of procs) try { p.kill(); } catch {} });
 const vbridge = spawnPy(`pandora-vector/pandora_vector_bridge.py --agent "python3 ${cwd}/pandora-vector/test/fake_vector_agent.py" --port ${VBP} --host 127.0.0.1`, { JADE_VECTOR_HOME: VHOME, FAKE_CONTROL_PORT: String(VCP) });
+// the archive remembers a character from before this start (and one whose name is no role here)
+fs.mkdirSync(`${DHOME}/archive/70000000000000700`, { recursive: true });
+fs.writeFileSync(`${DHOME}/archive/70000000000000700/80000000000000801.jsonl`, ['Babalon', 'Nobody Special'].map((n, i) => JSON.stringify({ ev: 'create', src: 'live', seen: 1, id: String(1400000000000000000n + BigInt(i)), channel_id: '80000000000000801', guild_id: '70000000000000700', author: { id: '10000000000000888', name: n, username: n, bot: true }, created: '2026-01-01T00:00:00+00:00', edited: null, type: 'default', content: 'before', text: 'before', reply_to: null, pinned: false, attachments: [], embeds: [], stickers: [], reactions: [], mentions: [], webhook_id: '10000000000000888' })).join('\n') + '\n');
 const fake = spawnPy(`pandora-discord/test/fake_discord.py --port ${FDP} --reject-content-once`, {});
 await new Promise(r => setTimeout(r, 1200));
 const dbridge = spawnPy(`pandora-discord/pandora_discord_bridge.py --port ${DBP} --host 127.0.0.1 --bot-token-file ${cwd}/jdbot-dc.txt --archive`, { JADE_DISCORD_HOME: DHOME, JADE_DISCORD_TEST_API: `http://127.0.0.1:${FDP}/api/v10` });
@@ -66,6 +69,7 @@ await ctx.route('**/*', async route => {
     let step = { content: 'ok' };
     if (/set off the dice/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!roll 2d6' }) : { content: 'NO_REPLY' };
     else if (/ask babalon/.test(u)) step = k === 0 ? T('discord', { action: 'apps' }) : k === 1 ? T('discord', { action: 'send', to: 'here', text: '@Babalon what do you see? @DiceBot too, and <@&70000000000000773>' }) : { content: 'NO_REPLY' };
+    else if (/ask douglas/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '@Douglas Adams and @Readers, any towel?' }) : { content: 'NO_REPLY' };
     else if (/through your webhook/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!babalon hello', as: 'webhook' }) : { content: 'NO_REPLY' };
     else if (/webhook in offtopic/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: C_OFF, text: '!x', as: 'webhook' }) : { content: 'NO_REPLY' };
     else if (/tell the readers/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: `<@&70000000000000773> <@${ALICE}> <@&${G1}> new book`, ping: true }) : { content: 'NO_REPLY' };
@@ -249,6 +253,8 @@ const DICE = { id: '10000000000000777', username: 'DiceBot' }, HOOK = '100000000
 const same = (a, b) => Object.keys({ ...a, ...b }).every(k => JSON.stringify(a?.[k]) === JSON.stringify(b[k]));
 const apps = async o => { const n = calls.length; await inject({ channel_id: C_GEN, bot: true, ...o }); await settle(); return calls.slice(n); };
 const ask = async text => { await fd('/_reset', {}); await inject({ channel_id: C_GEN, author: OWNER, content: `<@${BOT}> ${text}`, mention_bot: true }); await settle(); return sent(); };
+const known = await page.evaluate(() => appsList('70000000000000700'));
+ok(/Babalon \(character\): write @Babalon/.test(known) && !/Nobody Special/.test(known) && JSON.parse(fs.readFileSync(DHOME + '/characters.json', 'utf8'))['70000000000000700'].Babalon === HOOK, 'a character who spoke before the bridge started can be called at once: ' + known.slice(0, 160));
 ok((await apps({ author: DICE, content: 'Daily tip: roll with it.' })).length === 0, 'an app talking to the room is background where only her name wakes her');
 let a1 = await ask('set off the dice');
 ok(a1.some(x => x.content === '!roll 2d6'), 'a command goes out as a message of its own');
@@ -263,6 +269,11 @@ const list = await page.evaluate(() => appsList('70000000000000700'));
 ok(/Babalon \(character\): write @Babalon/.test(list) && /DiceBot \(bot\)/.test(list) && /LUCIDForge \(character\): seen speaking here, with no role/.test(list) && /Readers <@&70000000000000773>/.test(list), 'she can look up who is there and how to call them: ' + list.slice(0, 300));
 a1 = await apps({ author: BAB, webhook_id: HOOK, content: 'I see a tower.' });
 ok(a1.length && /Babalon/.test(a1[0].u) && await page.evaluate(h => DC.names[h + '/Babalon'] === 'Babalon (an app)' && DC.names[h + '/LUCIDForge'] === 'LUCIDForge (an app)', HOOK), 'a character answers her, and two on one webhook keep their own names');
+// no archive, and nothing said since the bridge started: the channel's recent messages tell who is a character
+await fd('/_seed', { channel_id: C_GEN, bot: true, author: { id: HOOK, username: 'Douglas Adams' }, webhook_id: HOOK, content: 'Mostly harmless.' });
+a1 = await ask('ask douglas'); const dg = a1.find(x => /any towel/.test(x.content || ''));
+ok(dg && dg.content === '<@&70000000000000774> and @Readers, any towel?' && same(dg.allowed_mentions, { parse: [], roles: ['70000000000000774'], replied_user: false }), 'a name tag works for a character who spoke a while ago, and a plain role stays text: ' + JSON.stringify(dg));
+await page.evaluate(() => APPS.called.clear());
 // an answer that fills in later
 await page.evaluate(c => APPS.called.set(c, Date.now()), C_GEN); const nb = calls.length;
 const blank = await inject({ channel_id: C_GEN, bot: true, author: DICE, content: '', type: 20 }); await page.waitForTimeout(1500); const before = calls.length;

@@ -187,7 +187,7 @@ For general connection and model problems, see [Troubleshooting](troubleshooting
 
 **Other apps and AI characters.** She hears other bots and characters (AICord's speak through a webhook) in the channels she takes part in, marked as apps. *Config → Discord → Other apps and AI characters* has three settings: she hears them and answers when she likes, only what they answer to her, or off.
 
-- **Calling one:** `@Name`. A bot is called by its account, a character by the role that has its name. `discord action=apps` lists both.
+- **Calling one:** `@Name`. A bot is called by its account, a character by the role that has its name. `discord action=apps` lists both. The bridge remembers the characters it has heard. For a name it doesn't know yet it looks through the channel's last 100 messages, and through the archive if that's on.
 - **Commands:** `!roll 2d6` goes out as a message of its own, and the answer comes to her for the next five minutes, in any channel she can see. Slash commands of other apps can only be used by people: Discord doesn't let one app run another's.
 - **Apps that ignore bots:** `as=webhook` posts under her name through a webhook of hers. The bot's role needs **Manage Webhooks**.
 - **Loops:** the same words from the same app a third time, with no person in between, stay background. After six turns with only apps she's told so, and decides.

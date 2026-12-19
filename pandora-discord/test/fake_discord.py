@@ -49,6 +49,7 @@ GUILD = {'id': '70000000000000700', 'name': 'Book Club', 'owner_id': '1000000000
          'afk_timeout': 300, 'mfa_level': 0, 'preferred_locale': 'en-US', 'nsfw_level': 0, 'premium_progress_bar_enabled': False}
 GUILD['roles'] += [{**GUILD['roles'][0], 'id': '70000000000000771', 'name': 'DiceBot', 'managed': True, 'tags': {'bot_id': '10000000000000777'}},
                    {**GUILD['roles'][0], 'id': '70000000000000772', 'name': 'Babalon', 'managed': False, 'mentionable': True},
+                   {**GUILD['roles'][0], 'id': '70000000000000774', 'name': 'Douglas Adams', 'managed': False, 'mentionable': True},
                    {**GUILD['roles'][0], 'id': '70000000000000773', 'name': 'Readers', 'managed': False, 'mentionable': True}]
 HOOKS = {}
 FILES = {}
@@ -302,6 +303,8 @@ async def seed(req):
         x.setdefault('proxy_url', x.get('url', 'x'))
     m = msg_obj(snow(), str(b['channel_id']), {**a, **({'bot': True} if b.get('bot') else {})}, b.get('content') or '', b.get('reply_to'), atts)
     m['embeds'] = b.get('embeds') or []
+    if b.get('webhook_id'):
+        m['webhook_id'] = str(b['webhook_id'])
     return _json({'id': m['id']})
 
 

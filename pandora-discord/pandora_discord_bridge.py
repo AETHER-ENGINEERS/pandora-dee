@@ -323,6 +323,24 @@ class Archive:
         self._save_state(st)
 
     # --- reading back
+    def characters(self, wanted):
+        """Who has spoken through a webhook, for the names asked about: {guild_id: {casefolded names}} -> {guild_id: {name: webhook id}}."""
+        out = {}
+        for gid, names in wanted.items():
+            for f in sorted((self.root / gid).glob('*.jsonl')) if names else ():
+                with open(f, encoding='utf-8', errors='replace') as lines:
+                    for line in lines:
+                        if '"webhook_id"' not in line:
+                            continue
+                        try:
+                            e = json.loads(line)
+                        except ValueError:
+                            continue
+                        name = (e.get('author') or {}).get('username') or ''
+                        if e.get('webhook_id') and name.casefold() in names:
+                            out.setdefault(gid, {})[name] = str(e['webhook_id'])
+        return out
+
     def iter_messages(self, scope=None):
         """Every kept message, folded: edits applied, deletions removed. Yields (scope, record)."""
         for d in sorted(p for p in self.root.iterdir() if p.is_dir()):
@@ -484,7 +502,12 @@ class Bridge:
         self.app_queue = collections.deque(maxlen=queue_max)
         self.app_ids = collections.deque(maxlen=1000)   # recent messages from apps
         self.app_blank = collections.deque(maxlen=200)  # apps that are still thinking: they fill the message in later
-        self.characters = {}                            # server id -> {name: webhook id}, as they're seen speaking
+        self.characters_file = HOME / 'characters.json'
+        try:                                            # server id -> {name: webhook id}: who has spoken, kept for the next start
+            self.characters = {str(g): dict(x) for g, x in json.loads(self.characters_file.read_text(encoding='utf-8')).items()}
+        except Exception:
+            self.characters = {}
+        self.recalled = False                           # the archive is asked once, when she first comes online
         self.hooks = {}                                 # channel id -> her own webhook there
         self.hooks_file = HOME / 'webhooks.json'        # ids only, so she still knows her own words after a restart
         try:
@@ -524,6 +547,9 @@ class Bridge:
                 bridge.ready.set()
                 log(f'online as {self.user} ({self.user.id}) in {len(self.guilds)} server(s)')
                 if bridge.archive:
+                    if not bridge.recalled:
+                        bridge.recalled = True
+                        bridge.recall_task = asyncio.create_task(bridge.recall())
                     for g in self.guilds:
                         for ch in list(g.channels) + list(getattr(g, 'threads', [])):
                             try:
@@ -637,7 +663,7 @@ class Bridge:
             return
         if app:
             if m.webhook_id and m.guild is not None:
-                self.characters.setdefault(str(m.guild.id), {})[m.author.name] = str(m.webhook_id)
+                self.know(m.guild.id, {m.author.name: str(m.webhook_id)})
             if not (m.content or m.embeds or m.attachments):
                 self.app_blank.append(str(m.id))
                 return
@@ -659,6 +685,25 @@ class Bridge:
         }
         with self.lock:
             (self.app_queue if app else self.queue).append(item)
+
+    def know(self, guild_id, names):
+        have = self.characters.setdefault(str(guild_id), {})
+        if any(have.get(n) != h for n, h in names.items()):
+            have.update(names)
+            try:
+                self.characters_file.write_text(json.dumps(self.characters, ensure_ascii=False), encoding='utf-8')
+            except OSError as e:
+                log(f'characters.json: {e}')
+
+    async def recall(self):
+        """Characters the archive has heard: each name that is also a role here, so @Name calls it without it speaking first."""
+        wanted = {str(g.id): {r.name.casefold() for r in g.roles if not r.managed and not r.is_default()} for g in self.client.guilds}
+        try:
+            found = await asyncio.get_running_loop().run_in_executor(None, self.archive.characters, wanted)
+            for g, names in found.items():
+                self.know(g, {n: h for n, h in names.items() if h not in self.own_hooks})
+        except Exception as e:
+            log(f'characters from the archive: {type(e).__name__}: {e}')
 
     def mine(self, m):
         return bool(self.user and m.author.id == self.user.id) or str(m.webhook_id or '') in self.own_hooks
@@ -778,6 +823,17 @@ class Bridge:
         """Naming an app calls it: @Name becomes its real mention, and mentions of apps go through. People and other roles are
         only notified with ping; @everyone and @here never are. Returns the text, what may ping, and whether an app was called."""
         d, g = self.discord, getattr(ch, 'guild', None)
+        if g is not None:   # a role's name that isn't a known character yet: has one by that name spoken here lately?
+            have = {n.casefold() for n in self.characters.get(str(g.id), {})}
+            new = {r.name.casefold() for r in g.roles if not r.managed and not r.is_default() and r.name.casefold() not in have
+                   and re.search(r'(?<![\w<@])@' + re.escape(r.name) + r'(?!\w)', content, re.I)}
+            if new:
+                try:
+                    async for m in ch.history(limit=100):
+                        if m.webhook_id and not self.mine(m) and m.author.name.casefold() in new:
+                            self.know(g.id, {m.author.name: str(m.webhook_id)})
+                except Exception as e:
+                    log(f'looking for a character: {type(e).__name__}: {e}')
         apps = self._apps(g)
         for x in sorted((x for x in apps if x.get('call')), key=lambda x: -len(x['name'])):
             content = re.sub(r'(?<![\w<@])@' + re.escape(x['name']) + r'(?!\w)', lambda _, c=x['call']: c, content, flags=re.I)

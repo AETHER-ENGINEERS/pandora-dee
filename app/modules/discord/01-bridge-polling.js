@@ -92,8 +92,8 @@ function dcAddressee(m, group) {
   const mentions = me ? [] : [...new Set([...String(m.content || '').matchAll(/<@!?(\d+)>/g)].map(x => x[1]).filter(id => id !== mine))].map(dcName);
   return { me: me || named, line: bridgeForLine({ me, named, replyTo, mentions }) };
 }
+/** Is it for her: a mention, a reply to her, or one of her names? */
 function dcTriggered(m) {
-  if (S.dcTrigger === 'all') return true;
   const me = DC.user?.id;
   if (m.mentions_me || (me && m.reply_to?.author_id === me)) return true;
   const words = dcList(S.dcWords || 'pandora').map(w => w.toLowerCase()); const t = String(m.text || m.content || '').toLowerCase();
@@ -110,6 +110,8 @@ async function dcPoll() {
     const raw = await dcCall('get_new_messages');
     const msgs = /^\s*\[/.test(raw) ? dcJson(raw, []) : [];
     for (const m of blGate('discord', msgs)) dcIncoming(m);
+    if (DC.events !== false) { const ev = await dcCall('get_new_events').catch(e => { if (/unknown tool|no such tool|not found/i.test(e.message)) DC.events = false; return '[]'; }); for (const e of dcJson(ev, []) || []) paceEvent('Discord', e); }   // an older bridge has no events
+    paceTick(); asksTick();
     if (DC.error) { DC.error = ''; renderDcSettings(); }
     if (!DC.connected) { DC.connected = true; renderDcSettings(); }
   } catch (e) {
@@ -121,6 +123,7 @@ async function dcPoll() {
 function dcIncoming(m) {
   if (!m?.author || m.author.id === DC.user?.id) return;   // the bridge never queues bots; this is a second guard (no loops)
   const sender = String(m.author.id); const role = dcRole(sender);
+  if (role === 'owner' && !m.is_group) ls.set('dcPartnerChat', String(m.chat_id));
   DC.names[sender] = m.author.name || m.author.username || DC.names[sender];
   const isGroup = !!m.is_group;
   if (isGroup && m.guild_id) {
@@ -129,20 +132,20 @@ function dcIncoming(m) {
   }
   DC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || m.text || '').slice(0, 200) }); if (DC.log.length > 200) DC.log.shift();
   if (isGroup) { const me = blEntryFor(m.guild_id); if (me) { if (blMirrorState(me, m.guild_id).active) { mirrorExpect(m); return; } if (!blPairedFor(m.guild_id)) mirrorLearnNote(m); } }   // an active mirror: heard on Vector instead, whoever wrote it; a waiting one: heard here as usual
-  let answer = false, why = '';
+  let answer = false, why = '', direct = !isGroup;
   if (!isGroup) {
     const pol = S.dcDm || 'anyone';
     answer = pol === 'anyone' || role === 'owner' || (pol === 'known' && role === 'admin');
     if (!answer) why = 'DM policy';
-  } else answer = (role === 'owner' || dcChannelAllowed(m.chat_id, m.guild_id)) && dcTriggered(m);
+  } else { const inRoom = role === 'owner' || dcChannelAllowed(m.chat_id, m.guild_id); direct = inRoom && dcTriggered(m); answer = direct || (inRoom && paceOf('Discord', m.chat_id, true).listen !== 'mention'); if (inRoom && !answer) paceHear('Discord', { chat_id: m.chat_id, sender, role, msgs: [m] }); }
   if (!answer) {
     if (why && S.dcInboxUnanswered !== false) dcInboxAdd({ from: sender, chat: m.chat_id, text: m.text || (m.attachments?.length ? '[file]' : ''), note: 'not answered: DM policy' });
     return;
   }
-  dcEnqueue({ kind: 'msg', chat_id: m.chat_id, guild_id: m.guild_id || '', is_group: isGroup, sender, role, msgs: [m] });
+  paceAdd('Discord', { chat_id: m.chat_id, guild_id: m.guild_id || '', is_group: isGroup, sender, role, msgs: [m] }, direct);
 }
 function dcEnqueue(item) {
   const last = DC.q.at(-1);
-  if (last && last.chat_id === item.chat_id && last.sender === item.sender) last.msgs.push(...item.msgs); else DC.q.push(item);
+  if (last && last.chat_id === item.chat_id && last.sender === item.sender && last.kind === item.kind && !last.digest && !item.digest) last.msgs.push(...item.msgs); else DC.q.push(item);
   dcPump();
 }

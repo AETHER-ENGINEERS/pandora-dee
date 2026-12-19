@@ -105,7 +105,7 @@ ok(/hello 0/.test(ld), 'a chat of only relayed copies is not held back by the si
 // ---- a mirrored server: ignored on Discord, heard on Vector ----
 const mr = await E(() => {
   DC.busy = true; ls.set('dcSess:cg1', null); DC.q.length = 0; DC.guilds['g1'] = { name: 'Book Club' }; DC.guilds['g2'] = { name: 'Other' }; DC.chans['c1'] = { guild_id: 'g1', label: '#general · Club', name: 'general' };
-  S.dcOwner = '42'; S.dcDm = 'anyone'; S.dcChannels = 'g1, g2'; S.dcTrigger = 'mention';
+  S.dcOwner = '42'; S.dcDm = 'anyone'; S.dcChannels = 'g1, g2'; S.dcTrigger = 'mention'; S.bridgePace = { '*': { quiet: 0, max: 0, before: 0 } };
   S.vecOn = true; VEC.connected = true; VEC.communities = [{ community_id: 'cm1', name: 'My Community' }]; S.vecChannels = 'cm1';
   const G = (id, guild, who, text) => ({ id, chat_id: 'c' + guild, guild_id: guild, is_group: true, author: { id: who, name: 'P' + who }, text, mentions_me: true, channel: 'general' });
   delete S.dcMirrored; dcIncoming(G('a0', 'g1', '7', 'hello there'));
@@ -215,7 +215,7 @@ await E(() => { delete S.dcMirrored; ls.set('blPairs', {}); });
 // ---- the mirror switches itself on only when she can hear the community on Vector ----
 const st = await E(() => {
   const T0 = Date.UTC(2026, 11, 1, 12); const out = {};
-  DC.busy = true; DC.q.length = 0; DC.guilds['g1'] = { name: 'Book Club' }; S.dcOwner = '42'; S.dcDm = 'anyone'; S.dcChannels = 'g1'; S.dcTrigger = 'mention'; ls.set('blPairs', {});
+  DC.busy = true; DC.q.length = 0; DC.guilds['g1'] = { name: 'Book Club' }; S.dcOwner = '42'; S.dcDm = 'anyone'; S.dcChannels = 'g1'; S.dcTrigger = 'mention'; S.bridgePace = { '*': { quiet: 0, max: 0, before: 0 } }; ls.set('blPairs', {});
   const G = (id, who, text) => ({ id, chat_id: 'cg1', guild_id: 'g1', is_group: true, author: { id: who, name: 'P' + who }, text, mentions_me: true, channel: 'general' });
   const txt = (e) => blMirrorState(e, 'g1').text;
   const e1 = () => blPairList()[0];

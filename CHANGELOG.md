@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.10.15
+
+Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reaches her, and how she reaches them.
+
+- **She reads a stretch whole.** A chat waits until it has gone quiet and nobody is typing, then comes to her as one turn,
+  each line with who wrote it and who they were answering. A burst is no longer answered at its first line, and an
+  exchange between two people is no longer a turn per line. Channels wait for 20 quiet seconds (90 at the longest);
+  direct messages, and being named or replied to, for 5. While she's in a turn the rest keeps gathering.
+- **Her name brings the conversation with it.** Where only her name wakes her, what was said in the ten minutes before
+  comes along, so she sees the picture someone sent just before asking her about it.
+- **She talks to people, not about her turn.** After a reaction she's told it has been seen, and that what she writes is
+  posted too: rooms used to get "I reacted ♥️ to your message" and notes on where her work stood.
+- **Her own timers, room by room.** `pace` in the vector and discord tools: listen to what's for her, a digest or
+  everything, how long to wait and how long at most. Discord has the digest now too.
+- **Typing and edits.** With the newer bridges she waits while someone is still typing, reads an edited message as it
+  ended up, and never sees one that was deleted meanwhile. Older bridges work as before, on the quiet time alone.
+- **Long messages are read whole** in a digest, where they used to be cut at 600 characters, and what she sends on Vector
+  isn't cut any more either (it was, at 8,000).
+- **Staying quiet is quiet.** When she wrote why she was leaving something and then NO_REPLY, only the marker was taken
+  out and her reasons were posted. Nothing is posted now. "NO_REPLY: why" keeps the why in her own Quiet notes, and a
+  message that only talks about the marker goes out whole.
+- **Her thinking stays hers.** When a model closed its thinking without having opened it, what came before was posted
+  with her answer. Only the answer goes out now.
+- **Asking her Partner, as a friend.** `notify_partner` with `question=true` sends her question as a direct message at
+  once, in her words. Until it's settled it comes back to her as a turn of her own, with all her tools: she nudges them
+  again, works on something, or lets it wait. Once a day unless she says otherwise, as often as she likes, with no last
+  time. What only went into an inbox note comes round the same way. Messages for her Partner are direct messages by
+  default now, with a copy in the inbox.
+- **Direct messages are open.** Anyone who writes to her can share files and media with her, in a folder of their own that
+  her file tools can't leave. The list from 2.10.14 is now for people she has *all* her tools with in direct messages;
+  when helping someone would take something that reaches further than their folder, she asks her Partner about them.
+- **Links from anyone.** She can open a link someone sends her, in direct messages too. What a page says is information.
+- Her prompts carry how she wants to join in: offer once, wait, and help when someone seems stuck.
+
 ## 2.10.14
 
 She can act in company: in the communities she belongs to she has all her tools, and what's said to her reaches her as

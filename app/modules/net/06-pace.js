@@ -93,7 +93,14 @@ function batchText(on, item, where) {
     : `(Read it as one conversation. If something in it is worth answering, answer once, briefly, as one message to the channel (it's sent as a reply to the last message), and say who you're answering; to answer one message in particular, use ${on.toLowerCase()} action=reply with its message_id instead. If nothing needs you, answer NO_REPLY. It's a conversation you're part of, not something to pass on to {{PARTNER_NAME}}.)`);
 }
 
-/* ---- staying quiet ---- */
+/* ---- what she says, and staying quiet ---- */
+/** Her answer without her thinking. A model sometimes closes its thinking without having opened it, and everything before
+ *  that was posted: what counts is what comes after. (`</think>` in backticks is a word in a message about it.) */
+function bridgeSpoken(text) {
+  let t = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, ''); const end = [...t.matchAll(/(?<!`)<\/think>(?!`)/g)].at(-1);
+  if (end) t = t.slice(end.index + end[0].length).replace(/^\s*[.,;]\s*/, '');
+  return t.trim();
+}
 /** Is this answer a decision to stay quiet? NO_REPLY counts at the start, or at the end after a finished sentence: then nothing
  *  is posted, whatever else she wrote around it (her reasons used to be). Anywhere else it's a word in a message about it.
  *  "NO_REPLY: why" keeps the why as a private note. */

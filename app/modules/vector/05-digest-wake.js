@@ -116,7 +116,7 @@ async function vecWake(item) {
     const fresh = sess.messages.slice(before);
     const err = fresh.find(m => m._error);
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
-    let text = last ? String(last.content).replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
+    let text = last ? bridgeSpoken(last.content) : '';
     const hush = bridgeQuiet(text); if (hush.quiet) quietNote(VEC.chans[item.chat_id]?.label || `DM with ${vecName(item.chat_id)}`, hush.note);
     if ((item.kind === 'msg' || item.kind === 'own') && text && !hush.quiet && !VEC.sentTo.has(item.chat_id)) {
       await vcall('send_message', { chat_id: item.chat_id, content: text, ...(item.msgs ? { replied_to: item.named || item.msgs.at(-1).id } : {}) }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));

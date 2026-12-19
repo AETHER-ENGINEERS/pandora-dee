@@ -8,7 +8,7 @@ function dcFilterTools(list) {
   if (sc) out = out.filter(t => DC_SCOPE_TOOLS[sc].has(t.function.name));
   return typeof curiosityFilterTools === 'function' ? curiosityFilterTools(out) : out;   // the last filter on the tool list: a curiosity wake-up gets only the tools {{PARTNER_NAME}} allowed
 }
-function dcGuard(name) { const sc = dcScope(); if (sc && !DC_SCOPE_TOOLS[sc].has(name)) throw new Error(`${name} is not available in this Discord chat (only {{PARTNER_NAME}} can use it here).`); }
+function dcGuard(name) { const sc = dcScope(); if (sc && !DC_SCOPE_TOOLS[sc].has(name)) throw new Error(`${name} is not available in this Discord chat${sc === 'friend' ? ': it reaches further than their folder, so ask {{PARTNER_NAME}} about this person first (notify_partner question=true)' : ' (Config → Vector messenger → When others are talking)'}.`); }
 function dcScopedPrompt() {
   const sc = dcScope(); const st = steering(); const v = cur.dc || {};
   const who = dcName(v.sender);
@@ -66,7 +66,7 @@ async function discordTool(a) {
     case 'edit': { const w = dcWhere(a.to, sc, here); await dcCall('edit_message', { ...w, message_id: String(a.message_id), content: String(a.text ?? '').slice(0, 2000) }); return 'Edited.'; }
     case 'delete': { const w = dcWhere(a.to, sc, here); await dcCall('delete_message', { ...w, message_id: String(a.message_id) }); return 'Deleted.'; }
     case 'pace': { const w = dcWhere(a.to, sc, here); const id = w.chat_id || (w.user_id === String(cur?.dc?.sender || '') && !cur?.dc?.is_group ? here : ''); if (!id) throw new Error('say which channel (to), or "here"'); const g = id === here ? !!cur?.dc?.is_group : !!DC.chans[id]; return paceTool('Discord', id, g, DC.chans[id]?.label || 'this chat', a); }
-    case 'files': { if (!friend) throw new Error('files is for direct messages with someone approved to share them'); return friendFiles(friend); }
+    case 'files': { if (!friend) throw new Error('files is for direct messages'); return friendFiles(friend); }
     case 'send_file': {
       const w = dcWhere(a.to, sc, here); const p = friend ? friendPath(friend, a.path) : vfs.norm(String(a.path || ''), '/'); if (!vfs.isFile(p)) throw new Error(`${p} is not a file in the vault`);
       const bytes = vfs.readBytes(p); if (bytes.length > 8 * 1048576) throw new Error('files over 8 MB are not sent (Discord bots without boosts cap there)');

@@ -1,6 +1,6 @@
 # Vector messenger integration
 
-**Pandora Dee 2.10.14** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.15** · [Documentation index](README-docs.md)
 
 Pandora's model and permissions remain in the app. A separate always-on computer runs a Python HTTP bridge and Vector's patched `vector-agent`, which maintains the messenger identity and receives events. The bridge does not independently run Pandora's brain.
 
@@ -46,9 +46,8 @@ On a phone, the bridge URL is the computer's LAN/VPN address, not `localhost`. F
 With her Partner she always has every tool. With anyone else, two settings in Config → Vector messenger decide, for Discord too:
 
 - **When others are talking in a community, she has:** *chat tools only* (the default: messages, reactions, Mini Apps, web search, letters and notify_partner) or *all her tools*. With all her tools she can read and write in the Atelier, run code, message other chats and use every Vector action, including moderation where she has the rights. She's told who is talking, that she needs no approval, and to keep your private life and any keys out of the channel. That part is her judgment: turn it on for communities you trust. Keys and home addresses are always removed from what she posts. The same applies in direct messages from your listed admins.
-- **People she can share files with in direct messages:** npubs or Discord user ids, one per line. With them she can save what they send, work on it and send files back, in `/Shared/<name>-<end of their id>`. In those chats `read`, `write`, `edit`, `download` and `send_file` reach only that folder, and there's no shell, no other chats and nothing administrative. You can also tell her: "let Alice share files with you". Nobody can have themselves added by asking her in a channel.
-
-Everyone else who writes to her directly gets ordinary chat.
+- **Direct messages** are open to anyone. Whoever writes to her can share files and media: she saves what they send, works on it and sends files back, in `/Shared/<name>-<end of their id>`. In those chats `read`, `write`, `edit`, `download` and `send_file` reach only that folder, so nothing in a message, a file or a link can get at the rest of your Atelier.
+- **People she has all her tools with in direct messages:** npubs or Discord user ids, one per line, for what reaches further: running code, the Atelier's own notes and files, other chats. When helping someone would need that, she asks you what you think. You can fill in the list or tell her. Nobody can have themselves added by asking her.
 
 ## How a channel reaches her
 

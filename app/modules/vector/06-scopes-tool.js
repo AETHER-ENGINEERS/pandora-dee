@@ -8,7 +8,7 @@ function vecFilterTools(list) {
   if (sc) out = out.filter(t => VEC_SCOPE_TOOLS[sc].has(t.function.name));
   return out;
 }
-function vecGuard(name) { const sc = vecScope(); if (sc && !VEC_SCOPE_TOOLS[sc].has(name)) throw new Error(`${name} is not available in this Vector chat (only {{PARTNER_NAME}} can use it here).`); }
+function vecGuard(name) { const sc = vecScope(); if (sc && !VEC_SCOPE_TOOLS[sc].has(name)) throw new Error(`${name} is not available in this Vector chat${sc === 'friend' ? ': it reaches further than their folder, so ask {{PARTNER_NAME}} about this person first (notify_partner question=true)' : ' (Config → Vector messenger → When others are talking)'}.`); }
 function vecScopedPrompt() {
   const sc = vecScope(); const st = steering(); const v = cur.vec || {};
   const who = vecName(v.sender);
@@ -111,7 +111,7 @@ async function vectorTool(a) {
     case 'xdc_read': { const t = String(a.topic); return (await vcall('xdc_read', { topic: t, wait_ms: Math.min(+a.wait_ms || 0, 20000) }, { timeoutMs: 60000 })) || '[]'; }
     case 'xdc_send': { const t = String(a.topic); if (sc && sc !== 'admin' && VEC.xdc[t]?.chat_id !== here) throw new Error('not a session in this chat'); return await vcall('xdc_send', { topic: t, text: typeof a.frame === 'object' ? JSON.stringify(a.frame) : String(a.frame ?? a.text ?? '') }); }
     case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; return await vcall('xdc_leave', { topic: t }); }
-    case 'files': { if (!friend) throw new Error('files is for direct messages with someone approved to share them'); return friendFiles(friend); }
+    case 'files': { if (!friend) throw new Error('files is for direct messages'); return friendFiles(friend); }
     case 'approve_dm': case 'unapprove_dm': return friendApprove(/^\d{15,}$/.test(String(a.to || a.npub || '').trim()) ? String(a.to || a.npub).trim() : vecTarget(a.to || a.npub), act === 'approve_dm');
     case 'pace': { const to = target(); return paceTool('Vector', to, !vecIsDm(to), vecName(to), a); }
     // her own emoji packs: hers to wear anywhere, whoever is talking
@@ -122,7 +122,7 @@ async function vectorTool(a) {
   }
 }
 const VEC_TOOL_DEFS = [
-  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PARTNER_NAME}}), or "here" (the Vector chat you are answering). Your custom emojis: add_emojis with a pack\'s link, emojis lists the codes, then write :code: in a message. pace is how a chat reaches you, yours to set: listen (named, digest or all), quiet (seconds of silence before you read it), max (the longest it waits), named (how soon what is for you reaches you), every (a digest\'s minutes), reset; without them it tells you how it is now. approve_dm lets someone (to) share files and media with you in direct messages, and unapprove_dm ends it: with {{PARTNER_NAME}}, or in your own Atelier. raw calls any other vector-agent tool by name.',
+  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PARTNER_NAME}}), or "here" (the Vector chat you are answering). Your custom emojis: add_emojis with a pack\'s link, emojis lists the codes, then write :code: in a message. pace is how a chat reaches you, yours to set: listen (named, digest or all), quiet (seconds of silence before you read it), max (the longest it waits), named (how soon what is for you reaches you), every (a digest\'s minutes), reset; without them it tells you how it is now. approve_dm means you have all your tools in direct messages with someone (to), and unapprove_dm ends it: with {{PARTNER_NAME}}, or in your own Atelier. raw calls any other vector-agent tool by name.',
     parameters: { type: 'object', properties: {
       action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'pace', 'files', 'approve_dm', 'unapprove_dm', 'emojis', 'add_emojis', 'remove_emojis', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'raw'] },
       to: { type: 'string', description: 'npub, channel id, name, "partner" ({{PARTNER_NAME}}) or "here"' },

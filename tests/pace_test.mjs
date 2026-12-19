@@ -71,6 +71,9 @@ ok(/digest of the rest every 60 minutes/.test(pace.news) && pace.digest && pace.
 ok(pace.any === '3000,90000,true,true', 'any number she picks is the number, also for how soon her name reaches her: ' + pace.any);
 ok(/only message this chat/.test(pace.other) && /named, digest or all/.test(pace.bad) && pace.dm === 5 && pace.after === 20 && pace.saved, 'direct messages wait 5 s; reset goes back; it is kept');
 
+// ---- her thinking stays hers
+const said = await E(() => ['Let them handle it. .</think>. Lucky shared the link.', '<think>hm</think>Hello!', 'plan</think>more</think> Done.', 'The tag is `</think>`, Bob.', 'all of it</think>', 'Just this.'].map(bridgeSpoken));
+ok(said.join('|') === 'Lucky shared the link.|Hello!|Done.|The tag is `</think>`, Bob.||Just this.', 'only what she says is posted, also when her thinking was closed without being opened: ' + said.join('|'));
 // ---- staying quiet
 const hush = await E(() => ['NO_REPLY', "I'll leave this one to them. NO_REPLY", 'This is between Alice and Bob.\n\nNO_REPLY', '(NO_REPLY)', 'NO_REPLY: the link looked sketchy', 'I fixed how `NO_REPLY` works, Bob: it was being cut out.', 'The marker is NO_REPLY', 'Happy to help!'].map(bridgeQuiet));
 ok(hush.slice(0, 5).every(h => h.quiet) && hush.slice(5).every(h => !h.quiet), 'a decision to stay quiet is never posted, and talking about NO_REPLY still is: ' + JSON.stringify(hush.map(h => h.quiet)));

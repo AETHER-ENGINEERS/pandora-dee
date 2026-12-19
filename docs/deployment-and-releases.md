@@ -61,7 +61,7 @@ The release workflow builds artifacts but does not run `npm test`; ensure CI/tes
 
 ## Other workflows
 
-- [ci.yml](../.github/workflows/ci.yml): builds the app, runs tests, creates a debug APK, installs Discord Python requirements, checks both bridge sources/setup scripts, and separately builds the patched Vector agent image.
+- [ci.yml](../.github/workflows/ci.yml): builds the app, runs the tests in four parts side by side, creates a debug APK, installs Discord Python requirements, checks both bridge sources/setup scripts, and separately builds the patched Vector agent image.
 - [docker.yml](../.github/workflows/docker.yml): publishes the Vector bridge image to GHCR under its configured triggers/permissions.
 
 The existing GHCR workflow still publishes **Vector**, not Discord. Discord has a local Dockerfile/Compose deployment; see [Discord setup](discord.md#docker-compose). Do not assume this workflow publishes a Discord image, and do not confuse either bridge container with an Android app distribution.

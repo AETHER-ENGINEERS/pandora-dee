@@ -121,7 +121,7 @@ async function workTool(a = {}) {
 }
 WORLD_TOOL_DEFS.push({
   name: 'work',
-  description: 'Long work, at your own pace. resume: pick the thread back up. In a long run it carries on past the number of tool rounds you set (rounds=how many more), or says that repeating something is on purpose; with id, for something that was paused because you seemed stuck (and a note on how to go on). later: answer now and pick the work up right after in a turn of your own (note=what to pick up and where you were). On any message you can do either: go on with a long run before you answer, or after. set: your usual number of rounds (0 for none). status: where you are, and what is paused. stop: let something paused go (id).',
+  description: 'Long work at your own pace, before you answer or after. resume: carry on past your number of tool rounds (rounds=more), say a repeat is on purpose, or pick up something paused (id, note). later: answer now, the work comes back in a turn of your own (note). set: your usual number (0 none). status. stop: let a paused one go (id).',
   parameters: { type: 'object', properties: { action: { type: 'string', enum: ['resume', 'later', 'status', 'set', 'stop'] }, rounds: { type: 'number' }, note: { type: 'string' }, id: { type: 'number' } }, required: ['action'] },
 });
 Object.assign(window, { APPS, appsNote, appsTake, appsSaid, appsList, __appVersion: APP_VERSION, chLoad, sisResume, sisLoad, sisSaveNow, sisNamesSave, WORK, vecEnqueue, workTool, workTurn, workWatch, workSqueeze, workAtLimit, workRead, workNote, workLetter });

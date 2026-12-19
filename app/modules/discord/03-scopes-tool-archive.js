@@ -1,6 +1,6 @@
 // ---- scopes: what she may do in a Discord chat with anyone other than her Partner ----
 const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters']), admin: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters']) };
-function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' ? cur.dcScope : null; }
+function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' && !bridgeFree(cur.dc, cur.dcScope) ? cur.dcScope : null; }
 function dcFilterTools(list) {
   const sc = dcScope(); let out = list;
   if (!S.dcOn) out = out.filter(t => !['discord', 'discord_history'].includes(t.function.name));
@@ -48,7 +48,7 @@ async function discordTool(a) {
   const act = String(a.action || '').toLowerCase(); const sc = dcScope();
   if (!S.dcOn) throw new Error('Discord is off (Config → Discord)');
   if (!DC.client) { if (!(await dcConnect())) throw new Error(`cannot reach Discord: ${DC.error}`); }
-  if (sc && !DC_ACTIONS[sc].has(act)) throw new Error(`action ${act} is not available in this chat`);
+  if (sc && !DC_ACTIONS[sc].has(act)) throw new Error(`action ${act} is not available in this chat (Config → Vector messenger → When others are talking)`);
   const here = cur?.dc?.chat_id;
   const guildId = () => { const g = String(a.guild_id || a.guild || cur?.dc?.guild_id || '').trim(); if (!/^\d{5,}$/.test(g)) { const f = Object.entries(DC.guilds).find(([, v]) => v.name.toLowerCase() === g.toLowerCase()); if (f) return f[0]; throw new Error('say which server: guild_id (discord action=guilds lists them)'); } return g; };
   const userId = () => { const t = String(a.user_id || a.user || a.to || '').trim(); const m = t.match(/\d{5,}/); if (m) return m[0]; const lc = t.toLowerCase(); const f = Object.entries(DC.names).find(([, n]) => String(n).toLowerCase() === lc); if (f) return f[0]; throw new Error('say which user: user_id'); };

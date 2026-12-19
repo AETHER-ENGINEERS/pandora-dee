@@ -62,6 +62,28 @@ ok(!a.other.me && /^a reply to Bob/.test(a.other.line), "a reply to someone else
 ok([a.named, a.dm].every((t) => /said to you/.test(t) && /react to it with an emoji/.test(t) && !/not to you in particular/.test(t)), 'what is said to her asks for an answer, from anyone and in DMs');
 ok(/not to you in particular/.test(a.room) && /NO_REPLY/.test(a.room), 'the rest she may chime in on, or leave');
 
+// how far she reaches while others talk (S.bridgeReach): chat tools only, all of them in communities, or everywhere
+const reach = (set, v, role) => E(async ({ set, v, role }) => {
+  const client = VEC.client, on = S.vecOn; const asked = [];
+  cur.vec = { chat_id: 'chanA', ...v }; cur.vecScope = role; S.vecOn = true; S.bridgeReach = set;
+  VEC.client = { request: async (m, p) => { asked.push(p.name); return { content: [{ type: 'text', text: '[]' }] }; } };
+  const run = async (a) => { try { await vectorTool(a); return 'ok'; } catch (e) { return e.message; } };
+  let guard = 'ok'; try { vecGuard('bash'); } catch (e) { guard = e.message; }
+  const out = { guard, raw: await run({ action: 'raw', tool: 'list_emojis' }), away: await run({ action: 'send', to: 'npub1other00000000000000000000000000000000000000000000000000', text: 'hi' }), pack: await run({ action: 'add_emojis', pack: 'https://vectorapp.io/emojis/pack/naddr1abc' }), sys: systemPrompt(), tools: vecFilterTools([{ function: { name: 'bash' } }, { function: { name: 'vector' } }]).length, asked };
+  delete cur.vec; delete cur.vecScope; VEC.client = client; S.vecOn = on; S.bridgeReach = ''; return out;
+}, { set, v, role });
+const room = { is_group: true, sender: ALICE }, dm = { is_group: false, sender: ALICE };
+const off = await reach('', room, 'public');
+ok(/not available/.test(off.guard) && /raw is not available in this chat \(Config/.test(off.raw) && /only message this chat/.test(off.away) && off.tools === 1 && !/Vault conventions/.test(off.sys), 'chat tools only: as it always was: ' + JSON.stringify([off.guard, off.raw, off.away, off.tools]));
+ok(off.pack === 'ok' && off.asked.includes('subscribe_emoji_pack'), 'her emoji packs are hers to add anywhere: ' + off.pack);
+const open = await reach('rooms', room, 'public');
+ok(open.guard === 'ok' && open.raw === 'ok' && open.away === 'ok' && open.tools === 2, 'all her tools in a community: ' + JSON.stringify([open.guard, open.raw, open.away, open.tools]));
+ok(/Vault conventions/.test(open.sys) && /in the channel #general · Home/.test(open.sys) && /Talking: Alice\. That isn't/.test(open.sys) && /without waiting to be approved/.test(open.sys) && /keys of any kind stay out/.test(open.sys), 'she knows where she is, who is talking, and that she needs no approval');
+const stranger = await reach('rooms', dm, 'public'), friend = await reach('rooms', dm, 'admin'), all = await reach('all', dm, 'public'), partner = await reach('rooms', dm, 'owner');
+ok(/not available/.test(stranger.guard) && friend.guard === 'ok' && all.guard === 'ok', "a stranger's direct message stays its own choice; her admins' are open");
+ok(partner.guard === 'ok' && !/Right now you're on Vector/.test(partner.sys), 'with her Partner nothing changes');
+ok(await E(() => { const el = document.querySelector('#sBridgeReach'); return [...el.options].map((o) => o.value).join() === ',rooms,all'; }), 'and it is a choice in settings');
+
 // a DM is answered as it always was
 await E(() => (VEC.q.length = 0));
 await E((ALICE) => vecIncoming({ is_group: false, chat_id: ALICE, npub: ALICE, id: 'd1', content: 'hey' }), ALICE);

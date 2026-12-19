@@ -1,6 +1,6 @@
 // ---- scopes: what she may do in a Vector chat with anyone other than her Partner ----
 const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'letters']), admin: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'letters']) };
-function vecScope() { return cur?.vecScope && cur.vecScope !== 'owner' ? cur.vecScope : null; }
+function vecScope() { return cur?.vecScope && cur.vecScope !== 'owner' && !bridgeFree(cur.vec, cur.vecScope) ? cur.vecScope : null; }
 function vecFilterTools(list) {
   const sc = vecScope(); let out = list;
   if (!S.vecOn) out = out.filter(t => t.function.name !== 'vector' && (t.function.name !== 'notify_partner' || S.dcOn));
@@ -33,14 +33,14 @@ function vecTarget(to) {
   throw new Error(`no Vector contact or channel called "${t}" (use an npub or channel id; vector action=chats or communities lists them)`);
 }
 const VEC_ACTIONS = {
-  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
-  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync']),
+  public: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'emojis', 'add_emojis', 'remove_emojis', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete']),
+  admin: new Set(['send', 'reply', 'react', 'typing', 'read', 'profile', 'emojis', 'add_emojis', 'remove_emojis', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'edit', 'delete', 'chats', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync']),
 };
 async function vectorTool(a) {
   const act = String(a.action || '').toLowerCase(); const sc = vecScope();
   if (!S.vecOn) throw new Error('Vector messenger is off (Config → Vector messenger)');
   if (!VEC.client) { if (!(await vecConnect())) throw new Error(`cannot reach the Vector bridge: ${VEC.error}`); }
-  if (sc && !VEC_ACTIONS[sc].has(act)) throw new Error(`action ${act} is not available in this chat`);
+  if (sc && !VEC_ACTIONS[sc].has(act)) throw new Error(`action ${act} is not available in this chat (Config → Vector messenger → When others are talking)`);
   const here = cur?.vec?.chat_id;
   const target = () => { const t = vecTarget(a.to || a.chat_id || a.chat); if (sc === 'public' && t !== here) throw new Error('in this chat you can only message this chat'); return t; };
   const mark = id => { VEC.sentTo?.add(id); };
@@ -108,14 +108,17 @@ async function vectorTool(a) {
     case 'xdc_read': { const t = String(a.topic); return (await vcall('xdc_read', { topic: t, wait_ms: Math.min(+a.wait_ms || 0, 20000) }, { timeoutMs: 60000 })) || '[]'; }
     case 'xdc_send': { const t = String(a.topic); if (sc === 'public' && VEC.xdc[t]?.chat_id !== here) throw new Error('not a session in this chat'); return await vcall('xdc_send', { topic: t, text: typeof a.frame === 'object' ? JSON.stringify(a.frame) : String(a.frame ?? a.text ?? '') }); }
     case 'xdc_leave': { const t = String(a.topic); delete VEC.xdc[t]; return await vcall('xdc_leave', { topic: t }); }
-    case 'raw': { if (sc) throw new Error('only {{PARTNER_NAME}} can use raw'); return truncateHead(await vcall(String(a.tool), a.args && typeof a.args === 'object' ? a.args : {}, { timeoutMs: 240000 })); }
+    // her own emoji packs: hers to wear anywhere, whoever is talking
+    case 'emojis': return truncateHead(await vcall('list_emojis'));
+    case 'add_emojis': case 'remove_emojis': { const pack = String(a.pack || a.link || a.naddr || '').trim(); if (!/naddr1/.test(pack)) throw new Error('say which pack: its link, or its naddr1…'); return truncateHead(await vcall(act === 'add_emojis' ? 'subscribe_emoji_pack' : 'unsubscribe_emoji_pack', { naddr: pack }, { timeoutMs: 60000 })); }
+    case 'raw': { return truncateHead(await vcall(String(a.tool), a.args && typeof a.args === 'object' ? a.args : {}, { timeoutMs: 240000 })); }
     default: throw new Error(`unknown action ${act}`);
   }
 }
 const VEC_TOOL_DEFS = [
-  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PARTNER_NAME}}), or "here" (the Vector chat you are answering). raw calls any vector-agent tool by name (only with {{PARTNER_NAME}}).',
+  { name: 'vector', description: 'Vector messenger: you are a bot account there. Message people and channels, reply, react, show typing, send or download files, read chats, see profiles, manage communities (join with an invite link, accept invites, leave, invite, moderate) and play Mini Apps (xdc_apps → xdc_join → xdc_read / xdc_send → xdc_leave). "to" takes an npub, a channel id, a contact or channel name, "partner" ({{PARTNER_NAME}}), or "here" (the Vector chat you are answering). Your custom emojis: add_emojis with a pack\'s link, emojis lists the codes, then write :code: in a message. raw calls any other vector-agent tool by name.',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'raw'] },
+      action: { type: 'string', enum: ['send', 'reply', 'react', 'typing', 'edit', 'delete', 'send_file', 'download', 'read', 'chats', 'profile', 'set_profile', 'communities', 'join', 'invites', 'accept_invite', 'leave', 'invite', 'invite_link', 'members', 'kick', 'ban', 'block', 'sync', 'create_community', 'emojis', 'add_emojis', 'remove_emojis', 'xdc_apps', 'xdc_join', 'xdc_read', 'xdc_send', 'xdc_leave', 'raw'] },
       to: { type: 'string', description: 'npub, channel id, name, "partner" ({{PARTNER_NAME}}) or "here"' },
       text: { type: 'string', description: 'send/reply/edit: the message' },
       message_id: { type: 'string', description: 'reply/react/edit/delete/download/xdc_join: the message' },
@@ -123,6 +126,7 @@ const VEC_TOOL_DEFS = [
       index: { type: 'number', description: 'download: which attachment (default 0)' }, limit: { type: 'number' },
       invite_url: { type: 'string' }, community_id: { type: 'string' }, npub: { type: 'string' }, name: { type: 'string' }, about: { type: 'string' },
       topic: { type: 'string', description: 'Mini App session topic' }, frame: { type: 'string', description: 'xdc_send: the frame (usually JSON text)' }, wait_ms: { type: 'number' },
+      pack: { type: 'string', description: 'add_emojis/remove_emojis: the pack\'s link or naddr1…' },
       tool: { type: 'string' }, args: { type: 'object' } }, required: ['action'] } },
   { name: 'notify_partner', description: 'Pass a message on to {{PARTNER_NAME}}. It goes into their Vector inbox note, and, depending on their setting, also straight to their phone and Vector DMs. Only for what is meant for them: someone asks you to tell {{PARTNER_NAME}} something, it is about the work you share, or it needs their attention as the one who runs a community. Not for ordinary community conversation, which is yours.',
     parameters: { type: 'object', properties: { message: { type: 'string', description: 'Clear summary: who, what they want, any deadline or contact detail' }, urgent: { type: 'boolean', description: 'Only for things that cannot wait' } }, required: ['message'] } },

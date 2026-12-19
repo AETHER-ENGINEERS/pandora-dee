@@ -126,7 +126,7 @@ async function vecWake(item) {
         }
       }
       if (item.digest) content = vecDigestText(item, where);
-      else { display = `[Vector ${where} · from ${who}${roleTxt}]\n${parts.join('\n\n')}`; content = `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, who: item.is_group ? 'this channel' : 'this chat' })}`; }
+      else { display = `[Vector ${where} · from ${who}${roleTxt}]\n${parts.join('\n\n')}`; content = `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, free: bridgeFree(item, item.role), who: item.is_group ? 'this channel' : 'this chat' })}`; }
       speaker = item.digest ? `Several people in ${VEC.chans[item.chat_id]?.label || 'a Vector channel'} (on Vector)` : item.role === 'owner' ? '{{PARTNER_NAME}} (on Vector)' : `${bn || vecName(item.sender)} (on Vector${item.is_group ? `, in ${VEC.chans[item.chat_id]?.label || 'a channel'}` : ', a direct message'})`;
     } else {
       content = `[Mini App session ${item.topic} in ${vecIsDm(item.chat_id) ? 'a DM with ' + vecName(item.chat_id) : VEC.chans[item.chat_id]?.label || item.chat_id} · new events]\n` +

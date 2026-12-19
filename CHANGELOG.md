@@ -2,6 +2,13 @@
 
 ## Next (2.10.x)
 
+- **She can act while others are talking.** Config → Vector messenger → *When others are talking, she has*: chat tools
+  only (as before, and still the default), all her tools in communities, or all her tools in direct messages from
+  anyone too. For Vector and Discord. With it on she has her files, notes, code, other chats and `raw` there, acts on
+  her own judgment without waiting for approval, and says what she did. She's told who is talking, that a request isn't
+  an order, and to keep her Partner's private life and any keys out of the channel; outgoing messages are still checked
+  for keys and home addresses.
+- **Emoji packs are hers to wear.** The vector tool has `add_emojis`, `remove_emojis` and `emojis`, in any chat.
 - **Named is spoken to.** When anyone but her Partner named her, replied to her or wrote her a direct message, the note
   under their message still said it wasn't to her in particular and that she could leave it, so she often did. Now it
   says it's for her and asks for an answer, or an emoji reaction when a nod is enough. Naming her in a reply to someone

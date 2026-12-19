@@ -2,12 +2,14 @@
 
 ## Next (2.10.x)
 
-- **She can act while others are talking.** Config → Vector messenger → *When others are talking, she has*: chat tools
-  only (as before, and still the default), all her tools in communities, or all her tools in direct messages from
-  anyone too. For Vector and Discord. With it on she has her files, notes, code, other chats and `raw` there, acts on
-  her own judgment without waiting for approval, and says what she did. She's told who is talking, that a request isn't
-  an order, and to keep her Partner's private life and any keys out of the channel; outgoing messages are still checked
-  for keys and home addresses.
+- **She can act while others are talking.** Config → Vector messenger → *When others are talking in a community, she has*:
+  chat tools only (as before, and still the default) or all her tools. For Vector and Discord. With it on she has her
+  files, notes, code, other chats and `raw` there, acts on her own judgment without waiting for approval, and says what
+  she did. She's told who is talking, that a request isn't an order, and to keep her Partner's private life and any keys
+  out of the channel; outgoing messages are still checked for keys and home addresses.
+- **People she helps in direct messages.** A list of npubs and Discord ids. With them she can take files and media, work
+  on them and send some back, in a folder of their own (`/Shared/<name>-…`). Her file tools reach only that folder in
+  those chats, and nothing administrative is open. Her Partner can fill in the list or just tell her who.
 - **Emoji packs are hers to wear.** The vector tool has `add_emojis`, `remove_emojis` and `emojis`, in any chat.
 - **Named is spoken to.** When anyone but her Partner named her, replied to her or wrote her a direct message, the note
   under their message still said it wasn't to her in particular and that she could leave it, so she often did. Now it

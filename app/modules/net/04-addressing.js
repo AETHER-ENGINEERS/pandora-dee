@@ -27,9 +27,9 @@ function bridgeForLine({ dm, me, named, replyTo, mentions }) {
 const BRIDGE_FOR_ME = 'someone here is waiting on you, so answer. If all it needs is a nod, react to it with an emoji and then answer NO_REPLY';
 /** How far she reaches while someone other than her Partner is talking (S.bridgeReach, Vector and Discord alike):
  *  '' chat tools only, as it always was; 'rooms' everything she has, in communities and servers and with her admins
- *  (her Partner, 2026-12-19: "she can't act when she should be able to"); 'all' everywhere, strangers' DMs too. */
+ *  (her Partner, 2026-12-19: "she can't act when she should be able to"). Direct messages go by person (05-dm-friends). */
 function bridgeFree(v, role) {
-  return S.bridgeReach === 'all' || (S.bridgeReach === 'rooms' && (!!v?.is_group || role === 'admin'));
+  return S.bridgeReach === 'rooms' && (!!v?.is_group || role === 'admin');
 }
 /** Where she is and who's talking, for the full prompt, when it's someone other than her Partner. */
 function bridgeRoomNote() {

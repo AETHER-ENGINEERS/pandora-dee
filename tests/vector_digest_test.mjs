@@ -79,10 +79,45 @@ ok(off.pack === 'ok' && off.asked.includes('subscribe_emoji_pack'), 'her emoji p
 const open = await reach('rooms', room, 'public');
 ok(open.guard === 'ok' && open.raw === 'ok' && open.away === 'ok' && open.tools === 2, 'all her tools in a community: ' + JSON.stringify([open.guard, open.raw, open.away, open.tools]));
 ok(/Vault conventions/.test(open.sys) && /in the channel #general · Home/.test(open.sys) && /Talking: Alice\. That isn't/.test(open.sys) && /without waiting to be approved/.test(open.sys) && /keys of any kind stay out/.test(open.sys), 'she knows where she is, who is talking, and that she needs no approval');
-const stranger = await reach('rooms', dm, 'public'), friend = await reach('rooms', dm, 'admin'), all = await reach('all', dm, 'public'), partner = await reach('rooms', dm, 'owner');
-ok(/not available/.test(stranger.guard) && friend.guard === 'ok' && all.guard === 'ok', "a stranger's direct message stays its own choice; her admins' are open");
+const stranger = await reach('rooms', dm, 'public'), admin = await reach('rooms', dm, 'admin'), partner = await reach('rooms', dm, 'owner');
+ok(/not available/.test(stranger.guard) && admin.guard === 'ok', "a stranger's direct message stays ordinary chat; her admins' are open");
 ok(partner.guard === 'ok' && !/Right now you're on Vector/.test(partner.sys), 'with her Partner nothing changes');
-ok(await E(() => { const el = document.querySelector('#sBridgeReach'); return [...el.options].map((o) => o.value).join() === ',rooms,all'; }), 'and it is a choice in settings');
+ok(await E(() => { const el = document.querySelector('#sBridgeReach'); return [...el.options].map((o) => o.value).join() === ',rooms' && !!document.querySelector('#sBridgeFriends'); }), 'and it is a choice in settings');
+
+// people approved for direct messages (S.bridgeFriends): files and media for their projects, in a folder of their own
+const F = await E(async ({ ALICE, BOB }) => {
+  const client = VEC.client, on = S.vecOn; const asked = [], out = {};
+  S.vecOn = true; S.bridgeReach = 'rooms'; S.bridgeFriends = ALICE;
+  vfs.write('/Private/Secret plans.md', '# Secret plans\nthe treasure is under the oak', { mkdirs: true }); vfs.write('/Shared/Someone-zzzzzzzz/theirs.md', 'not hers', { mkdirs: true });
+  VEC.client = { request: async (m, p) => { asked.push(p.name); return { content: [{ type: 'text', text: p.name === 'download_attachment' ? JSON.stringify({ name: 'draft.md', size: 5, base64: btoa('hello') }) : '{}' }] }; } };
+  const be = (sender, group = false, role = 'public') => { cur.vec = { chat_id: group ? 'chanA' : sender, is_group: group, sender }; cur.vecScope = role; };
+  const run = async (name, a) => { try { vecGuard(name); return String(await runTool(name, a, null)); } catch (e) { return 'ERR ' + e.message; } };
+  be(ALICE); const home = friendFolder({ id: ALICE, name: 'Alice' }); out.home = home;
+  out.got = await run('vector', { action: 'download', message_id: 'm1' }); out.read = await run('read', { path: 'draft.md' });
+  out.wrote = await run('write', { path: 'notes/plan.md', content: 'one two' }); out.edited = await run('edit', { path: home + '/notes/plan.md', oldText: 'two', newText: 'three' }); out.plan = vfs.read(home + '/notes/plan.md');
+  out.files = await run('vector', { action: 'files' }); out.sent = await run('vector', { action: 'send_file', path: 'notes/plan.md' });
+  out.leaks = []; for (const p of ['/Private/Secret plans.md', 'Secret plans', '../../Private/Secret plans.md', '/Shared/Someone-zzzzzzzz/theirs.md', '/Shared/../Private/Secret plans.md', home, home + '-x/a.md'])
+    for (const [t, a] of [['read', { path: p }], ['write', { path: p, content: 'x' }], ['edit', { path: p, oldText: 'the', newText: 'x' }], ['vector', { action: 'send_file', path: p }], ['vector', { action: 'download', message_id: 'm', path: p }]]) {
+      const r = await run(t, a); if (/oak|\/Private/.test(r) || (!/^ERR/.test(r) && p !== 'Secret plans')) out.leaks.push(t + ' ' + (a.action || '') + ' ' + p + ' → ' + r); }
+  out.own = vfs.isFile(home + '/Secret plans');   // a bare name is a file of theirs, not the note with that name
+  out.kept = vfs.read('/Private/Secret plans.md').includes('oak') && vfs.read('/Shared/Someone-zzzzzzzz/theirs.md') === 'not hers';
+  out.closed = []; for (const [t, a] of [['bash', { command: 'ls' }], ['http_request', { url: 'https://x.y' }], ...['kick', 'ban', 'leave', 'join', 'set_profile', 'raw', 'chats', 'approve_dm'].map(x => ['vector', { action: x, to: BOB, tool: 'x' }]), ['vector', { action: 'send', to: BOB, text: 'hi' }]]) { const r = await run(t, a); if (!/^ERR/.test(r)) out.closed.push(t + ' ' + (a.action || '')); }
+  out.sys = systemPrompt();
+  be(BOB); out.bob = await run('read', { path: 'draft.md' }); out.bobFiles = await run('vector', { action: 'files' });
+  be(BOB, true); out.inRoom = await run('vector', { action: 'approve_dm', to: BOB });
+  be(ALICE, true); out.aliceInRoom = /^ERR/.test(await run('read', { path: '/Private/Secret plans.md' }));
+  be('x', false, 'owner'); out.approved = await run('vector', { action: 'approve_dm', to: 'Bob' }); out.list = friendIds().length; await run('vector', { action: 'unapprove_dm', to: BOB }); out.after = friendIds().join();
+  delete cur.vec; delete cur.vecScope; VEC.client = client; S.vecOn = on; S.bridgeReach = ''; S.bridgeFriends = ''; return out;
+}, { ALICE, BOB });
+ok(/^\/Shared\/Alice-0{8}$/.test(F.home) && F.got.includes(F.home + '/draft.md') && F.read === 'hello', 'someone approved: what they send is saved in their folder and read there: ' + F.got);
+ok(/^Wrote/.test(F.wrote) && F.plan === 'one three' && /draft\.md/.test(F.files) && /notes\/plan\.md/.test(F.files) && /^Sent plan\.md/.test(F.sent), 'she works on it and sends it back: ' + F.sent);
+ok(!F.leaks.length && F.kept && F.own, 'nothing outside their folder can be read, written, sent or overwritten: ' + F.leaks.slice(0, 3).join(' | '));
+ok(!F.closed.length, 'nothing administrative, no shell, no other chats: ' + F.closed.join(', '));
+ok(/has approved Alice for direct messages/.test(F.sys) && F.sys.includes(F.home) && !/Vault conventions|Secret plans/.test(F.sys), 'she knows what is open there');
+ok(/^ERR/.test(F.bob) && /^ERR/.test(F.bobFiles), 'someone not on the list has ordinary chat');
+ok(/^ERR .*settled with/.test(F.inRoom), 'nobody gets on the list by asking her in a channel: ' + F.inRoom);
+ok(F.list === 2 && F.after === ALICE && /can now share files/.test(F.approved), 'with her Partner she adds and removes people herself: ' + F.approved);
+ok(!F.aliceInRoom, 'in a community she has her own tools, whoever is talking');
 
 // a DM is answered as it always was
 await E(() => (VEC.q.length = 0));

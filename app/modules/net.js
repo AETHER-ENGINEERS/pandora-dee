@@ -218,18 +218,22 @@ function bridgeNamesMe(text, words) {
   return names.some(w => new RegExp(`(^|[^\\p{L}\\p{N}_@])@?${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'u').test(t));
 }
 /** The words for who a message is for, from what's known: `me` (a reply to her or her mention), `replyTo` (the
- *  name of whoever it replies to, when that's someone else), `mentions` (names of others it mentions). */
+ *  name of whoever it replies to, when that's someone else), `mentions` (names of others it mentions). Being named is
+ *  being spoken to, in a reply to someone else as much as anywhere (her Partner, 2026-12-19). */
 function bridgeForLine({ dm, me, named, replyTo, mentions }) {
   if (dm) return 'to you (a direct message)';
   if (me) return 'to you';
+  if (named) return `names you, so it's for you${replyTo ? ` (written as a reply to ${replyTo})` : mentions?.length ? ` (and for ${mentions.slice(0, 3).join(', ')})` : ''}`;
   if (replyTo) return `a reply to ${replyTo}`;
   if (mentions?.length) return `to ${mentions.slice(0, 3).join(', ')}`;
-  if (named) return 'names you';
   return 'to the room';
 }
+/** What's said to her gets something back: words, or a reaction when a nod is all it needs. (The reaction also lets
+ *  two bots who keep naming each other come to rest.) */
+const BRIDGE_FOR_ME = 'someone here is waiting on you, so answer. If all it needs is a nod, react to it with an emoji and then answer NO_REPLY';
 /** What she's asked to do with a batch, by whether any of it was for her. */
 function bridgeTail({ dm, owner, forMe, who = 'this chat' }) {
-  if (owner && (dm || forMe)) return `(Your plain-text answer is sent to ${who} as a reply to the last message. Answer NO_REPLY to stay silent. This is {{PARTNER_NAME}}: you have every tool.)`;
+  if (dm || forMe) return `(This was said to you: ${BRIDGE_FOR_ME}. Your plain-text answer is sent to ${who} as a reply to the last message.${owner ? ' This is {{PARTNER_NAME}}: you have every tool.' : ''})`;
   // she's a participant like anyone there: she may chime in on any thread. What the note guards against is taking
   // ownership of messages that weren't hers (answering them as if they were said to her), not speaking up.
   if (owner) return `(This is {{PARTNER_NAME}} talking in the channel, to others rather than to you. Join in if you have something to add, as anyone there might; answer NO_REPLY if not. It goes to ${who}. You have every tool.)`;

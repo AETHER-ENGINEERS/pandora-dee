@@ -1,5 +1,16 @@
 # Changelog
 
+## Next (2.10.x)
+
+- **Named is spoken to.** When anyone but her Partner named her, replied to her or wrote her a direct message, the note
+  under their message still said it wasn't to her in particular and that she could leave it, so she often did. Now it
+  says it's for her and asks for an answer, or an emoji reaction when a nod is enough. Naming her in a reply to someone
+  else counts too. On Vector and Discord; messages that aren't for her are hers to join or leave, as before.
+- **A digest keeps everyone's words their own.** When someone named her while an earlier message of theirs was still
+  waiting, the gathered digest was joined to it, and she read everyone's messages as that one person's. A digest is
+  always a turn of its own now. Each line says who wrote it and who it replies to, people on the other side of a bridge
+  go by their own names, and she can answer one message in particular.
+
 ## 2.10.13
 
 Every branch in the Atelier is her own Fae, and this release gives them what a household of sisters needs: ways to

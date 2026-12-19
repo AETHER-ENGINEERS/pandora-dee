@@ -178,6 +178,7 @@ async function runTool(name, args, ui) {
     case 'more_tools': return moreToolsTool(args);
     case 'discord_history': return await discordHistoryTool(args);
     case 'letters': return await lettersTool(args);
+    case 'work': return await workTool(args);
     case 'notify_partner': case 'notify_owner': return await notifyPartnerTool(args);   // notify_owner: the old name, for flows and chats saved before 2.10.13
     case 'memory': return memoryTool(args);
     case 'embeddings': return await embeddingsTool(args);

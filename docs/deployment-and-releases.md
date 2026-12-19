@@ -1,6 +1,6 @@
 # Deployment and releases
 
-**Pandora Dee 2.10.15** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
 
 ## Browser deployment
 

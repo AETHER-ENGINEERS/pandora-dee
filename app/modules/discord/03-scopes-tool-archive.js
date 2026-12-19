@@ -1,6 +1,6 @@
 // ---- scopes: what she may do in a Discord chat with anyone other than her Partner ----
-const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters']), admin: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters']),
-  friend: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters', ...FRIEND_TOOLS]) };
+const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']), admin: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']),
+  friend: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters', 'work', ...FRIEND_TOOLS]) };
 function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' && !bridgeFree(cur.dc, cur.dcScope) ? bridgeDmScope(cur.dc, cur.dcScope) : null; }
 function dcFilterTools(list) {
   const sc = dcScope(); let out = list;

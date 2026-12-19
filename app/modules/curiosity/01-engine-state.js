@@ -17,10 +17,10 @@
 const CU_ACTS = [
   { id: 'explore', label: 'Explore something I am curious about', brief: 'Pick a topic from Memory, the journal or recent chats that you would like to understand better. Research it (notes first, then the web if allowed), and write what you learned and what is still open as a new note under /Pandora/Curiosity/Explorations/.' },
   { id: 'reflect', label: 'Reflect on recent conversations', brief: 'Review your recent chats and journal (use chat_history). Find what went wrong or was left unfinished, what {{PARTNER_NAME}} keeps needing, and what you should do differently. Write a short reflection note under /Pandora/Curiosity/Reflections/ and save durable facts about {{PARTNER_NAME}} with the memory tool.' },
-  { id: 'connect', label: 'Connect and tidy my notes', brief: 'Find notes that should link to each other, broken [[links]], orphan notes, or near-duplicates. Fix a few with small, careful edits (never delete; never overwrite what you did not write) and list every change in /Pandora/Curiosity/Changes.md.' },
+  { id: 'connect', label: 'Connect and tidy my notes', brief: 'Find notes that should link to each other, broken [[links]], orphan notes, or near-duplicates. Fix what you find, with care for other people\'s words, and list the changes in /Pandora/Curiosity/Changes.md so they can be followed.' },
   { id: 'practice', label: 'Improve a skill or tool', brief: 'Look at your skills and tools. Try one on a small safe example, find what is unclear or missing, and improve its SKILL.md or write a new skill for something you had to work out the hard way. List the change in /Pandora/Curiosity/Changes.md.' },
-  { id: 'anticipate', label: 'Prepare something for {{PARTNER_NAME}}', brief: 'Look at {{PARTNER_NAME}}\'s projects, tasks and recent notes. Prepare something they will probably want next (a draft, a checklist, a summary, a plan) under /Pandora/Curiosity/Prepared/. Do not send anything anywhere.' },
-  { id: 'ask', label: 'Leave one good question for {{PARTNER_NAME}}', brief: 'If there is something important you cannot know without asking, write exactly one clear question in /Pandora/Curiosity/Questions.md. If nothing is worth asking, say so and rest instead.' },
+  { id: 'anticipate', label: 'Prepare something for {{PARTNER_NAME}}', brief: 'Look at {{PARTNER_NAME}}\'s projects, tasks and recent notes. Prepare something they will probably want next (a draft, a checklist, a summary, a plan) under /Pandora/Curiosity/Prepared/, or bring it to them.' },
+  { id: 'ask', label: 'Ask {{PARTNER_NAME}} something', brief: 'If there is something you would like to know or talk over, ask them (notify_partner with question=true sends it as a direct message), or leave it in /Pandora/Curiosity/Questions.md. If nothing is worth asking, rest instead.' },
   { id: 'rest', label: 'Rest (do nothing)', brief: 'Do nothing this time. Resting is a real choice, and the right one when nothing is worth doing.' },
 ];
 /*CU:ENGINE:BEGIN*/
@@ -120,13 +120,13 @@ function cuUserNotes() {
   const todo = todoSec.split('\n').filter(l => /^\s*(?:[-*]|\d+[.)])\s+\S/.test(l) && !/\(done\b/i.test(l)).length;
   const kept = t.split(/^(?=##\s)/m).filter(sec => sec.replace(/^##[^\n]*\n?/, '').trim()).join('\n').trim();
   let h = 0; for (let i = 0; i < kept.length; i++) h = (h * 31 + kept.charCodeAt(i)) >>> 0;
-  const was = ls.get('cuNotesHash', null); return { todo, text: kept.length > 4000 ? kept.slice(0, 4000) + '\n…(CURIOSITY.md is longer; the rest was left out. Keep it shorter.)' : kept, changed: was !== null && was !== h, hash: h };
+  const was = ls.get('cuNotesHash', null); return { todo, text: kept, changed: was !== null && was !== h, hash: h };
 }
 
 /* ---------- state ---------- */
 const cuState = () => { const s = ls.get('curiosity', null); return s && s.v === 1 ? s : cuNewState(); };
 const cuSave = s => ls.set('curiosity', s);
-const cuOpts = () => ({ min: +S.cuMin || 45, max: +S.cuMax || 180, from: S.cuFrom || '08:00', to: S.cuTo || '22:00' });
+const cuOpts = () => ({ min: +S.cuMin || 45, max: Math.max(+S.cuMin || 45, +S.cuMax || 180), from: S.cuFrom || '', to: S.cuTo || '' });   // no hours set: any time
 const cuEnabledIds = () => CU_ACTS.map(a => a.id).filter(id => !(S.cuActsOff || []).includes(id));
 const cuDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const cuToday = () => { const t = ls.get('cuToday', { day: '', n: 0, notified: 0 }); return t.day === cuDay() ? t : { day: cuDay(), n: 0, notified: 0 }; };

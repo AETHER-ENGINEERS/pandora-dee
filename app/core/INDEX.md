@@ -6,7 +6,7 @@ The page is `app/page/page.html`. Its script is these leaves, in this order; eac
 
 ## core/01a-start-storage-settings.js
 
-42 lines. Functions: `$`, `$$`, `esc`, `sleep`, `uid`, `fmtK`, `toast`, `idb`, `keepSettings`, `saveSettings`
+50 lines. Functions: `$`, `$$`, `esc`, `sleep`, `uid`, `fmtK`, `toast`, `idb`, `keepSettings`, `saveSettings`
 
 ## core/01b-companion-themes.js
 
@@ -73,7 +73,7 @@ Modules put in here, in order:
 
 ## core/06-decision-models.js
 
-215 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
+216 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
 
 ## core/07-sessions-chat-rendering.js
 
@@ -81,7 +81,7 @@ Modules put in here, in order:
 
 ## core/08-agent-loop.js
 
-108 lines. Functions: `systemPrompt`, `setState`, `sendLabel`, `setRunning`, `abort`, `send`, `updateQueueNote`, `editQueued`, `dropQueued`
+109 lines. Functions: `systemPrompt`, `setState`, `sendLabel`, `setRunning`, `abort`, `send`, `updateQueueNote`, `editQueued`, `dropQueued`
 
 ## core/09a-compaction-book.js
 
@@ -97,7 +97,7 @@ Modules put in here, in order:
 
 ## core/09d-turn-loop.js
 
-148 lines. Functions: `toolParallelOK`, `toolGroups`, `agentLoop`, `roundNote`, `safeJson`
+149 lines. Functions: `toolParallelOK`, `toolGroups`, `agentLoop`, `roundNote`, `safeJson`
 
 ## core/09e-slash.js
 
@@ -142,7 +142,7 @@ Modules put in here, in order:
 
 ## core/12-mobile-glue.js
 
-199 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
+200 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
 
 Modules put in here, in order:
 
@@ -180,7 +180,7 @@ Modules put in here, in order:
   - `modules/xdc/03-screens.js` (89 lines): `openApp`, `closeApp`, `renderApps`, `appMenu`, `zipStore`, `xdcExportToVault`
   - `modules/xdc/04-apps-tool.js` (41 lines): `xdcBrief`, `appsTool`
 - `modules/xdcwake.js`: `restoreChat`, `xdcRealtime`, `xdcPump`, `xdcWakeJade`, `seedJadeLink`
-- `modules/sisters.js`: `sisRead`, `sisLoad`, `sisSaveNow`, `sisSave`, `sisNamesSave`, `sisName`, `sisSign`, `sisKey`, `sisAgo`, `sisRooms`, `sisWaiting`, `sisList`, `sisFind`, `sisHop`, `sisWoke`, `sisAsk`, `sisResume`, `sisBusy`, `sisPump`, `sisLetterText`, `sisWake`, `sisWrite`, `sisToPartner`, `sisBadge`, `lettersTool`, `sisNote`, `sisQuiet`, `sisRoundDue`, `sisRoundText`, `sisRoundDone`, `sisBeat`, `sisBeatEvery`
+- `modules/sisters.js`: `sisRead`, `sisLoad`, `sisSaveNow`, `sisSave`, `sisNamesSave`, `sisName`, `sisSign`, `sisKey`, `sisAgo`, `sisRooms`, `sisWaiting`, `sisList`, `sisFind`, `sisHop`, `sisWoke`, `sisAsk`, `sisResume`, `sisBusy`, `sisPump`, `sisOwnText`, `sisLetterText`, `sisWake`, `sisWrite`, `sisToPartner`, `sisBadge`, `lettersTool`, `sisNote`, `sisQuiet`, `sisRoundDue`, `sisRoundText`, `sisRoundDone`, `sisBeat`, `sisBeatEvery`
 - `modules/library.js`: `libDir`, `libWanted`, `libTool`, `libCall`, `libPath`, `libNote`, `libFlush`, `libQueueAll`, `libRestore`, `libConnect`, `libStatus`
 - `modules/vector.js`, in 7 parts:
   - `modules/vector/01-bridge-polling.js` (164 lines): `npubShort`, `vecList`, `vecRole`, `vecName`, `vecEnsureName`, `vcall`, `vjson`, `vecConnect`, `vecStop`, `vecSchedule`, `vecRefreshCommunities`, `vecHearsAll`, `vecChannelAllowed`, `vecLearnChannel`, `vecNoteUnheard`, `vecAddressee`, `vecTriggered`, `vecPoll`, `vecIsDm`, `vecIncoming`
@@ -236,11 +236,12 @@ Modules put in here, in order:
   - `modules/think_tool/05-tool.js` (94 lines): `thinkTool`
 - `modules/skill_router.js`: `skillActive`, `skillRouted`, `skillStat`, `vmemSkillChunks`, `searchText`, `skillSearch`, `skillPrefetch`, `skillLines`, `findSkillTool`
 - `modules/delegate_tool.js`: `delegateAllowed`, `delegateTool`
-- `modules/chat_history.js`: `chDay`, `chMetas`, `chLoad`, `chResolve`, `chCap`, `chEntry`, `chChunks`, `chPurge`, `chIndexSync`, `chEmbed`, `chatHistoryTool`
+- `modules/work.js`: `workRead`, `workWrite`, `workTurn`, `workTail`, `workAtLimit`, `workSig`, `workWatch`, `workSqueeze`, `workSay`, `workSpeak`, `workWrapUp`, `workPause`, `workLetter`, `workScope`, `workNote`, `workTool`
+- `modules/chat_history.js`: `chDay`, `chMetas`, `chLoad`, `chResolve`, `chCap`, `chWho`, `chEntry`, `chChunks`, `chPurge`, `chIndexSync`, `chEmbed`, `chatHistoryTool`
 - `modules/curiosity.js`, in 4 parts:
   - `modules/curiosity/01-engine-state.js` (134 lines): `cuClamp`, `cuDaypart`, `cuNewAct`, `cuNewState`, `cuAct`, `cuPredict`, `cuLP`, `cuTemperature`, `cuScores`, `cuPick`, `cuMeasured`, `cuReward`, `cuUpdate`, `cuNextDelay`, `cuHm`, `cuInWindow`, `cuNextAt`, `ensureCuFile`, `cuUserNotes`, `cuState`, `cuSave`, `cuOpts`, `cuEnabledIds`, `cuDay`, `cuToday`
   - `modules/curiosity/02-reward-threads.js` (96 lines): `cuSkipPath`, `cuSnapshot`, `cuDiff`, `spWords`, `spKey`, `spLearned`, `spSame`, `spRun`, `spSlug`, `spDay`, `spTime`, `spItem`, `spPaused`, `spAfter`, `spPromptBlock`, `cuFinish`
-  - `modules/curiosity/03-tool-wake.js` (109 lines): `cuMenuText`, `curiosityTool`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
+  - `modules/curiosity/03-tool-wake.js` (131 lines): `cuMenuText`, `curiosityTool`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`

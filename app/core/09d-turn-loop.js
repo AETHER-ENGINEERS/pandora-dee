@@ -21,12 +21,12 @@ async function agentLoop() {
   jadeMood('thinking'); jadeBubble('Thinking…');
   const ai = aiBlock(); ai.querySelector('[data-model]').textContent = S.model; (turnMount || chatEl).appendChild(ai); const body = ai.querySelector('[data-body]');
   const runT0 = Date.now(); setWhen(ai, runT0); const TR = trajRecorder(); const runStart = cur.messages.length;
-  let turns = 0; let think = S.think; let needCtxCompact = false; let ctxRetry = 0; let fit = { est: 0, lim: ctxLimit() };
+  let turns = 0; const T = workTurn(); let think = S.think; let needCtxCompact = false; let ctxRetry = 0; let fit = { est: 0, lim: ctxLimit() };
   try {
     while (!abortReq) {
-      if (needCtxCompact) { needCtxCompact = false; await compactHistory({ keepTurns: 1, reason: 'context', mount: body }); }
-      if (turns >= S.maxTurns) { body.appendChild(errorEl(`Stopped after ${S.maxTurns} tool rounds (Config → Max tool rounds). Send "continue" to keep going.`)); break; }
-      turns++; $('#hudTurn').textContent = `${turns} / ${S.maxTurns}`; setState('THINKING');
+      if (needCtxCompact) { needCtxCompact = false; const tight = workSqueeze(T); if (tight) { await workPause(T, tight, body); break; } await compactHistory({ keepTurns: 1, reason: 'context', mount: body }); }
+      if (workAtLimit(T, turns)) { await workWrapUp(T, body); break; }   // her number of rounds: asked first, then she answers and the work comes back to her
+      turns++; $('#hudTurn').textContent = T.limit ? `${turns} / ${T.limit}` : String(turns); setState('THINKING');
       // steering: queued user messages get injected before the next model call
       if (turns > 1 && queue.length && humanTurn && humanTurn === cur?.id) { const q = queue.splice(0).join('\n\n'); updateQueueNote(); cur.messages.push({ role: 'user', content: q, ts: Date.now() }); body.appendChild(userBlock(q)); }
       await visionPrepass();
@@ -124,8 +124,9 @@ async function agentLoop() {
         if (gi === groups.length - 1) { const lv = worldFlushViews(); if (lv) { cur.messages.push(lv); chatEl.appendChild(userBlock(lv.display, cur.messages.length - 1)); scrollDown(); saveSession(); } }
       }
       // her pacing: from halfway through the limit, the round's last result says which round this is
-      const lastT = cur.messages.slice(roundFrom).findLast(m => m.role === 'tool'); const rn = roundNote(turns, S.maxTurns);
+      const lastT = cur.messages.slice(roundFrom).findLast(m => m.role === 'tool'); const rn = roundNote(turns, T.limit);
       if (lastT && rn && typeof lastT.content === 'string') { lastT.content += rn; saveSession(); }
+      const stuck = workWatch(T, asst.tool_calls, cur.messages.slice(roundFrom).filter(m => m.role === 'tool')); if (stuck && !abortReq) { await workPause(T, stuck, body); break; }   // the loop breaker
     }
     if (abortReq) { body.appendChild(errorEl('Aborted by operator.')); }
   } finally {

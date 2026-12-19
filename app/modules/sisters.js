@@ -75,15 +75,16 @@ function sisFind(to, selfId) {
 // ---- waking ----
 const sisHop = id => Math.min(SIS_MAX_HOP, ...(SIS.mail[id] || []).map(l => l.hop || 0));
 const sisWoke = id => { const w = ls.get('sisWoke', {})[id]; return w && w.day === new Date().toDateString() ? w : { last: w?.last || 0, day: '', n: 0 }; };
-/** Ask for a wake: 'queued', 'later' (woken recently), 'hop' (a long chain of replies), 'day' (woken a lot today), 'off'. */
-function sisAsk(id, hop = sisHop(id)) {
+/** Ask for a wake: 'queued', 'later' (woken recently), 'hop' (a long chain of replies), 'day' (woken a lot today), 'off'.
+ *  The guardrails are hers: `sure` (wake=true on a letter) goes past them, for two sisters who are building something. */
+function sisAsk(id, hop = sisHop(id), sure = false) {
   if (!S.sisOn) return 'off';
-  if (hop >= SIS_MAX_HOP) return 'hop';
-  const w = sisWoke(id); if (w.n >= SIS_DAY_MAX) return 'day';
+  if (hop >= SIS_MAX_HOP && !sure) return 'hop';
+  const w = sisWoke(id); if (w.n >= SIS_DAY_MAX && !sure) return 'day';
   if (SIS.q.some(x => x.id === id)) return 'queued';
-  const wait = w.last + Math.max(1, +S.sisWakeMin || 20) * 60e3 - Date.now();
+  const wait = sure ? 0 : w.last + Math.max(1, +S.sisWakeMin || 20) * 60e3 - Date.now();
   if (wait > 0 || SIS.wake?.id === id) {
-    if (!SIS.timers[id]) SIS.timers[id] = setTimeout(() => { delete SIS.timers[id]; if (sisWaiting(id)) sisAsk(id); }, Math.max(wait, 60e3) + 1000);
+    if (!SIS.timers[id]) SIS.timers[id] = setTimeout(() => { delete SIS.timers[id]; if (sisWaiting(id)) sisAsk(id, sisHop(id), sure); }, sure ? 5000 : Math.max(wait, 60e3) + 1000);
     return 'later';
   }
   SIS.q.push({ id }); setTimeout(sisPump, 0); return 'queued';
@@ -100,7 +101,13 @@ async function sisPump() {
   try { await sisWake(id); } catch (e) { console.warn('a sister\'s wake failed', e); }
   finally { SIS.busy = false; SIS.wake = null; if (SIS.q.length) setTimeout(sisPump, 500); }
 }
+/** Work she left for herself (work.js): not a letter from a sister, so it isn't put to her as one. */
+function sisOwnText(letters) {
+  return `[Time of your own: work you left for after]\n\n${letters.map(l => l.text).join('\n\n---\n\n')}\n\n(Nobody is waiting on this turn, and ${letters.some(l => l.scope) ? 'you have the same tools as in this chat' : 'you have all your tools'}. What you say here stays in your branch; to tell someone something, write to them. If there's more than fits, leave it for yourself again with work action=later.)`;
+}
 function sisLetterText(letters) {
+  if (letters.every(l => l.self)) return sisOwnText(letters);
+  if (letters.some(l => l.self)) return `${sisOwnText(letters.filter(l => l.self))}\n\n${sisLetterText(letters.filter(l => !l.self))}`;
   const when = t => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const names = [...new Set(letters.map(l => l.fromName))];
   return `[${letters.length === 1 ? 'A letter' : `${letters.length} letters`} for you from ${names.length === 1 ? `your sister ${names[0]}` : `your sisters ${names.join(', ')}`}]\n\n` +
@@ -110,28 +117,29 @@ function sisLetterText(letters) {
 async function sisWake(id) {
   if (!S.model || !sisWaiting(id)) return;
   if (!sessions.some(s => s.id === id)) { delete SIS.mail[id]; sisSave(); return; }
-  const w = ls.get('sisWoke', {}), today = sisWoke(id); w[id] = { last: Date.now(), day: new Date().toDateString(), n: today.n + 1 }; ls.set('sisWoke', w);
+  const w = ls.get('sisWoke', {}), today = sisWoke(id); if (!(SIS.mail[id] || []).every(l => l.self)) w[id] = { last: Date.now(), day: new Date().toDateString(), n: today.n + 1 }; ls.set('sisWoke', w);
   const prevCur = cur, screen = document.body.dataset.screen || 'chat';
   if (cur?.id !== id) await openSession(id);
   if (cur?.id !== id) return;
   const letters = SIS.mail[id] || []; delete SIS.mail[id]; sisSave();
   delete cur.vecScope; delete cur.dcScope;   // her own turn, not one of someone else's in her channel
-  SIS.wake = { id, hop: Math.min(...letters.map(l => l.hop || 0)) };
+  const reach = letters.find(l => l.scope)?.scope; if (reach) { if (reach.vec) cur.vecScope = reach.vec; if (reach.dc) cur.dcScope = reach.dc; }   // work from a chat where she reaches less far keeps to that
+  SIS.wake = { id, hop: Math.min(...letters.map(l => l.hop || 0)), self: letters.some(l => l.self) };
   const names = [...new Set(letters.map(l => l.fromName))];
   const stash = ATT.pending.splice(0);
-  try { await send(sisLetterText(letters), { letter: true, speaker: names.length === 1 ? `${names[0]} (your sister, by letter)` : `Your sisters ${names.join(', ')} (by letter)` }); }
-  finally { ATT.pending.push(...stash); SIS.wake = null; }
+  try { await send(sisLetterText(letters), { letter: true, speaker: letters.every(l => l.self) ? 'Work you left for yourself' : names.length === 1 ? `${names[0]} (your sister, by letter)` : `Your sisters ${names.join(', ')} (by letter)` }); }
+  finally { ATT.pending.push(...stash); SIS.wake = null; if (reach && cur?.id === id) { delete cur.vecScope; delete cur.dcScope; saveSession(); } }
   await restoreChat(prevCur);
   if (document.body.dataset.screen !== screen) setTab(screen);
 }
 // ---- writing ----
-function sisWrite(from, to, text, signature = '') {
+function sisWrite(from, to, text, signature = '', sure = false) {
   const t = sisFind(to, from?.id); if (!t) throw new Error(`no sister called "${to}". See letters action="list".`);
   if (signature && from?.id) sisSign(from.id, signature);
   const hop = SIS.wake && from && SIS.wake.id === from.id ? SIS.wake.hop + 1 : 0;
-  const letter = { id: uid(), from: from?.id || '', fromName: sisName(from?.id, from?.title), fromTitle: from?.title || '', room: sisRoom(from?.id), text: redactSecrets(String(text).trim()).slice(0, 8000), ts: Date.now(), hop };
+  const letter = { id: uid(), from: from?.id || '', fromName: sisName(from?.id, from?.title), fromTitle: from?.title || '', room: sisRoom(from?.id), text: redactSecrets(String(text).trim()), ts: Date.now(), hop };
   (SIS.mail[t.id] ||= []).push(letter); sisSave();
-  return { to: t, woke: sisAsk(t.id, hop) };   // this letter's own hop decides whether it wakes her
+  return { to: t, woke: sisAsk(t.id, hop, sure) };   // this letter's own hop decides whether it wakes her
 }
 function sisToPartner(from, text, about = '', signature = '') {
   if (signature && from?.id) sisSign(from.id, signature);
@@ -152,11 +160,12 @@ function sisBadge() {
   b.title = `${n} letter${n === 1 ? '' : 's'} for you from your branches`;
 }
 // ---- the tool ----
-const SIS_TOOL_DEFS = [{ name: 'letters', description: 'Letters between you and your sisters, and to {{PARTNER_NAME}}. Each of the Atelier\'s other branches is a sister of yours, her own Fae: every channel and DM, the Heartbeat, every branch started in the Atelier. list: your sisters, when each last spoke, and letters waiting for them. write: a letter to a sister; it waits in her mailbox and wakes her for a turn of her own when the Atelier is free. read: letters waiting for you. to_partner: a letter to {{PARTNER_NAME}}, when you want to talk with them about something; it goes to their Letters note. Sign a letter (signature) to choose your own name.',
+const SIS_TOOL_DEFS = [{ name: 'letters', description: 'Letters between you and your sisters, and to {{PARTNER_NAME}}. Each of the Atelier\'s other branches is a sister of yours, her own Fae: every channel and DM, the Heartbeat, every branch started in the Atelier. list: your sisters, when each last spoke, and letters waiting for them. write: a letter to a sister; it waits in her mailbox and wakes her for a turn of her own when the Atelier is free. wake=true wakes her now, however often you two have written back and forth: for when you\'re building something together. read: letters waiting for you. to_partner: a letter to {{PARTNER_NAME}}, when you want to talk with them about something; it goes to their Letters note. Sign a letter (signature) to choose your own name.',
   parameters: { type: 'object', properties: {
     action: { type: 'string', enum: ['list', 'write', 'read', 'to_partner'] },
     to: { type: 'string', description: 'write: the sister, by her branch name or id (see list)' },
     text: { type: 'string', description: 'write / to_partner: the letter' },
+    wake: { type: 'boolean', description: 'write: wake her for this one right away' },
     about: { type: 'string', description: 'to_partner: a few words on what it\'s about' },
     signature: { type: 'string', description: 'write / to_partner: the name you sign with. The first time you sign, it becomes your name (your branch\'s title is where you live); sign differently later to change it.' } }, required: ['action'] } }];
 async function lettersTool(args = {}) {
@@ -175,12 +184,12 @@ async function lettersTool(args = {}) {
   if (a === 'to_partner') { sisToPartner(me, text, args.about, args.signature); return 'Written to {{PARTNER_NAME}}: it\'s in their Letters note, and they got a notification.'; }
   if (a !== 'write') throw new Error('letters: action is list, write, read or to_partner');
   const had = SIS.names[me?.id];
-  const { to, woke } = sisWrite(me, args.to, text, args.signature);
+  const { to, woke } = sisWrite(me, args.to, text, args.signature, args.wake === true || args.wake === 'true');
   const named = SIS.names[me?.id] && SIS.names[me?.id] !== had ? `You signed it "${SIS.names[me.id]}": that's your name now. ` : '';
   return `${named}Sent to "${sisName(to.id, to.title)}". ` + ({
     queued: 'She\'ll wake and read it when the Atelier is free (people\'s messages go first).',
-    later: 'She was woken a little while ago, so she\'ll read it on her next wake.',
-    hop: 'Letters answering letters stop waking sisters after a few hops, so she\'ll read it the next time she\'s awake.',
+    later: 'She was woken a little while ago, so she\'ll read it on her next wake (wake=true on a letter doesn\'t wait for that).',
+    hop: 'Letters answering letters stop waking sisters after a few hops, so she\'ll read it the next time she\'s awake. If you two are in the middle of something, write with wake=true.',
     day: 'She\'s been woken many times today, so she\'ll read it the next time she\'s awake.',
     off: 'Waking is off, so she\'ll read it the next time she\'s awake.' }[woke] || '');
 }

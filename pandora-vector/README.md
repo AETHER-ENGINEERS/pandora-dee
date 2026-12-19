@@ -4,7 +4,7 @@
 > [vector-sdk-js](https://github.com/lucky-edgelord/vector-sdk-js) (npm `vector-sdk-js@0.1.0`, MIT). Its prebuilt
 > addon carries the Vector Rust SDK for Windows x64, Linux and macOS, so nothing is built: the host installs it, starts
 > the bridge and keeps it running ([host/README.md](../host/README.md#bridges-the-host-runs-itself-hostbridge_programscjs)).
-> It serves the same tools with the same answers as the patched vector-agent below, and adds her status, custom emoji,
+> It serves the same tools with the same answers as the patched vector-agent below, and adds her status,
 > roles, categories, pins, timeouts, the audit log and her voice in a call. Run it by hand with
 > `node host/vector_bridge.cjs --home <folder> [--port 8787] [--nsec-file <her key file>] [--sdk <folder>]`
 > (after `npm install vector-sdk-js@0.1.0 --prefix <folder>`).
@@ -22,6 +22,9 @@ folder adds:
   moderator takes down someone else's message), `create_channel_with` and `edit_channel` (voice and forum channels,
   topics). Written against Vector v0.5.2, whose own vector-agent brings community nicknames, voice calls
   (`voice_join`, `voice_leave`, `voice_state`) and deletes (`delete_dm`, `delete_community_message`).
+- Custom emoji, in the same patch: equip a pack once with `subscribe_emoji_pack` (its `naddr1…` or its
+  `vectorapp.io/emojis/pack/…` link), then write its emojis as `:code:` in what she sends. `list_emojis` lists the codes.
+  From her Atelier: `vector` with action `raw`, tool `subscribe_emoji_pack`, args `{"naddr": "<link>"}`.
 - `jade_vector_bridge.py`: runs vector-agent and serves it over HTTP with a bearer token, so the
   Jade Vault app (phone or browser) can reach it. Standard-library Python only.
 - `setup.sh` (macOS, Linux) and a `Dockerfile` / `docker-compose.yml`.

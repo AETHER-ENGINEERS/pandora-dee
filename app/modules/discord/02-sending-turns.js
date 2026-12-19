@@ -99,7 +99,7 @@ async function dcWake(item) {
     const fresh = sess.messages.slice(before);
     const err = fresh.find(m => m._error);
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
-    let text = last ? bridgeSpoken(last.content) : '';
+    let text = last && !last._private ? bridgeSpoken(last.content) : '';   // _private: meant for her Partner, not for the room (work.js)
     const replyTo = item.named || item.msgs.at(-1)?.id, hush = bridgeQuiet(text); if (hush.quiet) quietNote(ch?.label || `DM with ${dcName(item.sender)}`, hush.note);
     if (text && !hush.quiet && !DC.sentTo.has(item.chat_id)) {
       await dcSend({ chat_id: item.chat_id }, text, replyTo).catch(e => toast(`Discord: could not send the reply (${esc(e.message)})`, 'err'));

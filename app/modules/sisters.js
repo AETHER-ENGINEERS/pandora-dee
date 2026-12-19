@@ -26,12 +26,15 @@ async function sisLoad() {
   // from before they were files (IndexedDB): moved once
   if (!mail) { mail = (await idb.get('sisterMail')) || {}; move = Object.keys(mail).length > 0; }
   if (!names) { names = (await idb.get('sisterNames')) || {}; moveNames = Object.keys(names).length > 0; }
-  SIS.mail = mail; SIS.names = names; if (move) sisSaveNow(); if (moveNames) sisNamesSave();
-  SIS.loaded = true; sisResume(); sisBadge();
+  // what was written before this ran joins what was kept, rather than one replacing the other
+  let early = false; for (const [id, ls_] of Object.entries(SIS.mail)) for (const l of ls_) if (!(mail[id] ||= []).some(x => x.id === l.id)) { mail[id].push(l); early = true; }
+  const named = Object.keys(SIS.names).some(k => names[k] !== SIS.names[k]); Object.assign(names, SIS.names);
+  SIS.mail = mail; SIS.names = names; SIS.loaded = true; if (move || early) sisSaveNow(); if (moveNames || named) sisNamesSave();
+  sisResume(); sisBadge();
 }
-function sisSaveNow() { clearTimeout(SIS.saveT); SIS.saveT = 0; try { vfs.write(SIS_MAILBOX, JSON.stringify(SIS.mail, null, 1), { mkdirs: true }); } catch (e) { console.warn('mailbox', e); } }
+function sisSaveNow() { clearTimeout(SIS.saveT); SIS.saveT = 0; if (!SIS.loaded) return; try { vfs.write(SIS_MAILBOX, JSON.stringify(SIS.mail, null, 1), { mkdirs: true }); } catch (e) { console.warn('mailbox', e); } }
 function sisSave() { if (!SIS.saveT) SIS.saveT = setTimeout(sisSaveNow, 1500); }
-function sisNamesSave() { try { vfs.write(SIS_NAMES, JSON.stringify(SIS.names, null, 1), { mkdirs: true }); } catch (e) { console.warn('names', e); } }
+function sisNamesSave() { if (!SIS.loaded) return; try { vfs.write(SIS_NAMES, JSON.stringify(SIS.names, null, 1), { mkdirs: true }); } catch (e) { console.warn('names', e); } }
 /** Her name if she has chosen one, else where she lives (her branch's title). */
 function sisName(id, title = '') { return SIS.names[id] || title || sessions.find(s => s.id === id)?.title || 'a sister'; }
 /** A signature becomes her name: chosen the first time she signs, and hers to change by signing differently. */
@@ -90,7 +93,7 @@ function sisAsk(id, hop = sisHop(id), sure = false) {
   SIS.q.push({ id }); setTimeout(sisPump, 0); return 'queued';
 }
 /** After a reload: every sister with letters waiting gets her wake back. */
-function sisResume() { for (const id of Object.keys(SIS.mail)) { if (!sessions.some(s => s.id === id)) { delete SIS.mail[id]; continue; } if (sisWaiting(id)) sisAsk(id); } sisSave(); }
+function sisResume() { for (const id of Object.keys(SIS.mail)) { if (!sessions.some(s => s.id === id)) { delete SIS.mail[id]; continue; } if (SIS.mail[id].some(l => l.self)) workWake(id); else if (sisWaiting(id)) sisAsk(id); } sisSave(); }
 const sisBusy = () => running || (typeof compacting !== 'undefined' && compacting) || humanTurn || (typeof queue !== 'undefined' && queue.length)
   || (typeof XWAKE !== 'undefined' && (XWAKE.busy || XWAKE.q.length)) || (typeof VEC !== 'undefined' && (VEC.busy || VEC.q.length))
   || (typeof DC !== 'undefined' && (DC.busy || DC.q.length)) || (typeof HB !== 'undefined' && HB.running) || (typeof Sched !== 'undefined' && Sched.draining);

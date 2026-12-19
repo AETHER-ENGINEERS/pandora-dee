@@ -6,7 +6,7 @@
    What ends a run that's going nowhere is a loop breaker, not a number: doing the same thing with the same result, rounds
    piling up with nothing new coming out of them, or a context that fills up again right after every compaction. She's told
    first. If it goes on she's paused, the other branches are free, and her Partner gets a direct message from her: what she
-   was doing and what she thinks happened. The room hears nothing. Then it waits for continue, back up or stop.
+   was doing and what she thinks happened. She has a turn that says she's paused and why. The room hears nothing. Then it waits for resume, back up or stop.
    ===================================================================== */
 const WORK_FILE = '/Pandora/Work.json', WORK_TELL = 3, WORK_PAUSE = 5, WORK_STALE = 12;
 const WORK = { turn: null, carry: new Map() };   // the turn that's running; what a run has already seen, for the turn that picks it up
@@ -21,7 +21,7 @@ const workTail = note => { const m = cur.messages.at(-1); if (m?.role === 'tool'
 /** At the number of rounds she set: she's asked once, and has two rounds to say. True when it's time to answer. */
 function workAtLimit(T, turns) {
   if (!T.limit || turns < T.limit) return false;
-  if (!T.asked) { T.asked = turns; workTail(`${turns} tool rounds so far, the number you set for one turn. It's yours to judge: work action=continue carries on, action=later picks this up in a turn of your own after you've answered, or simply answer now.`); return false; }
+  if (!T.asked) { T.asked = turns; workTail(`${turns} tool rounds so far, the number you set for one turn. It's yours to judge: work action=resume carries on, action=later picks this up in a turn of your own after you've answered, or simply answer now.`); return false; }
   return turns >= T.asked + 2;
 }
 const workSig = (name, args, result) => { let h = 0; const t = `${name} ${JSON.stringify(args || {})} ${String(result ?? '')}`; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return `${name}:${h}`; };
@@ -37,7 +37,7 @@ function workWatch(T, calls, results) {
   const what = real.map(c => c.name).join(' + ');
   const why = same >= WORK_TELL ? `${what} has given the same result ${same} times` : stale ? `the last ${WORK_STALE} rounds brought almost nothing new` : '';
   if (!why) { T.told = ''; return ''; }
-  if (!T.told) { T.told = why; T.toldAt = T.n; workTail(`Going round? ${why[0].toUpperCase()}${why.slice(1)}. Try another way, or ask someone. If it's meant to repeat (waiting for something, say), work action=continue tells me so.`); return ''; }
+  if (!T.told) { T.told = why; T.toldAt = T.n; workTail(`Going round? ${why[0].toUpperCase()}${why.slice(1)}. Try another way, or ask someone. If it's meant to repeat (waiting for something, say), work action=resume tells me so.`); return ''; }
   return same >= WORK_PAUSE || T.n - T.toldAt >= 4 ? why : '';
 }
 /** A compaction in the middle of a run. One is ordinary; one after every round means the work can't fit, however long it goes on. */
@@ -48,7 +48,7 @@ function workSqueeze(T) {
 /** A last word without tools: to whoever is waiting, or to her Partner. */
 async function workSay(ask, body) {
   try {
-    setState('WRAPPING UP'); const msgs = [...buildApiMessages(), { role: 'user', content: ask }], fit = await fitContext(msgs, [], body); let c = '';
+    setState('WRAPPING UP'); const msgs = [...buildApiMessages(), ...(ask ? [{ role: 'user', content: ask }] : [])], fit = await fitContext(msgs, [], body); let c = '';
     for await (const part of await client.chat({ model: S.model, messages: fit.msgs, stream: true, options: { temperature: +S.temperature, num_ctx: +S.numCtx } })) { if (abortReq) break; if (part.message?.content) c += part.message.content; }
     return bridgeSpoken(c);
   } catch (e) { console.warn('last word', e); return ''; }
@@ -60,37 +60,46 @@ async function workWrapUp(T, body) {
   workSpeak(text || 'I\'m still working on this, and I\'ll carry on with it right after this.', body);
   WORK.carry.set(cur.id, { seen: T.seen, rounds: T.rounds }); workLetter(cur.id, 'You were in the middle of something when you came to your number of tool rounds. Carry on from where this branch left off, or let it rest if it\'s done.', workScope());
 }
-/** Stuck: she stops, her Partner hears from her, and nobody else does. */
+/** Stuck: she stops, and has a turn that says so, kept in this branch: that she's paused, why, and who was waiting. What she
+ *  answers goes to her Partner as a direct message. The room hears nothing (`_private`: the bridges leave it where it is). */
 async function workPause(T, why, body) {
+  const vars = t => t.replace(/\{\{PARTNER_NAME\}\}/g, relVars().PARTNER_NAME), o = workRead(), id = ++o.seq, here = !cur.vec && !cur.dc;
   const last = cur.messages.filter(m => m.role === 'assistant' && m.tool_calls?.length).slice(-3).map(m => m.tool_calls.map(t => `${t.function.name}(${JSON.stringify(t.function.arguments || {}).slice(0, 160)})`).join(', ')).join(' → ');
-  const text = await workSay(`[From the app, not a person] You've been paused because it looks like you were going round: ${why}. The last steps were ${last}. Write {{PARTNER_NAME}} a short direct message: what you were doing, what you think happened, and what you'd like to do. Only they will read it.`.replace(/\{\{PARTNER_NAME\}\}/g, relVars().PARTNER_NAME), body);
   const where = cur.vec ? VEC.chans[cur.vec.chat_id]?.label || 'a Vector chat' : cur.dc ? DC.chans[cur.dc.chat_id]?.label || 'a Discord chat' : `"${cur.title || 'this branch'}"`;
-  const note = `${text || `I think I got stuck: ${why}. I was at ${last}.`}\n\n(Paused in ${where}. Tell me to continue, to back up, or to stop.)`;
-  const o = workRead(), p = { id: ++o.seq, sid: cur.id, title: cur.title || '', where, why, at: Date.now(), ask: 0 };
-  const withThem = cur.vec?.chat_id && cur.vec.chat_id === String(S.vecOwner || '').trim() || cur.dc && !cur.dc.is_group && String(cur.dc.sender) === String(S.dcOwner || '').trim(), here = !cur.vec && !cur.dc;
+  const withThem = cur.vec?.chat_id && cur.vec.chat_id === String(S.vecOwner || '').trim() || cur.dc && !cur.dc.is_group && String(cur.dc.sender) === String(S.dcOwner || '').trim(), room = !here && !withThem;
+  const um = cur.messages.findLast(m => m.role === 'user'), waiting = room && um ? `Waiting here when it happened: ${chWho(um)}. Nothing was posted, so they haven't heard from you yet.\n` : '';
+  const ask = vars(`[Paused · from the app, only you see this]\nYou're paused in ${where} (#${id}), because it looks like you were going round: ${why}.\nThe last steps: ${last}\n${waiting}Your other branches carry on, and new messages here still reach you. This piece of work waits until you or {{PARTNER_NAME}} pick it up: work action=resume id=${id} goes on from here, with a note if you want to go another way, and action=stop lets it go.\n\nNow write {{PARTNER_NAME}} a short direct message: what you were doing, what you think happened, and what you'd like to do. Only they will read it.`);
+  cur.messages.push({ role: 'user', content: ask, speaker: 'The Atelier (the app)', ts: Date.now(), _pause: id }); body.appendChild(userBlock(ask, cur.messages.length - 1)); saveSession();
+  const text = await workSay('', body), note = `${text || `I think I got stuck: ${why}. I was at ${last}.`}\n\n(Paused in ${where}. Tell me to resume, to back up, or to stop.)`;
+  const p = { id, sid: cur.id, title: cur.title || '', where, why, at: Date.now(), ask: 0 };
   if (!withThem) { await askPartner(cur.dc ? 'Discord' : 'Vector', note); p.ask = asksRead().open.at(-1)?.id || 0; if (here) schedNotify('Pandora is paused', note.slice(0, 200)); }
   o.paused = [...o.paused.filter(x => x.sid !== cur.id), p]; workWrite(o);
-  body.appendChild(errorEl(`Paused: ${why}. ${here ? 'Say "continue" to go on from here.' : 'Her Partner has been told.'}`));
-  workSpeak(withThem || here ? note : 'NO_REPLY', body, { _paused: true });   // the room hears nothing
+  workSpeak(note, body, room ? { _private: true } : {});
+  body.appendChild(errorEl(`Paused: ${why}. ${here ? 'Say "resume" to pick it up from here.' : `${vars('{{PARTNER_NAME}}')} has been told by direct message.`}`));
 }
 /** Work left for herself, in this branch, as a turn of her own once the Atelier is free. */
 function workLetter(sid, text, scope = null) {
+  if (cur?.id === sid) saveSession.flush();   // a branch started a moment ago isn't on the list yet, and a wake only finds listed ones
   (SIS.mail[sid] ||= []).push({ id: uid(), from: sid, fromName: 'yourself', self: true, text, ts: Date.now(), hop: 0, ...(scope ? { scope } : {}) }); sisSave();
-  if (!SIS.q.some(x => x.id === sid)) SIS.q.push({ id: sid }); setTimeout(sisPump, 0);
+  workWake(sid);
 }
+/** Her own work isn't a letter between sisters: no spacing, no daily count, and it comes round with letters switched off too. */
+function workWake(sid) { if (!SIS.q.some(x => x.id === sid)) SIS.q.push({ id: sid }); setTimeout(sisPump, 0); }
 /** In a chat where she reaches less far, so does the turn that picks its work up: "do it later" isn't a way around that. */
 const workScope = () => vecScope() || dcScope() ? { vec: cur.vecScope, dc: cur.dcScope } : null;
 /** For her prompt: where she's paused. */
 function workNote(sess) {
   const p = workRead().paused; if (!p.length) return '';
-  return `\n- You're paused in ${p.map(x => `${x.sid === sess?.id ? 'this branch' : x.where} (#${x.id}: ${x.why})`).join(', ')}. When {{PARTNER_NAME}} says to continue or to back up, work action=resume id=… with a note on how; action=stop lets it go.`;
+  return `\n- You're paused in ${p.map(x => `${x.sid === sess?.id ? 'this branch' : x.where} (#${x.id}: ${x.why})`).join(', ')}. When {{PARTNER_NAME}} says to resume or to back up, or you see another way yourself, work action=resume id=… with a note on how; action=stop lets it go.`;
 }
 async function workTool(a = {}) {
   const act = String(a.action || 'status'), T = WORK.turn, limited = !!workScope();
-  if (act === 'continue') {
-    if (!T) throw new Error('there is no run to continue'); const more = +a.rounds > 0 ? +a.rounds : +S.maxTurns || 0;
+  // one word for both, hers and her Partner's: pick the thread back up. With an id it's something that was paused; in a run that
+  // asked her (her number of rounds, or going round) it's this run.
+  if ((act === 'resume' || act === 'continue') && a.id == null && T && (T.asked || T.told || !workRead().paused.length)) {
+    const more = +a.rounds > 0 ? +a.rounds : +S.maxTurns || 0;
     T.limit = T.limit ? Math.max(T.limit, T.asked || 0) + more : 0; T.asked = 0; T.told = ''; T.rounds = []; T.seen.clear(); T.squeeze = 0;
-    return T.limit ? `Carry on. You have ${more} more rounds before I ask again, and you can say it again then.` : 'Carry on.';
+    return T.limit ? `Carry on. You have ${more} more rounds before I ask again, and you can resume again then.` : 'Carry on.';
   }
   if (act === 'later') {
     if (!cur) throw new Error('there is no branch to pick it up in'); const note = String(a.note || '').trim(); if (!note) throw new Error('later needs a note to yourself: what to pick up, and where you were');
@@ -101,18 +110,18 @@ async function workTool(a = {}) {
   if (act === 'status') return `${T?.limit ? `This turn: ${T.limit} rounds before you check in with yourself.` : 'This turn has no number set.'} Usually: ${+S.maxTurns || 'none'}.${o.paused.length ? `\nPaused:\n${o.paused.map(p => `- #${p.id} in ${p.where}: ${p.why}`).join('\n')}` : ''}`;
   if (limited) throw new Error(`action ${act} is for your own Atelier, or with {{PARTNER_NAME}}`);
   if (act === 'set') { const n = +a.rounds; if (!(n >= 0)) throw new Error('set needs rounds: a number, 0 for none'); S.maxTurns = n; saveSettings(); if (T) { T.limit = n; T.asked = 0; } return n ? `You check in with yourself after ${n} rounds from now on.` : 'No number from now on. I still tell you if you seem to be going round.'; }
-  if (act === 'resume' || act === 'stop') {
+  if (act === 'resume' || act === 'continue' || act === 'stop') {
     const i = a.id != null ? o.paused.findIndex(p => p.id === +a.id) : o.paused.length === 1 ? 0 : o.paused.findIndex(p => p.sid === cur?.id); if (i < 0) throw new Error('say which: id (action=status lists what is paused)');
     const [p] = o.paused.splice(i, 1); workWrite(o); const k = asksRead(); k.open = k.open.filter(x => x.id !== p.ask); asksWrite(k);
     if (act === 'stop') return `Let go of what was paused in ${p.where}.`;
     if (p.sid === cur?.id) return 'This is the branch it was paused in: carry on from here, another way than before.';
     workLetter(p.sid, `You were paused here because ${p.why}. You can go on now. ${String(a.note || '').trim() || 'Try another way than before.'}`); return `It picks up in ${p.where}, in a turn of your own.`;
   }
-  throw new Error('work action is continue, later, status, set, resume or stop');
+  throw new Error('work action is resume, later, status, set or stop');
 }
 WORLD_TOOL_DEFS.push({
   name: 'work',
-  description: 'Long work, at your own pace. continue: carry on past the number of tool rounds you set for a turn (rounds=how many more), or say that repeating something is on purpose. later: answer now and pick the work up right after in a turn of your own (note=what to pick up and where you were). On any message you can do either: go on with a long run before you answer, or after. set: your usual number of rounds (0 for none). status: where you are, and what is paused. resume / stop: something that was paused because you seemed stuck (id, and a note on how to go on).',
-  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['continue', 'later', 'status', 'set', 'resume', 'stop'] }, rounds: { type: 'number' }, note: { type: 'string' }, id: { type: 'number' } }, required: ['action'] },
+  description: 'Long work, at your own pace. resume: pick the thread back up. In a long run it carries on past the number of tool rounds you set (rounds=how many more), or says that repeating something is on purpose; with id, for something that was paused because you seemed stuck (and a note on how to go on). later: answer now and pick the work up right after in a turn of your own (note=what to pick up and where you were). On any message you can do either: go on with a long run before you answer, or after. set: your usual number of rounds (0 for none). status: where you are, and what is paused. stop: let something paused go (id).',
+  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['resume', 'later', 'status', 'set', 'stop'] }, rounds: { type: 'number' }, note: { type: 'string' }, id: { type: 'number' } }, required: ['action'] },
 });
-Object.assign(window, { __appVersion: APP_VERSION, WORK, vecEnqueue, workTool, workTurn, workWatch, workSqueeze, workAtLimit, workRead, workNote, workLetter });
+Object.assign(window, { __appVersion: APP_VERSION, chLoad, sisResume, sisLoad, sisSaveNow, sisNamesSave, WORK, vecEnqueue, workTool, workTurn, workWatch, workSqueeze, workAtLimit, workRead, workNote, workLetter });

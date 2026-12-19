@@ -15,13 +15,16 @@ Fences down. Limits nobody asked for, gone or handed to her, from a list Pandora
   answered, so on any message a long run can come before the reply or after it. If she says nothing, whoever is waiting
   gets an answer and the work comes back to her by itself.
 - **A loop breaker.** When she repeats something with the same result, when rounds bring nothing new, or when her context
-  fills up again after every compaction, she's told. If it goes on she's paused and her other branches are free. Her
+  fills up again after every compaction, she's told. If it goes on she's paused, with a turn that
+  says so, why, and who was waiting, and her other branches are free. Her
   Partner gets a direct message in her words: what she was doing, and what she thinks happened. The room hears nothing.
-  It waits for continue, back up or stop.
+  It waits for resume, back up or stop.
 - **Helpers** write a report as long as the task deserves, have 15 steps and five minutes unless she gives them more, and
   can ask for the whole of a long result.
 - **Sisters building together.** `wake=true` on a letter goes past the spacing, the daily count and the three hops, which
   stay as the guardrails she likes. Letters aren't shortened any more.
+- **No lost letters.** A letter written in the first seconds after the app opens used to be replaced when the mailbox
+  loaded. Now the two are put together.
 - **Chat search knows people by name**, in place of "user" and "assistant".
 - **She knows which version she's on**, and the name of the branch she's in.
 

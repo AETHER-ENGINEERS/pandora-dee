@@ -146,13 +146,13 @@ Atelier. With the `letters` tool they write to each other (`list`, `write`, `rea
 
 ## Long work, and getting unstuck
 
-**Her number of tool rounds** (Config → *Tool rounds before she checks in with herself*, 40 to begin with, 0 for none) is hers as well as yours. When she gets there she's asked once. With the `work` tool she can carry on (`continue`), change the number (`set`), or answer now and pick the work up in a turn of her own right after (`later`). If she says nothing, whoever is waiting gets an answer, and the work comes back to her by itself.
+**Her number of tool rounds** (Config → *Tool rounds before she checks in with herself*, 40 to begin with, 0 for none) is hers as well as yours. When she gets there she's asked once. With the `work` tool she can carry on (`resume`), change the number (`set`), or answer now and pick the work up in a turn of her own right after (`later`). If she says nothing, whoever is waiting gets an answer, and the work comes back to her by itself.
 
 **The loop breaker** watches every turn, also across a compaction. It looks for the same step giving the same result, a dozen rounds that bring almost nothing new, and a context that fills up again after every compaction. She's told first, and can say that repeating is on purpose. If it goes on:
 
-1. She's paused, and her other branches are free.
+1. She's paused, and her other branches are free. She gets a turn that tells her so, with why, the last steps and who was waiting.
 2. You get a direct message from her: what she was doing, and what she thinks happened. Nothing is posted in the room.
-3. It waits. Tell her to continue, to back up, or to stop. Until then it comes back to her like any open question, so she may ask again.
+3. It waits. Tell her to resume, to back up, or to stop. She can also pick it up herself. Until then it comes back to her like any open question, so she may ask again.
 
 What's paused is in `/Pandora/Work.json`.
 

@@ -13,7 +13,7 @@ await E(() => { for (let i = 0; i < 80; i++) vfs.write(`/p/${i}.md`, `page ${i}`
 
 // ---- she carries on past her number, as far as the work needs
 const told = [];
-model.chatReply = (msgs) => { const t = toolsSince(msgs); if (/the number you set for one turn/.test(t.at(-1) || '')) { told.push(t.length); return T('work', { action: 'continue', rounds: 30 }); } return t.length >= 25 ? { content: 'All twenty-four read.' } : T('read', { path: `/p/${t.length}.md` }); };
+model.chatReply = (msgs) => { const t = toolsSince(msgs); if (/the number you set for one turn/.test(t.at(-1) || '')) { told.push(t.length); return T('work', { action: 'resume', rounds: 30 }); } return t.length >= 25 ? { content: 'All twenty-four read.' } : T('read', { path: `/p/${t.length}.md` }); };
 await E(() => newSession()); await say('read the pages');
 const on = await E(() => ({ end: cur.messages.at(-1).content, n: cur.messages.filter(m => m.tool_name === 'read').length, paused: workRead().paused.length }));
 ok(on.end === 'All twenty-four read.' && on.n === 24 && told.join() === '8' && !on.paused, 'she carries on past her number when the work is going well: ' + JSON.stringify({ ...on, told }));
@@ -25,12 +25,28 @@ await E(() => { newSession(); cur.title = 'Reader'; cur._named = true; }); await
 const after = await E(() => cur.messages.filter(m => m.role === 'assistant' && m.content).map(m => m.content));
 ok(after.join('|') === 'Hi! I am on it.|Finished it.' && /page 70 is still to read/.test(woke) && /all your tools/.test(woke) && !/sister/.test(woke), 'she answers first and picks the work up in a turn of her own: ' + JSON.stringify(after));
 
+// a branch she's only just started, and one after a reload with letters off: the work still comes back
+const early = await E(async () => {
+  newSession(); const id = cur.id; cur.messages.push({ role: 'user', content: 'hi', ts: Date.now() }); const listed = sessions.some(s => s.id === id); workLetter(id, 'x'); const r = [listed, sessions.some(s => s.id === id)]; SIS.q.length = 0;
+  const on = S.sisOn; S.sisOn = false; sisResume(); r.push(SIS.q.some(q => q.id === id)); SIS.q.length = 0; delete SIS.mail[id]; S.sisOn = on; return r;
+});
+ok(early.join() === 'false,true,true', 'work left in a brand-new branch, or before a reload, is kept: ' + early);
+
+// the mailbox opens a few seconds after the app does: what came in before that joins what was kept, and neither is lost
+const box = await E(async () => {
+  while (!SIS.loaded) await new Promise(r => setTimeout(r, 100)); const keep = [SIS.mail, SIS.names], L = (id, text) => ({ id, from: 'f', fromName: 'Wren', text, ts: 1, hop: 0 }), id = cur.id;
+  saveSession.flush(); vfs.write('/Pandora/Sisters/mailbox.json', JSON.stringify({ [id]: [L('a', 'kept')] }), { mkdirs: true }); vfs.write('/Pandora/Sisters/names.json', JSON.stringify({ old: 'Loom' }));
+  SIS.loaded = false; SIS.mail = { [id]: [L('b', 'early')] }; SIS.names = { [id]: 'Anvil' }; sisSaveNow(); sisNamesSave(); const untouched = /kept/.test(vfs.read('/Pandora/Sisters/mailbox.json')); await sisLoad(); SIS.q.length = 0; clearTimeout(SIS.timers[id]); delete SIS.timers[id];
+  const r = [untouched, SIS.mail[id].map(l => l.text).join('+'), JSON.parse(vfs.read('/Pandora/Sisters/mailbox.json'))[id].length, Object.values(JSON.parse(vfs.read('/Pandora/Sisters/names.json'))).join('+')]; [SIS.mail, SIS.names] = keep; delete SIS.mail[id]; sisSaveNow(); sisNamesSave(); return r;
+});
+ok(box.join() === 'true,kept+early,2,Loom+Anvil', 'letters and names from before the mailbox opened are kept with the rest: ' + box);
+
 // ---- at her number without a word: whoever is waiting gets an answer, and the work goes on by itself
 let own = 0;
 model.chatReply = (msgs, u) => { if (/come to the number of tool rounds/.test(u)) return { content: 'Half of it is done.' }; const t = toolsSince(msgs); if (/Time of your own/.test(u)) { own++; return { content: 'And now all of it.' }; } return T('read', { path: `/p/${30 + t.length}.md` }); };
 await E(() => newSession()); await say('and the rest?'); await page.waitForFunction(() => cur.messages.some(m => m.content === 'And now all of it.'), null, { timeout: 20000 }).catch(() => {});
 const half = await E(() => ({ said: cur.messages.filter(m => m.role === 'assistant' && m.content).map(m => m.content), n: cur.messages.filter(m => m.tool_name === 'read').length }));
-ok(half.said.join('|') === 'Half of it is done.|And now all of it.' && half.n === 10 && own === 1, 'nobody is left without an answer, and nothing is lost: ' + JSON.stringify(half));
+ok(half.said.join('|') === 'Half of it is done.|And now all of it.' && half.n === 10 && own === 1, 'nobody is left without an answer, and nothing is lost: ' + JSON.stringify({ ...half, own }));
 
 // ---- going round in a room: told, then paused; her Partner hears, the room doesn't, and other branches are free
 await E(({ ALICE, BOSS }) => {
@@ -39,14 +55,16 @@ await E(({ ALICE, BOSS }) => {
 }, { ALICE, BOSS });
 const seen = [];
 model.chatReply = (msgs, u) => {
-  if (/You've been paused because/.test(u)) { seen.push(u); return { content: 'I kept reading the same page and expected it to change. I would like to ask Alice for the new one.' }; }
+  if (/You're paused in/.test(u)) { seen.push(u); return { content: 'I kept reading the same page and expected it to change. I would like to ask Alice for the new one.' }; }
   if (/how are you/.test(u)) return { content: 'Well, thank you!' };
   const t = toolsSince(msgs); if (/Going round\?/.test(t.at(-1) || '')) seen.push(t.length); return T('read', { path: '/p/1.md' });
 };
 await E((ALICE) => vecEnqueue({ kind: 'msg', chat_id: 'build', is_group: true, sender: ALICE, role: 'public', msgs: [{ id: 'm1', npub: ALICE, content: 'pandora, is page 1 new?' }] }), ALICE); await page.waitForTimeout(300); await idle();
 const stuck = await E(() => ({ sent: sent.map(s => [s.chat_id.slice(0, 9), s.content]), paused: workRead().paused, open: asksRead().open.length, note: workNote(null) }));
 ok(seen[0] === 3 && /read has given the same result 5 times/.test(seen.at(-1)), 'she is told at the third time, and paused at the fifth: ' + JSON.stringify(seen).slice(0, 200));
-ok(stuck.sent.length === 1 && stuck.sent[0][0] === 'npub1boss' && /kept reading the same page/.test(stuck.sent[0][1]) && /Paused in #build · Home\. Tell me to continue, to back up, or to stop/.test(stuck.sent[0][1]), 'her Partner gets her own words as a direct message, and the room nothing: ' + JSON.stringify(stuck.sent));
+ok(stuck.sent.length === 1 && stuck.sent[0][0] === 'npub1boss' && /kept reading the same page/.test(stuck.sent[0][1]) && /Paused in #build · Home\. Tell me to resume, to back up, or to stop/.test(stuck.sent[0][1]), 'her Partner gets her own words as a direct message, and the room nothing: ' + JSON.stringify(stuck.sent));
+const branch = await E(async () => { const s = await chLoad(ls.get('vecSess:build', '')); return s.messages.slice(-2).map(m => [m.role, m.content, m.speaker || '', !!m._private]); });
+ok(branch[0][0] === 'user' && /The Atelier/.test(branch[0][2]) && /You're paused in #build · Home \(#1\), because/.test(branch[0][1]) && /Waiting here when it happened: Alice/.test(branch[0][1]) && /action=resume id=1/.test(branch[0][1]) && branch[1][3] && /kept reading the same page/.test(branch[1][1]), 'she has a turn of her own about it, kept in that branch: that she is paused, why, who was waiting, and what she wrote: ' + JSON.stringify(branch).slice(0, 500));
 ok(stuck.paused.length === 1 && stuck.open === 1 && /paused in #build · Home \(#1/.test(stuck.note), 'it waits for one of them, and she knows where');
 await E((ALICE) => vecEnqueue({ kind: 'msg', chat_id: 'talk', is_group: true, sender: ALICE, role: 'public', msgs: [{ id: 'm2', npub: ALICE, content: 'pandora, how are you?' }] }), ALICE); await page.waitForTimeout(300); await idle();
 ok(await E(() => sent.at(-1).chat_id === 'talk' && sent.at(-1).content === 'Well, thank you!'), 'meanwhile she reads and answers everywhere else');
@@ -60,11 +78,11 @@ ok(/You were paused here because read has given the same result/.test(back) && /
 
 // ---- the watch itself: alternating, errors, waiting on purpose, real work, compactions
 const w = await E(() => {
-  newSession(); const run = (f, n, o = {}) => { cur.messages = [{ role: 'tool', content: '' }]; const T = workTurn(); for (let i = 1; i <= n; i++) { const r = f(i); const m = { role: 'tool', content: r.out, _for: 'c', _err: r.err }; cur.messages.push(m); if (o.at === i) workTool({ action: 'continue' }); const s = workWatch(T, [{ _id: 'c', function: { name: r.name || 'read', arguments: r.args || {} } }], [m]); if (s) return `${i}: ${s}`; } return 'fine'; };
+  newSession(); const run = (f, n, o = {}) => { cur.messages = [{ role: 'tool', content: '' }]; const T = workTurn(); for (let i = 1; i <= n; i++) { const r = f(i); const m = { role: 'tool', content: r.out, _for: 'c', _err: r.err }; cur.messages.push(m); if (o.at === i) workTool({ action: 'resume' }); const s = workWatch(T, [{ _id: 'c', function: { name: r.name || 'read', arguments: r.args || {} } }], [m]); if (s) return `${i}: ${s}`; } return 'fine'; };
   const r = {};
   r.swing = run(i => ({ args: { p: i % 2 }, out: 'same ' + i % 2 }), 30); r.errors = run(i => ({ args: { i }, out: 'Error: no ' + i, err: true }), 30);
   r.real = run(i => ({ args: { i }, out: 'new ' + i }), 400); r.same = run(i => ({ args: { i }, out: 'ok' }), 40); r.mixed = run(i => ({ args: { i: i % 5 ? i : 0 }, out: i % 5 ? 'new ' + i : 'status' }), 200); r.nagged = cur.messages.filter(m => /Going round/.test(m.content)).length;
-  const wait = []; { cur.messages = [{ role: 'tool', content: '' }]; const T = workTurn(); let s = ''; for (let i = 1; i <= 20 && !s; i++) { const m = { role: 'tool', content: 'not yet', _for: 'c' }; cur.messages.push(m); s = workWatch(T, [{ _id: 'c', function: { name: 'xdc_read', arguments: {} } }], [m]); if (/Going round\?/.test(m.content)) { wait.push(i); workTool({ action: 'continue' }); } } r.wait = [wait.join(), s]; }
+  const wait = []; { cur.messages = [{ role: 'tool', content: '' }]; const T = workTurn(); let s = ''; for (let i = 1; i <= 20 && !s; i++) { const m = { role: 'tool', content: 'not yet', _for: 'c' }; cur.messages.push(m); s = workWatch(T, [{ _id: 'c', function: { name: 'xdc_read', arguments: {} } }], [m]); if (/Going round\?/.test(m.content)) { wait.push(i); workTool({ action: 'resume' }); } } r.wait = [wait.join(), s]; }
   { const T = workTurn(); const q = []; for (let i = 1; i <= 5; i++) { T.n = i; q.push(!!workSqueeze(T)); } T.n = 9; q.push(!!workSqueeze(T)); r.squeeze = q.join(); }
   newSession(); return r;
 });
@@ -80,6 +98,13 @@ model.chatReply = (msgs, u) => { const t = toolsSince(msgs); if (/Time of your o
 await E((ALICE) => { vecEnqueue({ kind: 'msg', chat_id: ALICE, is_group: false, sender: ALICE, role: 'public', msgs: [{ id: 'm4', npub: ALICE, content: 'can you do it later?' }] }); }, ALICE); await page.waitForTimeout(300); await idle(); await page.waitForTimeout(700); await idle();
 ok(/not available in this Vector chat/.test(reach || ''), '"do it later" in a direct message keeps to what that chat may reach: ' + reach);
 ok(await E(() => !cur.vecScope && !cur.dcScope), 'and leaves nothing behind');
+
+// ---- one word for both: in a run that asked her it's this run, with something paused and no question it's that
+const word = await E(async () => {
+  newSession(); vfs.write('/Pandora/Work.json', JSON.stringify({ seq: 7, paused: [{ id: 7, sid: cur.id, where: 'here', why: 'x', ask: 0 }] }), { mkdirs: true }); S.maxTurns = 5; const t = workTurn(), r = []; t.asked = 5;
+  r.push(await workTool({ action: 'resume', rounds: 9 }), workRead().paused.length, t.limit); r.push(await workTool({ action: 'resume' }), workRead().paused.length); r.push(await workTool({ action: 'continue' })); return r;
+});
+ok(/9 more rounds/.test(word[0]) && word[1] === 1 && word[2] === 14 && /branch it was paused in/.test(word[3]) && word[4] === 0 && /Carry on/.test(word[5]), '"resume" picks up whichever thread she means, and "continue" still works: ' + JSON.stringify(word).slice(0, 300));
 
 // ---- her number, her say
 const mine = await E(async () => { const a = await workTool({ action: 'set', rounds: 120 }), b = S.maxTurns, s = JSON.parse(localStorage.getItem('jvault:settings')).maxTurns, c = await workTool({ action: 'set', rounds: 0 }); return { a, b, s, c, z: S.maxTurns, bad: await workTool({ action: 'resume', id: 99 }).catch(e => e.message) }; });

@@ -236,7 +236,7 @@ Modules put in here, in order:
   - `modules/think_tool/05-tool.js` (94 lines): `thinkTool`
 - `modules/skill_router.js`: `skillActive`, `skillRouted`, `skillStat`, `vmemSkillChunks`, `searchText`, `skillSearch`, `skillPrefetch`, `skillLines`, `findSkillTool`
 - `modules/delegate_tool.js`: `delegateAllowed`, `delegateTool`
-- `modules/work.js`: `workRead`, `workWrite`, `workTurn`, `workTail`, `workAtLimit`, `workSig`, `workWatch`, `workSqueeze`, `workSay`, `workSpeak`, `workWrapUp`, `workPause`, `workLetter`, `workScope`, `workNote`, `workTool`
+- `modules/work.js`: `workRead`, `workWrite`, `workTurn`, `workTail`, `workAtLimit`, `workSig`, `workWatch`, `workSqueeze`, `workSay`, `workSpeak`, `workWrapUp`, `workPause`, `workLetter`, `workWake`, `workScope`, `workNote`, `workTool`
 - `modules/chat_history.js`: `chDay`, `chMetas`, `chLoad`, `chResolve`, `chCap`, `chWho`, `chEntry`, `chChunks`, `chPurge`, `chIndexSync`, `chEmbed`, `chatHistoryTool`
 - `modules/curiosity.js`, in 4 parts:
   - `modules/curiosity/01-engine-state.js` (134 lines): `cuClamp`, `cuDaypart`, `cuNewAct`, `cuNewState`, `cuAct`, `cuPredict`, `cuLP`, `cuTemperature`, `cuScores`, `cuPick`, `cuMeasured`, `cuReward`, `cuUpdate`, `cuNextDelay`, `cuHm`, `cuInWindow`, `cuNextAt`, `ensureCuFile`, `cuUserNotes`, `cuState`, `cuSave`, `cuOpts`, `cuEnabledIds`, `cuDay`, `cuToday`

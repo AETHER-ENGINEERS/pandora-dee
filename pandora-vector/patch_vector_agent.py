@@ -3,8 +3,9 @@
 send_message (DM or channel, threaded replies), react, send_typing, edit_message, delete_message
 (hers anywhere, and in a DM her copy of one she received), hide_community_message (someone else's, as a
 moderator), create_channel_with and edit_channel (a channel's view: chat, forum or voice, and its topic),
-send_file_bytes (a file sent as base64, DM or channel), download_attachment (returns base64) and
-get_new_events (reactions, edits, deletes, community invites, removals).
+send_file_bytes (a file sent as base64, DM or channel), download_attachment (returns base64),
+get_new_events (reactions, edits, deletes, community invites, removals) and emoji packs (subscribe_emoji_pack,
+unsubscribe_emoji_pack, list_emojis, refresh_emoji_packs: the same names the home host's bridge uses).
 
 Written against Vector v0.5.2, whose own vector-agent already has community nicknames
 (get_community_nicknames, set_community_nickname), voice calls (voice_join, voice_leave, voice_state),
@@ -449,6 +450,65 @@ HANDLER_METHODS = r'''
 
 '''
 
+# Custom emoji, marked on its own so an agent patched before this gains just these tools when the patch is run again.
+EMOJI_MARK = '// pandora-dee emoji additions'
+
+EMOJI_HELPERS = r'''
+// pandora-dee emoji additions: equip an emoji pack, and its :codes: show as pictures in what you send.
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct PandoraPackRequest {
+    #[schemars(description = "The pack: its naddr1..., or a vectorapp.io/emojis/pack/... link")]
+    pub naddr: String,
+}
+
+/// The naddr in what was given: people share packs as links.
+fn pandora_pack_naddr(given: &str) -> String {
+    let given = given.trim();
+    let from = given.find("naddr1").map_or(given, |i| &given[i..]);
+    from.chars().take_while(char::is_ascii_alphanumeric).collect()
+}
+
+'''
+
+EMOJI_TOOLS = r'''
+    // === pandora-dee emoji additions ===
+
+    #[tool(description = "Equip an emoji pack by its naddr1... or its link, once: from then on, write its emojis as :code: in what you send. Returns the pack's codes.")]
+    async fn subscribe_emoji_pack(&self, Parameters(req): Parameters<PandoraPackRequest>) -> Result<CallToolResult, McpError> {
+        match vector_core::emoji_packs::subscribe_pack(&pandora_pack_naddr(&req.naddr)).await {
+            Ok(pack) => {
+                let codes: Vec<String> = pack.emojis.iter().map(|e| format!(":{}:", e.shortcode)).collect();
+                jade_ok(serde_json::json!({ "equipped": pack.title, "codes": codes }).to_string())
+            }
+            Err(e) => jade_err(e),
+        }
+    }
+
+    #[tool(description = "Unequip an emoji pack by its naddr1... or its link.")]
+    async fn unsubscribe_emoji_pack(&self, Parameters(req): Parameters<PandoraPackRequest>) -> Result<CallToolResult, McpError> {
+        match vector_core::emoji_packs::unsubscribe_pack(&pandora_pack_naddr(&req.naddr)).await {
+            Ok(()) => jade_ok("Unequipped.".to_string()),
+            Err(e) => jade_err(e),
+        }
+    }
+
+    #[tool(description = "Every custom emoji you can use now: write :code: in a message. Two packs sharing a name are numbered, :love~1: and :love~2:.")]
+    async fn list_emojis(&self) -> Result<CallToolResult, McpError> {
+        let codes: Vec<String> = vector_core::emoji_packs::sendable_emojis().iter().map(|e| format!(":{}:", e.code)).collect();
+        jade_ok(serde_json::json!(codes).to_string())
+    }
+
+    #[tool(description = "Fetch your emoji packs again from the relays: packs equipped from another device, and changes to a pack.")]
+    async fn refresh_emoji_packs(&self) -> Result<CallToolResult, McpError> {
+        match vector_core::emoji_packs::refresh_subscribed_packs().await {
+            Ok(packs) => jade_ok(serde_json::json!(packs.iter().map(|p| p.title.clone()).collect::<Vec<_>>()).to_string()),
+            Err(e) => jade_err(e),
+        }
+    }
+
+'''
+
 def insert_before(text, anchor, block, what):
     i = text.find(anchor)
     if i < 0:
@@ -468,12 +528,16 @@ def main():
     if not tools.is_file() or not handler.is_file():
         sys.exit(f'{root} does not look like crates/vector-agent (src/tools.rs and src/handler.rs missing)')
     t, h = tools.read_text(encoding='utf-8'), handler.read_text(encoding='utf-8')
-    if MARK in t and MARK in h:
+    if MARK in t and MARK in h and EMOJI_MARK in t:
         print('vector-agent is already patched for Jade.')
         return
     if MARK not in t:
         t = insert_before(t, '/// A Mini App session the agent joined', HELPERS, 'the Mini App session struct')
         t = insert_before(t, '    // === Mini Apps (WebXDC) ===', TOOLS, 'the Mini Apps tool section')
+        tools.write_text(t, encoding='utf-8')
+    if EMOJI_MARK not in t:
+        t = insert_before(t, '/// A Mini App session the agent joined', EMOJI_HELPERS, 'the Mini App session struct')
+        t = insert_before(t, '    // === Mini Apps (WebXDC) ===', EMOJI_TOOLS, 'the Mini Apps tool section')
         tools.write_text(t, encoding='utf-8')
     if MARK not in h:
         h = insert_after(h, 'use vector_core::{InboundEventHandler, Message};\n', HANDLER_TOP, 'the handler imports')
@@ -485,7 +549,7 @@ def main():
         else:
             h = insert_after(h, 'impl InboundEventHandler for AgentEventHandler {\n', REMOVED_METHOD, 'the agent event handler')
         handler.write_text(h, encoding='utf-8')
-    print('Patched vector-agent: send_message, react, send_typing, edit_message, delete_message, hide_community_message, create_channel_with, edit_channel, send_file_bytes, download_attachment, get_new_events.')
+    print('Patched vector-agent: send_message, react, send_typing, edit_message, delete_message, hide_community_message, create_channel_with, edit_channel, send_file_bytes, download_attachment, get_new_events, subscribe_emoji_pack, unsubscribe_emoji_pack, list_emojis, refresh_emoji_packs.')
 
 if __name__ == '__main__':
     main()

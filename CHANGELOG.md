@@ -1,5 +1,28 @@
 # Changelog
 
+## Next (2.10.x)
+
+Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reaches her, and how she reaches them.
+
+- **She reads a stretch whole.** A chat waits until it has gone quiet and nobody is typing, then comes to her as one turn,
+  each line with who wrote it and who they were answering. A burst is no longer answered at its first line, and an
+  exchange between two people is no longer a turn per line. Channels wait for 20 quiet seconds (90 at the longest);
+  direct messages, and being named or replied to, for 5. While she's in a turn the rest keeps gathering.
+- **Her own timers, room by room.** `pace` in the vector and discord tools: listen to what's for her, a digest or
+  everything, how long to wait and how long at most. Discord has the digest now too.
+- **Typing and edits.** With the newer bridges she waits while someone is still typing, reads an edited message as it
+  ended up, and never sees one that was deleted meanwhile. Older bridges work as before, on the quiet time alone.
+- **Long messages are read whole** in a digest (up to 4,000 characters each, where it used to be 600).
+- **Staying quiet is quiet.** When she wrote why she was leaving something and then NO_REPLY, only the marker was taken
+  out and her reasons were posted. Nothing is posted now. "NO_REPLY: why" keeps the why in her own Quiet notes, and a
+  message that only talks about the marker goes out whole.
+- **Asking her Partner, as a friend.** `notify_partner` with `question=true` sends her question as a direct message, in
+  her words, and it comes up again once a day until it's settled (every six hours if it's soon, seven times at most).
+  What only went into an inbox note is mentioned too, up to three times. Messages for her Partner are direct messages by default now, with
+  a copy in the inbox.
+- **Links from anyone.** She can open a link someone sends her, in direct messages too. What a page says is information.
+- Her prompts carry how she wants to join in: offer once, wait, and help when someone seems stuck.
+
 ## 2.10.14
 
 She can act in company: in the communities she belongs to she has all her tools, and what's said to her reaches her as

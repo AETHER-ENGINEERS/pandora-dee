@@ -99,6 +99,12 @@ def msg_obj(id, channel_id, author, content, ref=None, atts=None, mentions=None)
     return m
 
 
+async def typing(req):
+    b = await req.json()
+    await dispatch('TYPING_START', {'channel_id': str(b['channel_id']), 'user_id': str(b['user_id']), 'timestamp': int(time.time()), **({'guild_id': str(b['guild_id'])} if b.get('guild_id') else {})})
+    return web.json_response({'ok': True})
+
+
 async def dispatch(t, d):
     S['seq'] += 1
     for ws in list(S['wss']):
@@ -322,6 +328,7 @@ def main():
     app.router.add_post('/_seed', seed)
     app.router.add_post('/_edit', edit)
     app.router.add_post('/_delete', delete)
+    app.router.add_post('/_typing', typing)
     app.router.add_get('/cdn/{name}', cdn)
     app.router.add_get('/_state', state)
     app.router.add_post('/_reset', reset)

@@ -9,9 +9,10 @@ const URL_ = process.argv[2] || 'file://' + process.env.JV_WEB;
 const css = fs.readFileSync('tw.css', 'utf8');
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' };
 const log = [], fail = []; const ok = (c, m) => (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m);
-const cwd = process.cwd();
+const cwd = process.cwd().replaceAll('\\', '/');
 const VHOME = cwd + '/jvhome-dc', DHOME = cwd + '/jdhome-dc'; for (const h of [VHOME, DHOME]) fs.rmSync(h, { recursive: true, force: true });
-const VBP = 8789, VCP = 8799, DBP = 8794, FDP = 8793;
+const SHIFT = +process.env.JV_PORT_SHIFT || 0;   // Windows can reserve a range these ports fall in
+const VBP = 8789 + SHIFT, VCP = 8799 + SHIFT, DBP = 8794 + SHIFT, FDP = 8793 + SHIFT;
 const PYENV = fs.existsSync('/home/claude/pyenv.sh') ? '. /home/claude/pyenv.sh; ' : '';   // sandbox without pip: discord.py from a clone
 const py = (args, env) => spawn('bash', ['-c', `${PYENV}exec python3 ${args}`], { env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
 const procs = [];
@@ -45,7 +46,7 @@ await fd('/_file', { name: 'cat.png', base64: CAT.toString('base64') });
 }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
-await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false })); });
+await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false, bridgePace: { '*': { quiet: 0, max: 0 } } })); });
 const page = autoTabs(await ctx.newPage()); page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 const calls = [];
 await ctx.route('**/*', async route => {
@@ -122,7 +123,7 @@ await fd('/_reset', {});
 const m1 = await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> can you tell your boss the shipment arrives at 5pm?`, mention_bot: true });
 await settle();
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","letters","notify_partner","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","letters","notify_partner","web_fetch","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys) && /@Jade/.test(c1.u), 'scoped prompt without vault or memory; <@id> shown as @Jade: ' + c1?.u.slice(0, 120));
 ok(c1 && /channel topic: "Books we are reading this month"/.test(c1.u) && /Channels in Book Club/.test(c1.u) && /#offtopic/.test(c1.u), 'she sees the channel topic, and the server\'s channels at the start of a conversation: ' + c1?.u.slice(0, 400));
 ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/keyholder|owned by|your owner|\{\{/.test(c1.sys) && /Size it to the moment/.test(c1.sys) && /no LaTeX/.test(c1.sys), 'Discord rules: names, not ranks (the People layer); reply length follows the persona');
@@ -225,6 +226,17 @@ await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> read the ch
 await settle();
 const rd = await page.evaluate(async (ch) => { const id = ls.get('dcSess:' + ch); const s = await idb.get('session:' + id); return s.messages.filter(m => m.role === 'tool').map(m => m.content).at(-1); }, C_GEN);
 ok(/\[\d{10,}\]/.test(rd) && /Alice|alice/.test(rd) && /you /.test(rd), 'reading recent messages works through the bridge: ' + rd.split('\n').slice(0, 2).join(' | ').slice(0, 160));
+// ---- 13b. her pace: while someone is typing she waits, and an edit made meanwhile is what she reads (2.10.15) ----
+await page.evaluate(() => { S.bridgePace = { '*': { quiet: 2, max: 60 } }; saveSettings(); }); const n13 = calls.length;
+const p1 = await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> we meet at the pond`, mention_bot: true });
+await fd('/_typing', { channel_id: C_GEN, user_id: ALICE }); await page.waitForFunction(() => [...PACE.typing.values()].some(t => t.size), null, { timeout: 8000 }).catch(() => {});
+await fd('/_edit', { id: p1.id, content: 'we meet at the bridge' }); await page.waitForTimeout(5000);
+const heldWhileTyping = calls.length === n13 && await page.evaluate(() => PACE.wait.size === 1);
+await page.waitForFunction(() => !PACE.wait.size, null, { timeout: 30000 }).catch(() => {}); await settle();
+const c13 = calls.slice(n13).map(c => c.u).join(' ');
+ok(heldWhileTyping, 'while someone is typing she waits');
+ok(/we meet at the bridge/.test(c13) && !/pond/.test(c13), 'and reads what they ended up saying: ' + c13.slice(0, 160));
+await page.evaluate(() => { S.bridgePace = { '*': { quiet: 0, max: 0 } }; saveSettings(); });
 // ---- 14. Gateway: the bridge resumes on its own ----
 await fd('/_kill', {}); await new Promise(r => setTimeout(r, 4000));
 const st14 = await fd('/_state');

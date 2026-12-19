@@ -101,8 +101,8 @@ function vecAddressee(m, group) {
   const mentions = me ? [] : [...new Set((t.match(/npub1[02-9ac-hj-np-z]{20,}/g) || []).filter(n => n !== mine))].map(vecName);
   return { me: me || named, line: bridgeForLine({ me, named, replyTo, mentions }) };
 }
+/** Is it for her: a reply to her, her npub, or one of her names? */
 function vecTriggered(m) {
-  if (S.vecTrigger === 'all') return true;
   if (VEC.npub && (m.replied_to_npub === VEC.npub || String(m.content || '').includes(VEC.npub))) return true;
   const words = vecList(S.vecWords || 'pandora').map(w => w.toLowerCase()); const t = String(m.content || '').toLowerCase();
   return words.some(w => new RegExp(`(^|[^\\p{L}\\p{N}_])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'u').test(t));
@@ -115,9 +115,9 @@ async function vecPoll() {
     const raw = await vcall('get_new_messages');
     const msgs = /^\s*\[/.test(raw) ? vjson(raw, []) : [];
     for (const m of blGate('vector', msgs)) vecIncoming(m);
-    vecDigestDue();
     const ev = vjson(await vcall('get_new_events').catch(() => '[]'), []) || [];
-    for (const e of ev) await vecEvent(e).catch(err => console.warn(err));
+    for (const e of ev) { paceEvent('Vector', e); await vecEvent(e).catch(err => console.warn(err)); }
+    paceTick(); asksTick();
     // the communities she's in, kept fresh (a join, a new channel or a rename made elsewhere shows up within minutes)
     if (Date.now() - (VEC.chansAt || 0) > 120000) await vecRefreshCommunities().then(() => { try { blRenderMirrorState?.(); } catch {} }).catch(() => {});
     if (S.vecXdcWake !== false) for (const [topic, x] of Object.entries(VEC.xdc)) {
@@ -138,7 +138,7 @@ function vecIncoming(m) {
   const sender = m.npub || (m.is_group ? '' : m.chat_id);
   const role = vecRole(sender);
   m = blBridged(m, sender);
-  vecEnsureName(sender);
+  vecEnsureName(sender); let direct = !m.is_group;
   VEC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || '').slice(0, 200) }); if (VEC.log.length > 200) VEC.log.shift();
   let answer = false, why = '';
   if (!m.is_group) {
@@ -150,15 +150,14 @@ function vecIncoming(m) {
     const heard = role === 'owner' || vecChannelAllowed(m.chat_id);
     if (!heard && S.vecInboxUnanswered !== false) vecNoteUnheard(m, sender);
     const inRoom = heard;
-    answer = inRoom && vecTriggered(m);
-    if (inRoom && !answer && S.vecTrigger === 'digest') { vecDigestAdd(m, sender); return; }
-    if (answer && VEC.digest?.[m.chat_id]) { const d = VEC.digest[m.chat_id]; delete VEC.digest[m.chat_id]; vecEnqueue({ kind: 'msg', chat_id: m.chat_id, is_group: true, sender, role, msgs: [...d.msgs, m], digest: true, named: m.id }); return; }
+    direct = inRoom && vecTriggered(m);
+    answer = direct || (inRoom && paceOf('Vector', m.chat_id, true).listen !== 'mention');
   }
   if (!answer) {
     if (why && S.vecInboxUnanswered !== false) vecInboxAdd({ from: sender, chat: m.chat_id, text: m.content || (m.attachments?.length ? '[file]' : ''), note: 'not answered: DM policy' });
     return;
   }
-  vecEnqueue({ kind: 'msg', chat_id: m.chat_id, is_group: !!m.is_group, sender, role, msgs: [m] });
+  paceAdd('Vector', { chat_id: m.chat_id, is_group: !!m.is_group, sender, role, msgs: [m] }, direct);
 }
 
 

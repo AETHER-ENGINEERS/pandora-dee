@@ -11,7 +11,7 @@ function renderVecSettings() {
   const sync = () => {
     on.checked = !!S.vecOn; $('#sVecImages').checked = S.vecImages !== false; $('#sVecXdc').checked = S.vecXdcWake !== false;
     const ha = $('#sVecHearAll'); if (ha) ha.checked = S.vecHearAll !== false;
-    for (const [id, k] of Object.entries(F)) { const el = $('#' + id); if (el) el.value = S[k] ?? ({ vecDm: 'anyone', vecTrigger: 'mention', vecWords: 'pandora', vecNotify: 'inbox', vecPoll: 5, vecDigest: 30 }[k] ?? ''); }
+    for (const [id, k] of Object.entries(F)) { const el = $('#' + id); if (el) el.value = S[k] ?? ({ vecDm: 'anyone', vecTrigger: 'mention', vecWords: 'pandora', vecNotify: 'now', vecPoll: 5, vecDigest: 30 }[k] ?? ''); }
     renderVecSettings();
   };
   for (const [id, k] of Object.entries(F)) { const el = $('#' + id); if (el) el.addEventListener('change', () => { S[k] = k === 'vecPoll' ? Math.max(2, Math.min(120, +el.value || 5)) : k === 'vecDigest' ? Math.max(5, Math.min(1440, +el.value || 30)) : el.value.trim(); saveSettings(); if (['vecUrl', 'vecToken'].includes(k) && S.vecOn) vecConnect(); }); }

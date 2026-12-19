@@ -466,6 +466,7 @@ class Bridge:
         self.token = bot_token
         self.max_age = max_age
         self.queue = collections.deque(maxlen=queue_max)
+        self.events = []
         self.lock = threading.Lock()
         self.ready = threading.Event()
         self.loop = asyncio.new_event_loop()
@@ -489,7 +490,7 @@ class Bridge:
         bridge = self
         intents = discord.Intents.default()          # guilds, guild messages, DMs, reactions, typing...
         intents.message_content = self.content_intent  # privileged: switch it on under Bot -> Privileged Gateway Intents
-        intents.typing = False
+        intents.typing = True                        # not privileged: she waits while someone is still typing
         intents.presences = False
 
         class JadeClient(discord.Client):
@@ -514,12 +515,21 @@ class Bridge:
                 if bridge.archive:
                     await bridge.archive.record('create', message)
 
+            async def on_raw_typing(self, payload):
+                if not (self.user and payload.user_id == self.user.id):
+                    bridge.event({'type': 'typing', 'chat_id': str(payload.channel_id), 'user_id': str(payload.user_id), 'until': time.time() + 10})
+
             async def on_raw_message_edit(self, payload):
                 m = getattr(payload, 'message', None)
+                data = getattr(payload, 'data', None) or {}
+                if data.get('edited_timestamp') and isinstance(data.get('content'), str):   # a link preview arrives as an edit too, without this
+                    bridge.event({'type': 'update', 'chat_id': str(payload.channel_id), 'message_id': str(payload.message_id), 'edited': True,
+                                  'content': m.clean_content if m is not None else data['content']})
                 if bridge.archive and m is not None:
                     await bridge.archive.record('edit', m)
 
             async def on_raw_message_delete(self, payload):
+                bridge.event({'type': 'deleted', 'chat_id': str(payload.channel_id), 'message_id': str(payload.message_id)})
                 if bridge.archive:
                     bridge.archive.deleted(payload.message_id, payload.channel_id, payload.guild_id)
 
@@ -611,6 +621,11 @@ class Bridge:
         with self.lock:
             self.queue.append(item)
 
+    def event(self, e):
+        with self.lock:
+            self.events.append(e)
+            del self.events[:-500]
+
     def drain(self):
         with self.lock:
             items = list(self.queue)
@@ -658,6 +673,11 @@ class Bridge:
 
     async def t_get_new_messages(self, a):
         return self.drain()
+
+    async def t_get_new_events(self, a):
+        with self.lock:
+            items, self.events = self.events, []
+        return items
 
     async def t_send_message(self, a):
         d = self.discord
@@ -834,6 +854,7 @@ TOOLS = {
     'status': 'Is the bot online? Returns the bot user, warnings and server count.',
     'my_user': 'The bot account (id, username).',
     'get_new_messages': 'Messages the bot received since the last call (DMs and server messages, never from bots). Each: id, chat_id, guild_id, is_group, text, author, mentions_me, reply_to, attachments.',
+    'get_new_events': 'What happened to messages since the last call: typing (chat_id, user_id, until), update (an edit: message_id, content), deleted (message_id).',
     'send_message': 'Send text to chat_id (a channel) or user_id (a DM). content is split under 2000 characters; replied_to makes the first part a reply. Never pings @everyone/@here/roles.',
     'send_typing': 'Show the typing indicator in chat_id / user_id.',
     'react': 'Add an emoji reaction to message_id.',

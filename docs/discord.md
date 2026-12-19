@@ -121,7 +121,8 @@ The `discord` tool provides send/reply, typing, reaction, edit/delete, read/prof
 
 - `discord_history` searches the bridge's archive database (bridge started with `--archive`): one call returns a few compact lines, so recalling the server's past costs no context or rate limit. The Partner searches every archived channel; everyone else only channels the whole server can see. Config → Discord → *What you call the archive* gives it your own name in the character's instructions. See the bridge README for the query syntax.
 - `notify_partner` in a Discord chat uses `/Pandora/Discord Inbox.md`, not Vector's inbox.
-- Notification settings control inbox-only versus immediate Partner notification/DM behavior; urgent requests are handled according to that policy.
+- Notification settings control inbox-only versus immediate Partner notification/DM behavior; urgent requests are handled according to that policy. By default they are direct messages, with a copy in the inbox.
+- Bursts, reply chains, typing and her own timers for each channel work as on Vector: see [How a channel reaches her](vector.md#how-a-channel-reaches-her).
 - Attachments saved to the vault use `/attachments/discord/<date>/...` by default. Image interpretation depends on a vision-capable model and image settings.
 - Outgoing vault file sends are limited to **8 MiB**.
 

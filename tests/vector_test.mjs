@@ -6,9 +6,10 @@ const URL_ = process.argv[2] || 'file://' + process.env.JV_WEB;
 const css = fs.readFileSync('tw.css', 'utf8');
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 const log = [], fail = []; const ok = (c, m) => (c ? log : fail).push((c ? 'PASS ' : 'FAIL ') + m);
-const HOME = process.cwd() + '/jvhome-test'; fs.rmSync(HOME, { recursive: true, force: true });
-const BP = 8788, CP = 8798;
-const bridge = spawn('python3', ['pandora-vector/pandora_vector_bridge.py', '--agent', `python3 ${process.cwd()}/pandora-vector/test/fake_vector_agent.py`, '--port', String(BP), '--host', '127.0.0.1'], { env: { ...process.env, JADE_VECTOR_HOME: HOME, FAKE_CONTROL_PORT: String(CP) }, stdio: ['ignore', 'ignore', 'pipe'] });
+const HOME = process.cwd().replaceAll('\\', '/') + '/jvhome-test'; fs.rmSync(HOME, { recursive: true, force: true });
+const SHIFT = +process.env.JV_PORT_SHIFT || 0;   // Windows can reserve a range these ports fall in
+const BP = 8788 + SHIFT, CP = 8798 + SHIFT;
+const bridge = spawn('python3', ['pandora-vector/pandora_vector_bridge.py', '--agent', `python3 ${process.cwd().replaceAll('\\', '/')}/pandora-vector/test/fake_vector_agent.py`, '--port', String(BP), '--host', '127.0.0.1'], { env: { ...process.env, JADE_VECTOR_HOME: HOME, FAKE_CONTROL_PORT: String(CP) }, stdio: ['ignore', 'ignore', 'pipe'] });
 let blog = ''; bridge.stderr.on('data', d => blog += d); process.on('exit', () => { try { bridge.kill(); } catch {} });
 await new Promise(r => setTimeout(r, 2500));
 const TOKEN = fs.readFileSync(HOME + '/token', 'utf8').trim();
@@ -18,7 +19,7 @@ const OWNER = 'npub1owner000000000000000000000000000000000000000000000000000', A
 const CAT = fs.readFileSync('xdcfix/cat.png');
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
-await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false })); });
+await ctx.addInitScript(() => { try { if (window !== window.top) return; } catch {} if (!localStorage.getItem('jvault:settings')) localStorage.setItem('jvault:settings', JSON.stringify({ jadeShow: false, model: 'qwen3:8b', journalOn: false, bridgePace: { '*': { quiet: 0, max: 0 } } })); });
 const page = autoTabs(await ctx.newPage()); page.on('pageerror', e => fail.push('[pageerror] ' + e.message));
 const calls = [];   // model requests
 await ctx.route('**/*', async route => {
@@ -41,6 +42,8 @@ await ctx.route('**/*', async route => {
     else if (/what is in this picture/.test(u)) step = { content: 'A small orange square.' };
     else if (/(jade|pandora) what time/i.test(u)) step = { content: 'It is late, go to sleep.' };
     else if (/play with me/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_join', message_id: (u.match(/message (in\d+)/) || [])[1] }) : { content: 'Joined, your move!' };
+    else if (/who left the gate open/.test(u)) step = { content: "That's between the two of them, so I'll leave it.\n\nNO_REPLY" };
+    else if (/what does the quiet marker do/.test(u)) step = { content: 'Writing NO_REPLY keeps me silent, Alice.' };
     else if (/Mini App session/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_send', topic: (u.match(/session (\S+)/) || [])[1], frame: '{"move":4}' }) : { content: 'NO_REPLY' };
     else if (/message alice on vector/.test(u)) step = k === 0 ? T('vector', { action: 'send', to: ALICE, text: 'Hello from Jade' }) : { content: 'Messaged Alice.' };
     else if (/send it everywhere/.test(u)) step = k === 0 ? T('vector', { action: 'send', to: OWNER, text: 'spam' }) : { content: 'tried' };
@@ -78,7 +81,7 @@ const m1 = await ctl('/message', { chat_id: ALICE, npub: ALICE, content: "Hi Jad
 await settle();
 let L = (await ctl('/')).log;
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify(c1.tools.sort()) === '["letters","notify_partner","vector","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify(c1.tools.sort()) === '["letters","notify_partner","vector","web_fetch","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys), 'stranger sees a scoped prompt without vault or memory');
 ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/your owner|owned by|\{\{/.test(c1.sys), 'Vector rules: names, not ranks (the People layer): ' + (c1?.sys || '').slice(0, 200));
 ok(L.some(x => x.op === 'typing' && x.chat_id === ALICE), 'typing indicator while she works');
@@ -142,6 +145,14 @@ await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content:
 await settle();
 const c5c = calls.slice(b5c).find(c => /did you roll yet/.test(c.u));
 ok(c5c && /· a reply to [^:\n]+ \(replying to message|· a reply to [^:\n]+:/.test(c5c.u) && !/someone else/.test(c5c.u), 'a reply to someone else says whose it is: ' + c5c?.u.slice(0, 200));
+// ---- 5d. deciding to stay quiet is quiet: her reasons used to be posted with only the marker taken out (2.10.15) ----
+await ctl('/reset_log', {});
+await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'who left the gate open?', replied_to_npub: 'npub1rollbot9xyzrollbot9xyzrollbot9xyzrollbot9xyzrollbot' }); await settle();
+L = (await ctl('/')).log;
+ok(calls.some(c => /who left the gate open/.test(c.u)) && !L.some(x => x.op === 'send'), 'she decides to leave it, and nothing is posted: ' + JSON.stringify(L.filter(x => x.op === 'send').map(x => x.content)));
+await ctl('/message', { chat_id: 'chanB1', is_group: true, npub: ALICE, content: 'what does the quiet marker do?' }); await settle();
+L = (await ctl('/')).log;
+ok(L.some(x => x.op === 'send' && x.content === 'Writing NO_REPLY keeps me silent, Alice.'), 'talking about the marker is posted whole');
 await page.evaluate(() => { S.vecTrigger = 'mention'; saveSettings(); });
 // ---- 6. DM policy ----
 await page.evaluate(() => { S.vecDm = 'owner'; saveSettings(); }); const b6 = calls.length;

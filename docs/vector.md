@@ -50,19 +50,27 @@ With her Partner she always has every tool. With anyone else, two settings in Co
 
 Everyone else who writes to her directly gets ordinary chat.
 
-## Digest mode
+## How a channel reaches her
 
-**In channels she answers** has three choices: *When named or replied to*, *Every message*, and in between, *When
-named, and a digest of the rest*. In digest mode:
+*In channels she answers* sets what she hears everywhere, and she can change it for a single room:
 
-- Being named, replied to, or a trigger word, and DMs, are answered right away, as always.
-- Every other message in a channel she's in waits. Every **Digest every … minutes** (30 unless set, at least 5), or
-  sooner once 40 are waiting, they come to her as one turn, each with who said it. She answers once, briefly, as one
-  message to the channel, or lets it pass (`NO_REPLY`).
-- When someone names her, what was waiting in that channel comes along as the conversation it's part of, with the
-  message that named her marked, so she answers with the thread in view.
+- **When named or replied to:** only what's for her.
+- **When named, and a digest of the rest:** the rest waits and comes as one turn, every 30 minutes (*Digest every*) or once 40 messages are waiting.
+- **Everything, once it goes quiet:** each stretch of conversation as one turn, when the room has been quiet for 20 seconds with nobody typing, or after 90 seconds in a room that never pauses.
 
-A digest turn runs with public permissions. Waiting messages live in memory: a reload drops them.
+Whatever the setting, being named, replied to or written to directly reaches her after about 5 quiet seconds, so the rest of someone's thought comes with it, together with what was already waiting in that room. While she's answering one chat, the others keep gathering.
+
+She sets her own timers with `action=pace` in the `vector` and `discord` tools: `listen` (named, digest or all), `quiet` and `max` in seconds, `every` in minutes for a digest, and `reset`. Ask her for the pace of a room, or tell her what you'd like it to be.
+
+She waits for typing, and reads edits and deletions made in the meantime, when the bridge reports them. For Vector that takes a `vector-agent` built with the patch on `main` (`get_new_events` with `typing`); the Discord bridge in this release has it. Without them the quiet time does the work.
+
+When she decides to leave something, nothing is posted. If the reason is worth remembering she keeps it in `/Pandora/Quiet notes.md`.
+
+## When she wants your thoughts
+
+She sends you a direct message on the messenger where it came up, and asks the way a friend would. Until it's settled it comes up again once a day, or every six hours when it needs an answer soon, and stops after seven times. Answer her in the same direct message. What's open is in `/Pandora/Asks.json`, so it's in your backups.
+
+Messages she passes on to you are direct messages too, with a copy in the inbox note. Choose "Go to the inbox" under *Messages for you* if you'd rather not have them. Items that only went to an inbox are mentioned in a direct message, up to three times.
 
 ## Identity and permissions
 

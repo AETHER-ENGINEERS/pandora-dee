@@ -21,7 +21,7 @@ async function askTell(on, text, urgent) {
   return '';
 }
 async function askPartner(on, text, { soon, every } = {}) {
-  const o = asksRead(), a = { id: ++o.seq, text: text.slice(0, 4000), on, every: askHours(every, soon ? 6 : 24), at: Date.now(), last: 0, times: 0 };
+  const o = asksRead(), a = { id: ++o.seq, text, on, every: askHours(every, soon ? 6 : 24), at: Date.now(), last: 0, times: 0 };
   const went = await askTell(on, text, false); if (went) { a.last = Date.now(); a.times = 1; }
   const now = asksRead(); now.seq = Math.max(now.seq, a.id); now.open.push(a); asksWrite(now);
   return went ? `Sent to {{PARTNER_NAME}} as a direct message on ${went} (question #${a.id}). Until it's settled it comes back to you every ${a.every} hours, as a turn of your own to nudge them or work on it (action=again id=${a.id} every=… changes that; action=settled id=${a.id} closes it).`
@@ -39,14 +39,14 @@ function asksTool(a) {
 /** Said under her Partner's own direct messages, while something is open, so an answer is recognised as one. */
 function askNote() {
   const open = asksRead().open; if (!open.length) return '';
-  return `\n(Still open between you: ${open.slice(-5).map(x => `#${x.id} "${x.text.replace(/\s+/g, ' ').slice(0, 160)}"`).join('; ')}. If this answers one, mark it with notify_partner action=settled id=…)`;
+  return `\n(Still open between you: ${open.map(x => `#${x.id} "${x.text.replace(/\s+/g, ' ')}"`).join('; ')}. If this answers one, mark it with notify_partner action=settled id=…)`;
 }
-const askInboxOpen = () => [VEC_INBOX, DC_INBOX].filter(p => vfs.isFile(p)).flatMap(p => vfs.read(p).split('\n')).filter(l => /^- \[ \] /.test(l) && !/also sent at once|not heard:/.test(l)).map(l => l.slice(6).replace(/\*\*/g, '').slice(0, 260));
+const askInboxOpen = () => [VEC_INBOX, DC_INBOX].filter(p => vfs.isFile(p)).flatMap(p => vfs.read(p).split('\n')).filter(l => /^- \[ \] /.test(l) && !/also sent at once|not heard:/.test(l)).map(l => l.slice(6).replace(/\*\*/g, ''));
 /** What she's shown when something comes round. */
 function askTurnText(due, inbox) {
   const parts = [];
   if (due.length) parts.push(`Still open between you and {{PARTNER_NAME}}:\n${due.map(a => `- #${a.id} (asked ${new Date(a.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}): ${a.text}`).join('\n')}`);
-  if (inbox.length) parts.push(`Waiting in their inbox note, which they don't often get to${inbox.length > 10 ? ` (${inbox.length}, the latest ten here)` : ''}:\n${inbox.slice(-10).map(l => `- ${l}`).join('\n')}`);
+  if (inbox.length) parts.push(`Waiting in their inbox note, which they don't often get to:\n${inbox.map(l => `- ${l}`).join('\n')}`);
   return `[Time of your own · from the app, nobody is waiting]\n${parts.join('\n\n')}\n\n(Your plain-text answer goes to {{PARTNER_NAME}} as a direct message, so if you want to bring any of this up, do it in your own words. Pester them as much as you like: they've asked you to. If now isn't the moment, answer NO_REPLY and it comes round again. You have all your tools and this turn is yours, so if you're working on something, about this or not, go ahead with it first. notify_partner action=settled closes one, and action=again with every=hours changes how often it comes round.)`;
 }
 /** A turn of her own in her Partner's direct messages. False when neither messenger can hold one right now. */

@@ -119,7 +119,7 @@ async function vecWake(item) {
     let text = last ? String(last.content).replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
     const hush = bridgeQuiet(text); if (hush.quiet) quietNote(VEC.chans[item.chat_id]?.label || `DM with ${vecName(item.chat_id)}`, hush.note);
     if ((item.kind === 'msg' || item.kind === 'own') && text && !hush.quiet && !VEC.sentTo.has(item.chat_id)) {
-      await vcall('send_message', { chat_id: item.chat_id, content: text.slice(0, 8000), ...(item.msgs ? { replied_to: item.named || item.msgs.at(-1).id } : {}) }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));
+      await vcall('send_message', { chat_id: item.chat_id, content: text, ...(item.msgs ? { replied_to: item.named || item.msgs.at(-1).id } : {}) }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));
     } else if (item.kind === 'msg' && err && item.role === 'owner' && bridgeMayNote(VEC.errs, item.chat_id)) {
       // never the error's own text: it can carry a provider address or an account name (the details stay here)
       await vcall('send_message', { chat_id: item.chat_id, content: bridgeErrorNote(err._error), replied_to: item.msgs.at(-1).id }).catch(() => {});

@@ -12,7 +12,8 @@ Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reache
   everything, how long to wait and how long at most. Discord has the digest now too.
 - **Typing and edits.** With the newer bridges she waits while someone is still typing, reads an edited message as it
   ended up, and never sees one that was deleted meanwhile. Older bridges work as before, on the quiet time alone.
-- **Long messages are read whole** in a digest (up to 4,000 characters each, where it used to be 600).
+- **Long messages are read whole** in a digest, where they used to be cut at 600 characters, and what she sends on Vector
+  isn't cut any more either (it was, at 8,000).
 - **Staying quiet is quiet.** When she wrote why she was leaving something and then NO_REPLY, only the marker was taken
   out and her reasons were posted. Nothing is posted now. "NO_REPLY: why" keeps the why in her own Quiet notes, and a
   message that only talks about the marker goes out whole.

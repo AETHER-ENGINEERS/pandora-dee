@@ -60,7 +60,7 @@ Everyone else who writes to her directly gets ordinary chat.
 
 Whatever the setting, being named, replied to or written to directly reaches her after about 5 quiet seconds, so the rest of someone's thought comes with it, together with what was already waiting in that room. While she's answering one chat, the others keep gathering.
 
-She sets her own timers with `action=pace` in the `vector` and `discord` tools: `listen` (named, digest or all), `quiet` and `max` in seconds, `every` in minutes for a digest, and `reset`. Ask her for the pace of a room, or tell her what you'd like it to be.
+She sets her own timers with `action=pace` in the `vector` and `discord` tools: `listen` (named, digest or all), `quiet`, `max` and `named` (how soon what's for her arrives) in seconds, `every` in minutes for a digest, and `reset`. Ask her for the pace of a room, or tell her what you'd like it to be.
 
 She waits for typing, and reads edits and deletions made in the meantime, when the bridge reports them. For Vector that takes a `vector-agent` built with the patch on `main` (`get_new_events` with `typing`); the Discord bridge in this release has it. Without them the quiet time does the work.
 

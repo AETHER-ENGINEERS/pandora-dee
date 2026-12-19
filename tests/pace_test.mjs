@@ -26,7 +26,7 @@ const chain = await E(({ ALICE, BOB }) => {
 ok(!chain.mid && chain.whole && chain.item.msgs.length === 6 && chain.item.digest && !chain.item.named, 'a reply chain between two people is one stretch, not a turn for each line');
 ok(/2 people are talking here \(Alice, Bob\)/.test(chain.text) && /Bob \(message c1, replying to Alice\): point 1/.test(chain.text) && /answer NO_REPLY/.test(chain.text), 'she sees who said what, and to whom');
 ok(await E(({ ALICE, BOB }) => { for (let i = 0; i < 30; i++) say({ id: 'l' + i, npub: i % 2 ? BOB : ALICE, content: 'x' }, i * 4); const r = !ready(89) && ready(90); clean(); return r; }, { ALICE, BOB }), 'a chat that never pauses still reaches her after 90 seconds');
-const long = await E(({ ALICE, BOB }) => { const post = 'First paragraph.\n\n' + 'word '.repeat(500) + '\nThe point is at the end.'; say({ id: 'p1', npub: ALICE, content: post }); say({ id: 'p2', npub: BOB, content: 'agreed' }, 1); const t = batchText('Vector', paceItem(W()), 'here'); clean(); return t; }, { ALICE, BOB });
+const long = await E(({ ALICE, BOB }) => { const post = 'First paragraph.\n\n' + 'word '.repeat(9000) + '\nThe point is at the end.'; say({ id: 'p1', npub: ALICE, content: post }); say({ id: 'p2', npub: BOB, content: 'agreed' }, 1); const t = batchText('Vector', paceItem(W()), 'here'); clean(); return t; }, { ALICE, BOB });
 ok(/The point is at the end\./.test(long) && /\n    The point/.test(long), 'a long post is read whole, not cut at its beginning');
 
 // ---- named: a few seconds, with the conversation around it
@@ -62,11 +62,13 @@ const pace = await E(async ({ ALICE, BOB }) => {
   say({ id: 's1', npub: ALICE, content: 'x' }); r.build = !ready(44) && ready(45); say({ id: 's2', npub: ALICE, content: 'x', chat_id: 'news' }); r.digest = !ready(3599, 'news') && ready(3600, 'news');
   say({ id: 's3', npub: BOB, content: 'Pandora?', chat_id: 'news' }, 10); r.calledThere = ready(15, 'news') && W('news').msgs.length === 2;
   r.dm = (vecIncoming({ is_group: false, chat_id: ALICE, npub: ALICE, id: 'd1', content: 'hey' }), paceOf('Vector', ALICE, false).quiet);
+  await vectorTool({ action: 'pace', quiet: 3000, max: 90000, named: 40 }); const own = paceOf('Vector', 'build', true); PACE.wait.clear(); say({ id: 'z1', npub: BOB, content: 'pandora?' }); r.any = [own.quiet, own.max, !ready(39), ready(40)].join();
   r.reset = await vectorTool({ action: 'pace', reset: true }); r.after = paceOf('Vector', 'build', true).quiet; r.saved = !!JSON.parse(localStorage.getItem('jvault:settings')).bridgePace['Vector:news'];
   delete cur.vec; delete cur.vecScope; VEC.client = client; S.bridgePace = {}; clean(); return r;
 }, { ALICE, BOB });
 ok(/all of it, once it has been quiet for 20 s/.test(pace.now) && /starting values/.test(pace.now) && /quiet for 45 s/.test(pace.set) && pace.build, 'she sets how long a room waits: ' + pace.set);
 ok(/digest of the rest every 60 minutes/.test(pace.news) && pace.digest && pace.calledThere, 'one room can be a digest while another is lively, and her name still reaches her there at once');
+ok(pace.any === '3000,90000,true,true', 'any number she picks is the number, also for how soon her name reaches her: ' + pace.any);
 ok(/only message this chat/.test(pace.other) && /named, digest or all/.test(pace.bad) && pace.dm === 5 && pace.after === 20 && pace.saved, 'direct messages wait 5 s; reset goes back; it is kept');
 
 // ---- staying quiet

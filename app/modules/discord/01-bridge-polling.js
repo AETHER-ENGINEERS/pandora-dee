@@ -90,7 +90,7 @@ function dcAddressee(m, group) {
   const named = bridgeNamesMe(dcText(m), S.dcWords);
   const replyTo = !me && rt ? dcName(rt) : '';
   const mentions = me ? [] : [...new Set([...String(m.content || '').matchAll(/<@!?(\d+)>/g)].map(x => x[1]).filter(id => id !== mine))].map(dcName);
-  return { me: me || (named && !replyTo && !mentions.length), line: bridgeForLine({ me, named, replyTo, mentions }) };
+  return { me: me || named, line: bridgeForLine({ me, named, replyTo, mentions }) };
 }
 function dcTriggered(m) {
   if (S.dcTrigger === 'all') return true;

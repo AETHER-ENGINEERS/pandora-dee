@@ -73,7 +73,7 @@ Modules put in here, in order:
 
 ## core/06-decision-models.js
 
-214 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
+215 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
 
 ## core/07-sessions-chat-rendering.js
 
@@ -165,11 +165,12 @@ Modules put in here, in order:
 - `modules/sqlite_main.js`: `sqliteModule`, `isSqliteBytes`, `runSqliteCli`, `__jvSqliteBridge`
 - `modules/ctxguard.js`: `ctxTurnStart`, `ctxNoteAdd`, `ctxKey`, `ctxRatio`, `ctxLimit`, `ctxReserve`, `ctxTarget`, `msgChars`, `toolsChars`, `estRequest`, `ctxLearn`, `isCtxError`, `clip`, `shrinkMessages`, `fitContext`, `contextReport`, `showContext`
 - `modules/traj.js`: `fmtStamp`, `utcOffset`, `longToday`, `fmtWhen`, `fmtDur`, `setWhen`, `TrajDB`, `clone`, `trajRecorder`, `trajRate`, `rateBar`, `trajToOpenAI`, `trajToShareGPT`, `trajKeep`, `exportTrajectories`, `trajStats`, `renderTrajSettings`
-- `modules/net.js`, in 4 parts:
+- `modules/net.js`, in 5 parts:
   - `modules/net/01-request-guards.js` (102 lines): `secretsMap`, `fillSecrets`, `redactSecrets`, `isPrivateHost`, `hostList`, `hostMatches`, `secretHosts`, `scriptSecrets`, `secretsIn`, `checkDestination`, `isTextType`, `httpRequest`
   - `modules/net/02-secrets-config.js` (35 lines): `renderSecrets`, `setSecretHosts`
   - `modules/net/03-redaction.js` (69 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
-  - `modules/net/04-addressing.js` (44 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeTail`, `bridgeAtelierNote`
+  - `modules/net/04-addressing.js` (66 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeFree`, `bridgeRoomNote`, `bridgeTail`, `bridgeAtelierNote`
+  - `modules/net/05-dm-friends.js` (63 lines): `friendIds`, `bridgeDmScope`, `friendHere`, `friendFolder`, `friendPath`, `friendFile`, `friendFiles`, `friendNote`, `friendApprove`
 - `modules/img.js`: `isImagePath`, `resolveFile`, `vaultBlobUrl`, `hydrateMedia`, `openLightbox`, `showImageFile`, `shrinkImage`, `saveImageFile`, `embedRef`, `insertAtCursor`, `isImageFile`, `addImagesToNote`
 - `modules/xdc.js`, in 4 parts:
   - `modules/xdc/01-zip-install-updates.js` (100 lines): `XDC_USER`, `XdcDB`, `unzip`, `parseToml`, `xmime`, `xdcInstall`, `xdcInstallBytes`, `xdcInstallFromVault`, `xdcRefresh`, `xdcFind`, `xdcSendUpdate`, `xdcPublic`, `xdcDeliver`
@@ -184,13 +185,13 @@ Modules put in here, in order:
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`
-  - `modules/vector/05-digest-wake.js` (157 lines): `vecDigestAdd`, `vecDigestDue`, `vecDigestText`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
-  - `modules/vector/06-scopes-tool.js` (129 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
+  - `modules/vector/05-digest-wake.js` (163 lines): `vecDigestAdd`, `vecDigestDue`, `vecWriter`, `vecDigestText`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
+  - `modules/vector/06-scopes-tool.js` (137 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
 - `modules/discord.js`, in 4 parts:
   - `modules/discord/01-bridge-polling.js` (148 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
   - `modules/discord/02-sending-turns.js` (112 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
-  - `modules/discord/03-scopes-tool-archive.js` (128 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
+  - `modules/discord/03-scopes-tool-archive.js` (131 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
   - `modules/discord/04-settings.js` (27 lines): `renderDcSettings`, `dcInviteUrl`
 - `modules/api.js`: `apiNative`, `apiTruthy`, `apiGenToken`, `apiApply`, `apiErr`, `apiPreview`, `apiClean`, `apiSessionInfo`, `apiParams`, `apiChat`, `safeArgs`, `apiStatus`, `apiHistory`, `apiChats`, `apiFlows`, `apiFlowRun`, `apiExampleUrl`, `renderApiSettings`, `apiReadFields`
 - `modules/settings_tabs.js`: `setSettingsTab`, `filterSettings`, `showSettingsSection`, `initSettingsTabs`
@@ -277,5 +278,5 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
 - `page/html/03-settings-model-app-memory.html` (190 lines)
-- `page/html/04-settings-look-tools-connect.html` (166 lines)
+- `page/html/04-settings-look-tools-connect.html` (168 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

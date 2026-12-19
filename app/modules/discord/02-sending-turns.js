@@ -83,7 +83,7 @@ async function dcWake(item) {
       }
     }
     const display = `${dir ? `[${dir}]\n\n` : ''}[Discord ${where} · from ${who}${roleTxt}]\n${parts.join('\n\n')}`;
-    const content = `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, who: item.is_group ? 'this channel' : 'this chat' })}`;
+    const content = `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, free: bridgeFree(item, item.role), who: item.is_group ? 'this channel' : 'this chat' })}`;
     if (!cur.messages.length) chatEl.innerHTML = '';
     const umsg = { role: 'user', content, display, ts: Date.now(), _dc: true,
       speaker: item.role === 'owner' ? '{{PARTNER_NAME}} (on Discord)' : `${dcName(item.sender)} (on Discord${item.is_group ? `, in ${ch?.label || 'a channel'}` : ', a direct message'})` };

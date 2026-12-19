@@ -7,7 +7,7 @@ function renderVecSettings() {
 }
 (() => {
   const on = $('#sVecOn'); if (!on) return;
-  const F = { sVecUrl: 'vecUrl', sVecToken: 'vecToken', sVecOwner: 'vecOwner', sVecOwnerName: 'vecOwnerName', sVecAdmins: 'vecAdmins', sVecChannels: 'vecChannels', sVecDm: 'vecDm', sVecTrigger: 'vecTrigger', sVecWords: 'vecWords', sVecNotify: 'vecNotify', sVecPoll: 'vecPoll', sVecDigest: 'vecDigest' };
+  const F = { sVecUrl: 'vecUrl', sVecToken: 'vecToken', sVecOwner: 'vecOwner', sVecOwnerName: 'vecOwnerName', sVecAdmins: 'vecAdmins', sVecChannels: 'vecChannels', sVecDm: 'vecDm', sVecTrigger: 'vecTrigger', sVecWords: 'vecWords', sVecNotify: 'vecNotify', sVecPoll: 'vecPoll', sVecDigest: 'vecDigest', sBridgeReach: 'bridgeReach', sBridgeFriends: 'bridgeFriends' };
   const sync = () => {
     on.checked = !!S.vecOn; $('#sVecImages').checked = S.vecImages !== false; $('#sVecXdc').checked = S.vecXdcWake !== false;
     const ha = $('#sVecHearAll'); if (ha) ha.checked = S.vecHearAll !== false;

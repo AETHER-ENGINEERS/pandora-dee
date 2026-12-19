@@ -139,7 +139,7 @@ function vecIncoming(m) {
   const role = vecRole(sender);
   m = blBridged(m, sender);
   vecEnsureName(sender); let direct = !m.is_group;
-  VEC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || '').slice(0, 200) }); if (VEC.log.length > 200) VEC.log.shift();
+  appsSaid(m.content); VEC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || '').slice(0, 200) }); if (VEC.log.length > 200) VEC.log.shift();
   let answer = false, why = '';
   if (!m.is_group) {
     const pol = S.vecDm || 'anyone';

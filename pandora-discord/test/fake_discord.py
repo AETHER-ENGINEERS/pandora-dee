@@ -4,6 +4,7 @@
     python3 fake_discord.py --port 8790 [--reject-content-once]
 
 Control:  POST /_inject {channel_id, author, content, mention_bot, reply_to, attachments, bot}
+          (author {id, username} with webhook_id: a character speaking through a webhook; type 20: the answer to a slash command)
           POST /_seed {channel_id, author, content, reply_to, attachments}   (history only: no Gateway event, for backfills)
           POST /_edit {id, content}       POST /_delete {id}       (MESSAGE_UPDATE / MESSAGE_DELETE on the Gateway)
           POST /_file {name, base64}     (served at /cdn/<name>, for attachments)
@@ -46,6 +47,10 @@ THREADS = {'80000000000000810': {'id': '80000000000000810', 'type': 11, 'guild_i
 GUILD = {'id': '70000000000000700', 'name': 'Book Club', 'owner_id': '10000000000000100', 'member_count': 4, 'unavailable': False, 'channels': list(CHANNELS.values()), 'roles': [{'id': '70000000000000700', 'name': '@everyone', 'color': 0, 'hoist': False, 'position': 0, 'permissions': '68608', 'managed': False, 'mentionable': False, 'flags': 0}], 'emojis': [], 'stickers': [],
          'features': [], 'system_channel_flags': 0, 'premium_tier': 0, 'verification_level': 0, 'default_message_notifications': 0, 'explicit_content_filter': 0,
          'afk_timeout': 300, 'mfa_level': 0, 'preferred_locale': 'en-US', 'nsfw_level': 0, 'premium_progress_bar_enabled': False}
+GUILD['roles'] += [{**GUILD['roles'][0], 'id': '70000000000000771', 'name': 'DiceBot', 'managed': True, 'tags': {'bot_id': '10000000000000777'}},
+                   {**GUILD['roles'][0], 'id': '70000000000000772', 'name': 'Babalon', 'managed': False, 'mentionable': True},
+                   {**GUILD['roles'][0], 'id': '70000000000000773', 'name': 'Readers', 'managed': False, 'mentionable': True}]
+HOOKS = {}
 FILES = {}
 S = {'sent': [], 'msgs': {}, 'next': 5000, 'wss': [], 'seq': 0, 'calls': [], 'reactions': [], 'deleted': [], 'edited': [], 'typing': [], 'identifies': [], 'resumes': [], 'rejected': False}
 OPT = {'reject_content_once': False}
@@ -158,6 +163,11 @@ def nf(what, code):
     return _json({'message': what, 'code': code}, 404)
 
 
+def pings(b):
+    # ids as text: a browser would round them
+    return {k: [str(x) for x in v] if isinstance(v, list) else v for k, v in (b.get('allowed_mentions') or {}).items()}
+
+
 async def rest(req):
     path = req.path.split('/api/v10', 1)[-1]
     parts = [x for x in path.split('/') if x]
@@ -185,6 +195,14 @@ async def rest(req):
                 return _json({'message': 'Missing Access', 'code': 50001}, 403)
             ths = [t for t in THREADS.values() if t['parent_id'] == cid and t['thread_metadata']['archived']]
             return _json({'threads': ths, 'members': [], 'has_more': False})
+        if parts[2] == 'webhooks':
+            if cid == '80000000000000801':
+                return _json({'message': 'Missing Permissions', 'code': 50013}, 403)
+            if req.method == 'POST':
+                h = {'id': snow(), 'type': 1, 'channel_id': cid, 'guild_id': '70000000000000700', 'name': (await j(req)).get('name'), 'avatar': None, 'token': 'hooktoken', 'user': BOT, 'application_id': None}
+                HOOKS[h['id']] = h
+                return _json(h)
+            return _json([h for h in HOOKS.values() if h['channel_id'] == cid])
         if parts[2] == 'typing':
             S['typing'].append(cid)
             return web.Response(status=204)
@@ -211,7 +229,7 @@ async def rest(req):
             ref = (body.get('message_reference') or {}).get('message_id')
             atts = [{'id': snow(), 'filename': fname, 'size': len(fbytes), 'url': 'x', 'proxy_url': 'x', 'content_type': 'application/octet-stream'}] if fname else []
             m = msg_obj(snow(), cid, BOT, body.get('content') or '', ref, atts)
-            S['sent'].append({'chat_id': cid, 'content': body.get('content'), 'reply_to': ref, 'id': m['id'], 'allowed_mentions': body.get('allowed_mentions'),
+            S['sent'].append({'chat_id': cid, 'content': body.get('content'), 'reply_to': ref, 'id': m['id'], 'allowed_mentions': pings(body),
                               'file': fname, 'file_len': len(fbytes) if fbytes else 0, 'file_head': (fbytes or b'')[:64].decode('latin1')})
             return _json(m)
         if parts[2] == 'messages' and len(parts) >= 4:
@@ -231,6 +249,14 @@ async def rest(req):
             if len(parts) >= 6 and parts[4] == 'reactions':
                 S['reactions'].append({'id': mid, 'emoji': parts[5]})
                 return web.Response(status=204)
+    if parts[:1] == ['webhooks'] and len(parts) >= 3 and parts[1] in HOOKS:
+        h, b = HOOKS[parts[1]], await j(req)
+        if len(parts) == 3 and req.method == 'POST':
+            m = msg_obj(snow(), req.query.get('thread_id') or h['channel_id'], {'id': h['id'], 'username': b.get('username'), 'discriminator': '0000', 'avatar': None, 'bot': True}, b.get('content') or '')
+            m['webhook_id'] = h['id']
+            S['sent'].append({'chat_id': m['channel_id'], 'content': b.get('content'), 'id': m['id'], 'allowed_mentions': pings(b), 'webhook': h['id'], 'username': b.get('username')})
+            await dispatch('MESSAGE_CREATE', m)   # she hears her own webhook on the Gateway, as on Discord
+            return _json(m)
     if parts[:1] == ['guilds'] and parts[2:] == ['threads', 'active']:
         return _json({'threads': [t for t in THREADS.values() if not t['thread_metadata']['archived']], 'members': []})
     if parts[:1] == ['guilds'] and len(parts) == 2:
@@ -246,6 +272,8 @@ async def inject(req):
     a = b.get('author') or USERS['10000000000000100']
     if isinstance(a, str):
         a = USERS.get(a) or user(a, 'user' + a)
+    else:
+        a = {**user(a.get('id'), a.get('username') or 'someone'), 'global_name': None, **a}
     atts = b.get('attachments') or []
     for x in atts:
         x.setdefault('id', snow())
@@ -253,6 +281,10 @@ async def inject(req):
     ments = [BOT] if b.get('mention_bot') else []
     m = msg_obj(snow(), cid, {**a, **({'bot': True} if b.get('bot') else {})}, b.get('content') or '', b.get('reply_to'), atts, ments)
     m['embeds'] = b.get('embeds') or []
+    if b.get('webhook_id'):
+        m['webhook_id'] = str(b['webhook_id'])
+    if b.get('type'):
+        m['type'] = b['type']
     await dispatch('MESSAGE_CREATE', m)
     return _json({'id': m['id']})
 
@@ -262,6 +294,8 @@ async def seed(req):
     a = b.get('author') or USERS['10000000000000111']
     if isinstance(a, str):
         a = USERS.get(a) or user(a, 'user' + a)
+    else:
+        a = {**user(a.get('id'), a.get('username') or 'someone'), 'global_name': None, **a}
     atts = b.get('attachments') or []
     for x in atts:
         x.setdefault('id', snow())
@@ -275,6 +309,7 @@ async def edit(req):
     b = await j(req)
     m = find_msg(b['id'])
     m['content'] = b.get('content') or ''
+    m['embeds'] = b.get('embeds') or m['embeds']
     m['edited_timestamp'] = ts()
     await dispatch('MESSAGE_UPDATE', m)
     return _json({'ok': True})

@@ -50,6 +50,14 @@ ok(q.notes === 'read,curiosity' && /This time with notes only/.test(q.one) && q.
 const where = await E(() => { newSession(); cur.title = 'Window seat'; return { sys: buildApiMessages()[0].content, v: window.__appVersion }; });
 ok(/^\d+\.\d+\.\d+$/.test(where.v) && where.sys.includes(`You're on Pandora Dee ${where.v}, in the branch "Window seat"`), 'she knows her version and her branch: ' + where.v);
 
+// what she's handed she has to be offered: in her own turns, in a chat where she reaches less far, and with the tool router on
+const offer = await E(() => {
+  newSession(); const names = () => activeTools().map(t => t.function.name), r = {}, on = S.curiosityOn; S.curiosityOn = false; r.own = ['work', 'curiosity', 'letters', 'chat_history'].filter(n => names().includes(n)).join();
+  cur.vec = { chat_id: 'npub1x', is_group: false, sender: 'npub1x' }; cur.vecScope = 'public'; const v = S.vecOn; S.vecOn = true; r.dm = names().includes('work'); delete cur.vec; delete cur.vecScope; S.vecOn = v;
+  const tr = S.toolRouter; S.toolRouter = 'auto'; r.routed = routeTools(activeTools()).some(t => t.function.name === 'work'); S.toolRouter = tr; S.curiosityOn = on; return r;
+});
+ok(offer.own === 'work,curiosity,letters,chat_history' && offer.dm && offer.routed, 'she is offered what she was given: ' + JSON.stringify(offer));
+
 // helpers
 const seen = []; model.chatReply = (msgs) => { seen.push(msgs); const t = msgs.filter(m => m.role === 'tool'); return t.length < 1 ? { content: '', tool_calls: [{ function: { name: 'read', arguments: { path: '/big.md', full: true } } }] } : { content: 'word '.repeat(900) + 'END' }; };
 const helper = await E(async () => { vfs.write('/big.md', Array.from({ length: 900 }, (_, i) => 'line ' + i + ' of the long file').join('\n')); const r = await delegateTool({ task: 'sum it up in detail', context: 'c'.repeat(6000) + 'LAST', seconds: 900, max_steps: 60 }); return { r, tail: r.slice(-5) }; });

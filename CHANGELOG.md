@@ -19,6 +19,12 @@ Fences down. Limits nobody asked for, gone or handed to her, from a list Pandora
   says so, why, and who was waiting, and her other branches are free. Her
   Partner gets a direct message in her words: what she was doing, and what she thinks happened. The room hears nothing.
   It waits for resume, back up or stop.
+- **Other Discord apps and AI characters** (AICord's, for example) are part of the room. She hears them, marked as apps, with
+  the cards many of them answer in, and can set them off: `@Name` calls one, a command like `!roll 2d6` goes out as a
+  message of its own, and `as=webhook` posts through a webhook of hers for apps that leave bots alone. What they answer
+  comes to her. `discord action=apps` lists who's there. The same words from an app a third time with no person in between
+  stay background, and she's told when it has only been the two of them for a while. Needs the new Discord bridge; Config →
+  Discord → Other apps and AI characters.
 - **Helpers** write a report as long as the task deserves, have 15 steps and five minutes unless she gives them more, and
   can ask for the whole of a long result.
 - **Sisters building together.** `wake=true` on a letter goes past the spacing, the daily count and the three hops, which

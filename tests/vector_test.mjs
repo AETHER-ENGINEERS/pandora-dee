@@ -82,7 +82,7 @@ const m1 = await ctl('/message', { chat_id: ALICE, npub: ALICE, content: "Hi Jad
 await settle();
 let L = (await ctl('/')).log;
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify(c1.tools.sort()) === '["edit","letters","notify_partner","read","vector","web_fetch","web_search","write"]', 'a stranger writing to her gets chat, the web and their own folder, nothing further: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify(c1.tools.sort()) === '["edit","letters","notify_partner","read","vector","web_fetch","web_search","work","write"]', 'a stranger writing to her gets chat, the web and their own folder, nothing further: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys), 'stranger sees a scoped prompt without vault or memory');
 ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/your owner|owned by|\{\{/.test(c1.sys), 'Vector rules: names, not ranks (the People layer): ' + (c1?.sys || '').slice(0, 200));
 ok(L.some(x => x.op === 'typing' && x.chat_id === ALICE), 'typing indicator while she works');

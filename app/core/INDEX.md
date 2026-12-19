@@ -168,7 +168,7 @@ Modules put in here, in order:
 - `modules/net.js`, in 7 parts:
   - `modules/net/01-request-guards.js` (102 lines): `secretsMap`, `fillSecrets`, `redactSecrets`, `isPrivateHost`, `hostList`, `hostMatches`, `secretHosts`, `scriptSecrets`, `secretsIn`, `checkDestination`, `isTextType`, `httpRequest`
   - `modules/net/02-secrets-config.js` (35 lines): `renderSecrets`, `setSecretHosts`
-  - `modules/net/03-redaction.js` (69 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
+  - `modules/net/03-redaction.js` (70 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
   - `modules/net/04-addressing.js` (67 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeFree`, `bridgeRoomNote`, `bridgeTail`, `bridgeAtelierNote`
   - `modules/net/05-dm-friends.js` (68 lines): `friendIds`, `friendAllTools`, `bridgeDmScope`, `friendHere`, `friendFolder`, `friendPath`, `friendFile`, `friendFiles`, `friendNote`, `friendApprove`
   - `modules/net/06-pace.js` (132 lines): `paceKey`, `paceOf`, `paceHear`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeSpoken`, `bridgeQuiet`, `quietNote`
@@ -190,11 +190,12 @@ Modules put in here, in order:
   - `modules/vector/05-digest-wake.js` (134 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
   - `modules/vector/06-scopes-tool.js` (140 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
-- `modules/discord.js`, in 4 parts:
-  - `modules/discord/01-bridge-polling.js` (151 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
-  - `modules/discord/02-sending-turns.js` (114 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
-  - `modules/discord/03-scopes-tool-archive.js` (134 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
+- `modules/discord.js`, in 5 parts:
+  - `modules/discord/01-bridge-polling.js` (158 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
+  - `modules/discord/02-sending-turns.js` (116 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
+  - `modules/discord/03-scopes-tool-archive.js` (136 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
   - `modules/discord/04-settings.js` (27 lines): `renderDcSettings`, `dcInviteUrl`
+  - `modules/discord/05-apps.js` (41 lines): `appsSaid`, `appsPerson`, `appsSent`, `appsTake`, `appsNote`, `appsList`
 - `modules/api.js`: `apiNative`, `apiTruthy`, `apiGenToken`, `apiApply`, `apiErr`, `apiPreview`, `apiClean`, `apiSessionInfo`, `apiParams`, `apiChat`, `safeArgs`, `apiStatus`, `apiHistory`, `apiChats`, `apiFlows`, `apiFlowRun`, `apiExampleUrl`, `renderApiSettings`, `apiReadFields`
 - `modules/settings_tabs.js`: `setSettingsTab`, `filterSettings`, `showSettingsSection`, `initSettingsTabs`
 - `modules/bridge.js`, in 3 parts:
@@ -281,5 +282,5 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
 - `page/html/03-settings-model-app-memory.html` (190 lines)
-- `page/html/04-settings-look-tools-connect.html` (168 lines)
+- `page/html/04-settings-look-tools-connect.html` (169 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

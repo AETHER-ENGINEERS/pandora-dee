@@ -50,7 +50,7 @@ ok(typing.edit === 'so|here it is, corrected' && typing.gone === 1 && typing.non
 // ---- while she's busy it keeps gathering; free again, it comes as one turn
 const busy = await E(async ({ ALICE, BOB }) => {
   const keep = S.model; S.model = ''; S.bridgePace = { '*': { quiet: 1, max: 5 } }; vecIncoming({ is_group: true, chat_id: 'build', id: 'w1', npub: ALICE, content: 'a' }); await new Promise(r => setTimeout(r, 2300)); vecIncoming({ is_group: true, chat_id: 'build', id: 'w2', npub: BOB, content: 'b' });
-  const held = W()?.msgs.length, q = VEC.q.length; await new Promise(r => setTimeout(r, 1200)); let got = null; const push = VEC.q.push; VEC.q.push = function (x) { got = x; return push.call(this, x); }; VEC.busy = false; paceTick(); VEC.busy = true; VEC.q.push = push; S.model = keep; S.bridgePace = {}; clean(); return { held, q, got: got?.msgs.length };
+  const held = W()?.msgs.length, q = VEC.q.length; await new Promise(r => setTimeout(r, 1200)); let got = null; const push = VEC.q.push; VEC.q.push = function (x) { got = x; return push.call(this, x); }; VEC.busy = false; paceTick(); for (let i = 0; i < 50 && (VEC.busy || VEC.q.length); i++) await new Promise(r => setTimeout(r, 100)); VEC.busy = true; VEC.q.push = push; S.model = keep; S.bridgePace = {}; clean(); return { held, q, got: got?.msgs.length };
 }, { ALICE, BOB });
 ok(busy.held === 2 && busy.q === 0 && busy.got === 2, 'while she is in a turn the rest gathers, so she never answers a chat that moved on: ' + JSON.stringify(busy));
 
@@ -82,18 +82,25 @@ const ask = await E(async ({ ALICE, BOSS }) => {
   r.said = await runTool('notify_partner', { message: 'Alice would like files shared in DMs. She seems lovely and has a comic to finish. What do you think?', question: true }, null); r.inbox = vfs.isFile(VEC_INBOX) && /comic/.test(vfs.read(VEC_INBOX));
   r.closed = await runTool('notify_partner', { action: 'open' }, null).catch(e => e.message); r.pass = await runTool('notify_partner', { message: 'Alice says thank you' }, null);
   delete cur.vec; delete cur.vecScope; r.first = sent.map(x => [x.chat_id === BOSS, x.content]); r.note = askNote(); sent.length = 0;
-  const t = Date.now(), at = async h => { sent.length = 0; await asksTick(t + h * 3600e3); return sent.map(x => x.content).join('\n'); };
-  r.h1 = await at(1); r.h25 = await at(25); r.h26 = await at(26);
-  r.open = await runTool('notify_partner', { action: 'open' }, null); r.settled = await runTool('notify_partner', { action: 'settled', id: 1 }, null); r.h60 = await at(60); r.empty = askNote();
-  // an old inbox nobody looked at: mentioned, a few times at most
-  vfs.write(VEC_INBOX, '# Vector Inbox\n\n- [ ] **Mon** · Bob in DM: the door code changed\n- [x] **Mon** · Bob in DM: done already\n- [ ] **Tue** · Bob in DM · _also sent at once_: you know this\n'); const o = asksRead(); o.inboxAt = 0; o.inbox = {}; asksWrite(o);
-  r.in = []; for (const h of [100, 102, 127, 152, 177, 202]) r.in.push(await at(h)); VEC.client = client; return r;
+  // what comes round is a turn of hers, not a line from the app: caught here before it runs
+  const t = Date.now(), at = async h => { VEC.q.length = 0; sent.length = 0; await asksTick(t + h * 3600e3); return VEC.q.filter(x => x.kind === 'own').map(x => x.text).join('\n') + (sent.length ? ' SENT BY THE APP' : ''); };
+  r.h1 = await at(1); r.h25 = await at(25); r.item = VEC.q.map(x => [x.kind, x.chat_id === BOSS, x.role, x.is_group]).join(); r.h26 = await at(26); r.many = []; for (let d = 3; d < 60; d++) r.many.push(!!(await at(d * 24)));
+  r.open = await runTool('notify_partner', { action: 'open' }, null); r.again = await runTool('notify_partner', { action: 'again', id: 1, every: 2 }, null); r.h2 = [await at(1443), await at(1447), await at(1449)].map(Boolean).join();
+  r.settled = await runTool('notify_partner', { action: 'settled', id: 1 }, null); r.after = await at(2000); r.empty = askNote();
+  // an inbox nobody looked at: shown to her every day for as long as it's open
+  vfs.write(VEC_INBOX, '# Vector Inbox\n\n- [ ] **Mon** · Bob in DM: the door code changed\n- [x] **Mon** · Bob in DM: done already\n- [ ] **Tue** · Bob in DM · _also sent at once_: you know this\n'); const o = asksRead(); o.inboxAt = 0; asksWrite(o);
+  r.in = []; for (const h of [3000, 3002, 3003, 3027, 3052, 3077, 3102, 3127]) r.in.push(await at(h)); r.later = await (async () => { VEC.client = null; const x = await runTool('notify_partner', { message: 'one for later', question: true }, null); VEC.client = { request: async (m, p) => { if (p.name === 'send_message') sent.push(p.arguments); return { content: [{ type: 'text', text: '{}' }] }; } }; sent.length = 0; await asksTick(t + 4000 * 3600e3); return [x, sent.map(y => y.content).join()]; })();
+  VEC.q.length = 0; VEC.client = client; vfs.write('/Pandora/Asks.json', '{}'); return r;
 }, { ALICE, BOSS });
 ok(ask.first[0][0] && /^Alice would like files shared/.test(ask.first[0][1]) && !ask.inbox && /direct message on Vector \(question #1\)/.test(ask.said), 'a question goes straight to her Partner, in her own words: ' + ask.said);
 ok(/between you and/.test(ask.closed) && ask.first[1]?.[0] && /Alice: Alice says thank you/.test(ask.first[1][1]) && /copy in the inbox/.test(ask.pass), 'passing something on is a direct message too, with a copy in the inbox');
-ok(ask.h1 === '' && /Still on my mind.*\n- Alice would like files/.test(ask.h25) && ask.h26 === '', 'unanswered, it comes up again a day later, once');
-ok(/#1 "Alice would like/.test(ask.note) && /#1 .*Alice would like/.test(ask.open) && /^Settled/.test(ask.settled) && ask.h60 === '' && ask.empty === '', "under her Partner's messages she sees what's open, and settled means settled");
-ok(/the door code changed/.test(ask.in[1]) && !/done already|you know this/.test(ask.in.join()) && ask.in.filter(Boolean).length === 3 && ask.in[5] === '', "what only went into an inbox is mentioned, and not forever: " + JSON.stringify(ask.in.map(x => x.length)));
+ok(ask.h1 === '' && /- #1 \(asked .*Alice would like files/.test(ask.h25) && ask.item === 'own,true,owner,false' && ask.h26 === '' && !/SENT BY THE APP/.test(ask.h25), 'unanswered, it comes back to her a day later as a turn of her own with her Partner, and the app says nothing for her');
+ok(/in your own words/.test(ask.h25) && /Pester them as much as you like/.test(ask.h25) && /all your tools and this turn is yours/.test(ask.h25), 'to nudge them her way, or to work on something');
+ok(ask.many.length === 57 && ask.many.every(Boolean), 'every day, with no last time');
+ok(/every 2 hours/.test(ask.again) && ask.h2 === 'true,true,true', 'and as often as she likes: ' + ask.h2);
+ok(/#1 "Alice would like/.test(ask.note) && /#1 .*Alice would like/.test(ask.open) && /^Settled/.test(ask.settled) && ask.after === '' && ask.empty === '', "under her Partner's messages she sees what's open, and settled means settled");
+ok(ask.in[0] === '' && /the door code changed/.test(ask.in[1]) && !/done already|you know this/.test(ask.in.join()) && ask.in[2] === '' && ask.in.slice(3).every(Boolean), "what only went into an inbox is shown to her every day while it's open: " + ask.in.map(x => x.length));
+ok(/^Kept as question/.test(ask.later[0]) && ask.later[1] === 'one for later', "a question asked while they couldn't be reached goes out once they can");
 ok(await E(() => { cur.vec = { chat_id: 'build', is_group: true, sender: 'x' }; cur.vecScope = 'public'; const a = systemPrompt(); S.bridgeReach = 'rooms'; const b = systemPrompt(); S.bridgeReach = ''; delete cur.vec; delete cur.vecScope; return [a, b].every(t => /offer once, not as if it was said to you/.test(t) && /the decision is yours/.test(t) && /Don't tell the room that you're going to ask/.test(t) && /opened with web_fetch/.test(t)); }), 'every room she is in carries how she wants to take part');
 
 // ---- the same on Discord

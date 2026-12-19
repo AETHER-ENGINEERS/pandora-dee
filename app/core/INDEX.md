@@ -172,7 +172,7 @@ Modules put in here, in order:
   - `modules/net/04-addressing.js` (67 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeFree`, `bridgeRoomNote`, `bridgeTail`, `bridgeAtelierNote`
   - `modules/net/05-dm-friends.js` (63 lines): `friendIds`, `bridgeDmScope`, `friendHere`, `friendFolder`, `friendPath`, `friendFile`, `friendFiles`, `friendNote`, `friendApprove`
   - `modules/net/06-pace.js` (118 lines): `paceKey`, `paceOf`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeQuiet`, `quietNote`
-  - `modules/net/07-asks.js` (60 lines): `asksRead`, `asksWrite`, `askTell`, `askPartner`, `asksTool`, `askNote`, `askInboxOpen`, `asksTick`
+  - `modules/net/07-asks.js` (77 lines): `asksRead`, `asksWrite`, `askHours`, `askTell`, `askPartner`, `asksTool`, `askNote`, `askInboxOpen`, `askTurnText`, `askWake`, `asksTick`
 - `modules/img.js`: `isImagePath`, `resolveFile`, `vaultBlobUrl`, `hydrateMedia`, `openLightbox`, `showImageFile`, `shrinkImage`, `saveImageFile`, `embedRef`, `insertAtCursor`, `isImageFile`, `addImagesToNote`
 - `modules/xdc.js`, in 4 parts:
   - `modules/xdc/01-zip-install-updates.js` (100 lines): `XDC_USER`, `XdcDB`, `unzip`, `parseToml`, `xmime`, `xdcInstall`, `xdcInstallBytes`, `xdcInstallFromVault`, `xdcRefresh`, `xdcFind`, `xdcSendUpdate`, `xdcPublic`, `xdcDeliver`
@@ -187,12 +187,12 @@ Modules put in here, in order:
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`
-  - `modules/vector/05-digest-wake.js` (133 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
+  - `modules/vector/05-digest-wake.js` (134 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
   - `modules/vector/06-scopes-tool.js` (140 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
 - `modules/discord.js`, in 4 parts:
-  - `modules/discord/01-bridge-polling.js` (150 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
-  - `modules/discord/02-sending-turns.js` (113 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
+  - `modules/discord/01-bridge-polling.js` (151 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
+  - `modules/discord/02-sending-turns.js` (114 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
   - `modules/discord/03-scopes-tool-archive.js` (134 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
   - `modules/discord/04-settings.js` (27 lines): `renderDcSettings`, `dcInviteUrl`
 - `modules/api.js`: `apiNative`, `apiTruthy`, `apiGenToken`, `apiApply`, `apiErr`, `apiPreview`, `apiClean`, `apiSessionInfo`, `apiParams`, `apiChat`, `safeArgs`, `apiStatus`, `apiHistory`, `apiChats`, `apiFlows`, `apiFlowRun`, `apiExampleUrl`, `renderApiSettings`, `apiReadFields`

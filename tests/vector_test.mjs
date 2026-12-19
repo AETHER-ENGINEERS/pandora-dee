@@ -42,6 +42,7 @@ await ctx.route('**/*', async route => {
     else if (/what is in this picture/.test(u)) step = { content: 'A small orange square.' };
     else if (/(jade|pandora) what time/i.test(u)) step = { content: 'It is late, go to sleep.' };
     else if (/play with me/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_join', message_id: (u.match(/message (in\d+)/) || [])[1] }) : { content: 'Joined, your move!' };
+    else if (/Still open between you and/.test(u)) step = k === 0 ? T('write', { path: '/Workbench/progress.md', content: 'one more page drawn' }) : { content: 'Me again! Any thoughts on the lighthouse? I drew another page meanwhile.' };
     else if (/who left the gate open/.test(u)) step = { content: "That's between the two of them, so I'll leave it.\n\nNO_REPLY" };
     else if (/what does the quiet marker do/.test(u)) step = { content: 'Writing NO_REPLY keeps me silent, Alice.' };
     else if (/Mini App session/.test(u)) step = k === 0 ? T('vector', { action: 'xdc_send', topic: (u.match(/session (\S+)/) || [])[1], frame: '{"move":4}' }) : { content: 'NO_REPLY' };
@@ -167,6 +168,13 @@ await ctl('/pending', { community_id: 'cmD', name: 'Spam Club', inviter_npub: 'n
 await settle();
 L = (await ctl('/')).log;
 ok(L.some(x => x.op === 'accept' && x.community_id === 'cmC') && !L.some(x => x.op === 'accept' && x.community_id === 'cmD') && /Spam Club/.test(await page.evaluate(() => vfs.read(VEC_INBOX))), 'admin invites auto-accepted; others wait in the inbox');
+// ---- 7b. a question to her Partner comes round as a turn of her own: she nudges in her words, with her tools at hand (2.10.15) ----
+await ctl('/reset_log', {});
+await page.evaluate(async () => { const r = await runTool('notify_partner', { message: 'Shall the lighthouse be red or white?', question: true }, null); await asksTick(Date.now() + 25 * 3600e3); return r; }); await settle();
+L = (await ctl('/')).log.filter(x => x.op === 'send' && x.chat_id === OWNER).map(x => x.content);
+ok(L.length === 2 && L[0] === 'Shall the lighthouse be red or white?' && /^Me again! Any thoughts on the lighthouse/.test(L[1]), 'asked at once, and a day later she brings it up herself: ' + JSON.stringify(L));
+ok(await page.evaluate(() => vfs.isFile('/Workbench/progress.md')), 'and worked on something of hers in the same turn');
+await page.evaluate(() => vfs.write('/Pandora/Asks.json', '{}'));
 // ---- 8. Mini Apps ----
 await ctl('/reset_log', {});
 const xm = await ctl('/message', { chat_id: ALICE, npub: ALICE, content: 'jade, play with me', xdc: true, files: [{ name: 'tictactoe.xdc', base64: Buffer.from('PK').toString('base64') }] });

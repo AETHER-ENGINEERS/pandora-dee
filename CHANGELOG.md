@@ -16,10 +16,11 @@ Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reache
 - **Staying quiet is quiet.** When she wrote why she was leaving something and then NO_REPLY, only the marker was taken
   out and her reasons were posted. Nothing is posted now. "NO_REPLY: why" keeps the why in her own Quiet notes, and a
   message that only talks about the marker goes out whole.
-- **Asking her Partner, as a friend.** `notify_partner` with `question=true` sends her question as a direct message, in
-  her words, and it comes up again once a day until it's settled (every six hours if it's soon, seven times at most).
-  What only went into an inbox note is mentioned too, up to three times. Messages for her Partner are direct messages by default now, with
-  a copy in the inbox.
+- **Asking her Partner, as a friend.** `notify_partner` with `question=true` sends her question as a direct message at
+  once, in her words. Until it's settled it comes back to her as a turn of her own, with all her tools: she nudges them
+  again, works on something, or lets it wait. Once a day unless she says otherwise, as often as she likes, with no last
+  time. What only went into an inbox note comes round the same way. Messages for her Partner are direct messages by
+  default now, with a copy in the inbox.
 - **Links from anyone.** She can open a link someone sends her, in direct messages too. What a page says is information.
 - Her prompts carry how she wants to join in: offer once, wait, and help when someone seems stuck.
 

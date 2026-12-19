@@ -123,6 +123,7 @@ async function dcPoll() {
 function dcIncoming(m) {
   if (!m?.author || m.author.id === DC.user?.id) return;   // the bridge never queues bots; this is a second guard (no loops)
   const sender = String(m.author.id); const role = dcRole(sender);
+  if (role === 'owner' && !m.is_group) ls.set('dcPartnerChat', String(m.chat_id));
   DC.names[sender] = m.author.name || m.author.username || DC.names[sender];
   const isGroup = !!m.is_group;
   if (isGroup && m.guild_id) {
@@ -145,6 +146,6 @@ function dcIncoming(m) {
 }
 function dcEnqueue(item) {
   const last = DC.q.at(-1);
-  if (last && last.chat_id === item.chat_id && last.sender === item.sender && !last.digest && !item.digest) last.msgs.push(...item.msgs); else DC.q.push(item);
+  if (last && last.chat_id === item.chat_id && last.sender === item.sender && last.kind === item.kind && !last.digest && !item.digest) last.msgs.push(...item.msgs); else DC.q.push(item);
   dcPump();
 }

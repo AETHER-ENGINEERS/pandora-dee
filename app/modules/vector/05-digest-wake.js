@@ -49,10 +49,10 @@ async function vecTellPartner(text, urgent) {
   return false;
 }
 async function notifyPartnerTool(args) {
-  if (args.action === 'open' || args.action === 'settled') return asksTool(args);
+  if (['open', 'settled', 'again'].includes(args.action)) return asksTool(args);
   if (cur?.dc && typeof dcNotifyPartner === 'function') return dcNotifyPartner(args);   // asked from a Discord chat: Discord's inbox and DM
   const msg = String(args.message || args.text || '').trim(); if (!msg) throw new Error('notify_partner needs message');
-  if (args.question) return askPartner('Vector', msg, args.soon || args.urgent);
+  if (args.question) return askPartner('Vector', msg, { soon: args.soon || args.urgent, every: args.every });
   const from = cur?.vec?.sender || args.from || ''; const chat = cur?.vec?.chat_id || '';
   const urgent = !!args.urgent; const mode = S.vecNotify || 'now';
   const now = mode === 'now' || (mode === 'urgent' && urgent);
@@ -98,13 +98,14 @@ async function vecWake(item) {
       if (item.digest) content = batchText('Vector', item, where);
       else { display = `[Vector ${where} · from ${who}${roleTxt}]\n${parts.join('\n\n')}`; content = `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, free: bridgeFree(item, item.role), who: item.is_group ? 'this channel' : 'this chat' })}${item.role === 'owner' && !item.is_group ? askNote() : ''}`; }
       speaker = item.digest ? `Several people in ${VEC.chans[item.chat_id]?.label || 'a Vector channel'} (on Vector)` : item.role === 'owner' ? '{{PARTNER_NAME}} (on Vector)' : `${bn || vecName(item.sender)} (on Vector${item.is_group ? `, in ${VEC.chans[item.chat_id]?.label || 'a channel'}` : ', a direct message'})`;
-    } else {
+    } else if (item.kind === 'own') { content = item.text; speaker = 'Time of your own (the app)'; }   // what's open with her Partner came round (07-asks)
+    else {
       content = `[Mini App session ${item.topic} in ${vecIsDm(item.chat_id) ? 'a DM with ' + vecName(item.chat_id) : VEC.chans[item.chat_id]?.label || item.chat_id} · new events]\n` +
         item.frames.slice(-40).map(f => f.type === 'data' ? `from ${f.from ? vecName(f.from) + ' ' + f.from : 'unknown'}${f.verified ? '' : ' (unverified)'}: ${f.text ?? `[${f.bytes} binary bytes]`}` : `${f.type}${f.npub ? ' ' + vecName(f.npub) : ''}`).join('\n') +
         `\n\nIf the app needs a move or answer, send it with vector action=xdc_send topic=${item.topic} frame=<text in the app's format>. Then answer NO_REPLY (nothing goes to the chat unless you send it).`;
     }
     if (!cur.messages.length) chatEl.innerHTML = '';
-    const umsg = { role: 'user', content, display: display || content.split(/\n\((?:Your plain-text|This was said to you|Answer the messages? marked|Read it as one conversation)/)[0], ts: Date.now(), _vec: true };
+    const umsg = { role: 'user', content, display: display || content.split(/\n\((?:Your plain-text|This was said to you|Answer the messages? marked|Read it as one conversation|Your plain-text answer goes to)/)[0], ts: Date.now(), _vec: true };
     if (speaker) umsg.speaker = speaker;
     if (images.length) umsg.images = images;
     cur.messages.push(umsg); chatEl.appendChild(userBlock(umsg.display, cur.messages.length - 1)); saveSession();
@@ -117,8 +118,8 @@ async function vecWake(item) {
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
     let text = last ? String(last.content).replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
     const hush = bridgeQuiet(text); if (hush.quiet) quietNote(VEC.chans[item.chat_id]?.label || `DM with ${vecName(item.chat_id)}`, hush.note);
-    if (item.kind === 'msg' && text && !hush.quiet && !VEC.sentTo.has(item.chat_id)) {
-      await vcall('send_message', { chat_id: item.chat_id, content: text.slice(0, 8000), replied_to: item.named || item.msgs.at(-1).id }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));
+    if ((item.kind === 'msg' || item.kind === 'own') && text && !hush.quiet && !VEC.sentTo.has(item.chat_id)) {
+      await vcall('send_message', { chat_id: item.chat_id, content: text.slice(0, 8000), ...(item.msgs ? { replied_to: item.named || item.msgs.at(-1).id } : {}) }).catch(e => toast(`Vector: could not send the reply (${esc(e.message)})`, 'err'));
     } else if (item.kind === 'msg' && err && item.role === 'owner' && bridgeMayNote(VEC.errs, item.chat_id)) {
       // never the error's own text: it can carry a provider address or an account name (the details stay here)
       await vcall('send_message', { chat_id: item.chat_id, content: bridgeErrorNote(err._error), replied_to: item.msgs.at(-1).id }).catch(() => {});

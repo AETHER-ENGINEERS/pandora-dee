@@ -68,9 +68,11 @@ When she decides to leave something, nothing is posted. If the reason is worth r
 
 ## When she wants your thoughts
 
-She sends you a direct message on the messenger where it came up, and asks the way a friend would. Until it's settled it comes up again once a day, or every six hours when it needs an answer soon, and stops after seven times. Answer her in the same direct message. What's open is in `/Pandora/Asks.json`, so it's in your backups.
+She sends you a direct message on the messenger where it came up, and asks the way a friend would. Answer her in the same direct message.
 
-Messages she passes on to you are direct messages too, with a copy in the inbox note. Choose "Go to the inbox" under *Messages for you* if you'd rather not have them. Items that only went to an inbox are mentioned in a direct message, up to three times.
+Until it's settled, the question comes back to her, once a day unless she chooses otherwise, as a turn of her own. She can nudge you again in her own words, get on with something she's working on, or let it wait. There's no last time: it comes round for as long as it's open. What's open is in `/Pandora/Asks.json`, so it's in your backups.
+
+Messages she passes on to you are direct messages too, with a copy in the inbox note. Choose "Go to the inbox" under *Messages for you* if you'd rather not have them. Items that only went to an inbox are shown to her every day while they're unticked, so she can bring them up.
 
 ## Identity and permissions
 

@@ -19,6 +19,9 @@ const procs = [];
 const spawnPy = (args, env) => { const p = py(args, env); p.err = ''; p.stderr.on('data', d => p.err += d); procs.push(p); return p; };
 process.on('exit', () => { for (const p of procs) try { p.kill(); } catch {} });
 const vbridge = spawnPy(`pandora-vector/pandora_vector_bridge.py --agent "python3 ${cwd}/pandora-vector/test/fake_vector_agent.py" --port ${VBP} --host 127.0.0.1`, { JADE_VECTOR_HOME: VHOME, FAKE_CONTROL_PORT: String(VCP) });
+// the archive remembers a character from before this start (and one whose name is no role here)
+fs.mkdirSync(`${DHOME}/archive/70000000000000700`, { recursive: true });
+fs.writeFileSync(`${DHOME}/archive/70000000000000700/80000000000000801.jsonl`, ['Babalon', 'Nobody Special'].map((n, i) => JSON.stringify({ ev: 'create', src: 'live', seen: 1, id: String(1400000000000000000n + BigInt(i)), channel_id: '80000000000000801', guild_id: '70000000000000700', author: { id: '10000000000000888', name: n, username: n, bot: true }, created: '2026-01-01T00:00:00+00:00', edited: null, type: 'default', content: 'before', text: 'before', reply_to: null, pinned: false, attachments: [], embeds: [], stickers: [], reactions: [], mentions: [], webhook_id: '10000000000000888' })).join('\n') + '\n');
 const fake = spawnPy(`pandora-discord/test/fake_discord.py --port ${FDP} --reject-content-once`, {});
 await new Promise(r => setTimeout(r, 1200));
 const dbridge = spawnPy(`pandora-discord/pandora_discord_bridge.py --port ${DBP} --host 127.0.0.1 --bot-token-file ${cwd}/jdbot-dc.txt --archive`, { JADE_DISCORD_HOME: DHOME, JADE_DISCORD_TEST_API: `http://127.0.0.1:${FDP}/api/v10` });
@@ -64,7 +67,14 @@ await ctx.route('**/*', async route => {
     const T = (name, args) => ({ tool_calls: [{ function: { name, arguments: args } }] });
     const mid = (u.match(/message (\d{10,})/) || [])[1];
     let step = { content: 'ok' };
-    if (/tell your boss/.test(u)) step = k === 0 ? T('notify_partner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on!' };
+    if (/set off the dice/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!roll 2d6' }) : { content: 'NO_REPLY' };
+    else if (/ask babalon/.test(u)) step = k === 0 ? T('discord', { action: 'apps' }) : k === 1 ? T('discord', { action: 'send', to: 'here', text: '@Babalon what do you see? @DiceBot too, and <@&70000000000000773>' }) : { content: 'NO_REPLY' };
+    else if (/ask douglas/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '@Douglas Adams and @Readers, any towel?' }) : { content: 'NO_REPLY' };
+    else if (/through your webhook/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: '!babalon hello', as: 'webhook' }) : { content: 'NO_REPLY' };
+    else if (/webhook in offtopic/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: C_OFF, text: '!x', as: 'webhook' }) : { content: 'NO_REPLY' };
+    else if (/tell the readers/.test(u)) step = k === 0 ? T('discord', { action: 'send', to: 'here', text: `<@&70000000000000773> <@${ALICE}> <@&${G1}> new book`, ping: true }) : { content: 'NO_REPLY' };
+    else if (/You rolled|I see a tower|same old/.test(u)) step = { content: 'Lovely.' };
+    else     if (/tell your boss/.test(u)) step = k === 0 ? T('notify_partner', { message: 'Alice: the shipment arrives at 5pm today.', urgent: true }) : { content: 'Done, I passed it on!' };
     else if (/show me his notes/.test(u)) step = k === 0 ? T('read', { path: '/Inbox.md' }) : { content: 'Sorry, I cannot share that.' };
     else if (/vector hello/.test(u)) step = { content: 'Hello on Vector.' };
     else if (/what time/.test(u)) step = { content: 'It is late, go to sleep.' };
@@ -102,7 +112,7 @@ ok(/Online/.test(await page.textContent('#dcStatus')) && /JadeBot/.test(await pa
 const ids = (await fd('/_state')).identifies;
 ok(ids.length === 2 && (ids[0] & 32768) && !(ids[1] & 32768), 'Message Content Intent off in the portal (close 4014): the bridge reconnects without it: ' + JSON.stringify(ids));
 ok(/Message Content Intent/.test(await page.textContent('#dcStatus')), 'and the app tells you how to fix it');
-ok(await page.evaluate(() => dcInviteUrl()) === 'https://discord.com/oauth2/authorize?client_id=90000000000000900&scope=bot&permissions=101440', 'invite link has the bot id and permissions');
+ok(await page.evaluate(() => dcInviteUrl()) === 'https://discord.com/oauth2/authorize?client_id=90000000000000900&scope=bot&permissions=536972352', 'invite link has the bot id and permissions (her own webhooks included)');
 await page.waitForFunction(() => Object.values(DC.chans).some(c => c.name === 'general'), null, { timeout: 8000 }).catch(() => {});
 ok(await page.evaluate(() => Object.values(DC.chans).some(c => c.name === 'general' && c.guild === 'Book Club')), 'servers and channels are listed from the bridge: ' + await page.evaluate(() => JSON.stringify([DC.guilds, DC.chans])));
 await page.evaluate(() => document.querySelector('#dcSection').scrollIntoView()); await page.screenshot({ path: 'dc_settings.png' });
@@ -123,7 +133,7 @@ await fd('/_reset', {});
 const m1 = await inject({ channel_id: C_GEN, author: ALICE, content: `<@${BOT}> can you tell your boss the shipment arrives at 5pm?`, mention_bot: true });
 await settle();
 const c1 = calls.find(c => /tell your boss/.test(c.u));
-ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","letters","notify_partner","web_fetch","web_search"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
+ok(c1 && JSON.stringify([...c1.tools].sort()) === '["discord","discord_history","letters","notify_partner","web_fetch","web_search","work"]', 'stranger gets only chat tools: ' + JSON.stringify(c1?.tools));
 ok(c1 && !/Vault conventions|Long-term memory/.test(c1.sys) && /not your owner|private/i.test(c1.sys) && /@Jade/.test(c1.u), 'scoped prompt without vault or memory; <@id> shown as @Jade: ' + c1?.u.slice(0, 120));
 ok(c1 && /channel topic: "Books we are reading this month"/.test(c1.u) && /Channels in Book Club/.test(c1.u) && /#offtopic/.test(c1.u), 'she sees the channel topic, and the server\'s channels at the start of a conversation: ' + c1?.u.slice(0, 400));
 ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and sometimes by people you know/.test(c1.sys) && /not as a way to reach/.test(c1.sys) && !/keyholder|owned by|your owner|\{\{/.test(c1.sys) && /Size it to the moment/.test(c1.sys) && /no LaTeX/.test(c1.sys), 'Discord rules: names, not ranks (the People layer); reply length follows the persona');
@@ -136,12 +146,13 @@ const inbox = await page.evaluate(() => vfs.read(DC_INBOX));
 ok(/Alice \(10000000000000111\)/.test(inbox) && /⚡ urgent/.test(inbox) && /#general · Book Club/.test(inbox), 'and filed in the Discord inbox: ' + inbox.split('\n').find(l => /shipment/.test(l))?.slice(0, 120));
 ok(await page.evaluate((id) => cur.id === id && sessions.some(s => /^🎮/.test(s.title)), mainId), 'ran in its own 🎮 chat, then back to yours');
 // ---- 2. she ignores: other channel, untriggered, bots ----
-const n0 = calls.length;
+await page.evaluate(() => { S.dcApps = 'off'; saveSettings(); }); const n0 = calls.length;
 await inject({ channel_id: C_OFF, author: ALICE, content: `<@${BOT}> what time is it`, mention_bot: true });
 await inject({ channel_id: C_GEN, author: ALICE, content: 'nice weather today' });
 await inject({ channel_id: C_GEN, author: '777', bot: true, content: 'pandora what time is it' });
 await settle();
-ok(calls.length === n0, 'ignores other channels, untriggered messages and other bots');
+ok(calls.length === n0, 'ignores other channels, untriggered messages, and other bots when that is switched off');
+await page.evaluate(() => { S.dcApps = 'all'; saveSettings(); });
 // ---- 3. trigger by name, and by replying to her ----
 await fd('/_reset', {});
 await inject({ channel_id: C_GEN, author: ALICE, content: 'hey Pandora what time is it?' });
@@ -237,6 +248,55 @@ const c13 = calls.slice(n13).map(c => c.u).join(' ');
 ok(heldWhileTyping, 'while someone is typing she waits');
 ok(/we meet at the bridge/.test(c13) && !/pond/.test(c13), 'and reads what they ended up saying: ' + c13.slice(0, 160));
 await page.evaluate(() => { S.bridgePace = { '*': { quiet: 0, max: 0, before: 0 } }; saveSettings(); });
+// ---- 13c. other apps: she hears them, calls them by name, sets off their commands, and loops are noticed ----
+const DICE = { id: '10000000000000777', username: 'DiceBot' }, HOOK = '10000000000000888', BAB = { id: HOOK, username: 'Babalon' }, LUCID = { id: HOOK, username: 'LUCIDForge' };
+const same = (a, b) => Object.keys({ ...a, ...b }).every(k => JSON.stringify(a?.[k]) === JSON.stringify(b[k]));
+const apps = async o => { const n = calls.length; await inject({ channel_id: C_GEN, bot: true, ...o }); await settle(); return calls.slice(n); };
+const ask = async text => { await fd('/_reset', {}); await inject({ channel_id: C_GEN, author: OWNER, content: `<@${BOT}> ${text}`, mention_bot: true }); await settle(); return sent(); };
+const known = await page.evaluate(() => appsList('70000000000000700'));
+ok(/Babalon \(character\): write @Babalon/.test(known) && !/Nobody Special/.test(known) && JSON.parse(fs.readFileSync(DHOME + '/characters.json', 'utf8'))['70000000000000700'].Babalon === HOOK, 'a character who spoke before the bridge started can be called at once: ' + known.slice(0, 160));
+ok((await apps({ author: DICE, content: 'Daily tip: roll with it.' })).length === 0, 'an app talking to the room is background where only her name wakes her');
+let a1 = await ask('set off the dice');
+ok(a1.some(x => x.content === '!roll 2d6'), 'a command goes out as a message of its own');
+a1 = await apps({ author: DICE, content: '', type: 20, embeds: [{ type: 'rich', title: 'You rolled 2d6', description: '5 + 4 = 9' }] });
+ok(a1.length && /You rolled 2d6/.test(a1[0].u) && /5 \+ 4 = 9/.test(a1[0].u) && /DiceBot/.test(a1[0].u) && (await sent()).some(x => x.content === 'Lovely.'), 'and the answer reaches her, cards included: ' + (a1[0]?.u || '').slice(0, 260));
+await page.evaluate(() => APPS.called.clear());
+await apps({ author: BAB, webhook_id: HOOK, content: 'Good evening, all.' }); await apps({ author: LUCID, webhook_id: HOOK, content: 'Systems warm.' });
+a1 = await ask('ask babalon');
+const call = a1.find(x => /what do you see/.test(x.content || ''));
+ok(call && call.content.startsWith('<@&70000000000000772> what do you see? <@10000000000000777> too') && same(call.allowed_mentions, { parse: [], users: ['10000000000000777'], roles: ['70000000000000772'], replied_user: false }), '@Name calls a character by its role and a bot by its account; other roles stay quiet: ' + JSON.stringify(call));
+const list = await page.evaluate(() => appsList('70000000000000700'));
+ok(/Babalon \(character\): write @Babalon/.test(list) && /DiceBot \(bot\)/.test(list) && /LUCIDForge \(character\): seen speaking here, with no role/.test(list) && /Readers <@&70000000000000773>/.test(list), 'she can look up who is there and how to call them: ' + list.slice(0, 300));
+a1 = await apps({ author: BAB, webhook_id: HOOK, content: 'I see a tower.' });
+ok(a1.length && /Babalon/.test(a1[0].u) && await page.evaluate(h => DC.names[h + '/Babalon'] === 'Babalon (an app)' && DC.names[h + '/LUCIDForge'] === 'LUCIDForge (an app)', HOOK), 'a character answers her, and two on one webhook keep their own names');
+// no archive, and nothing said since the bridge started: the channel's recent messages tell who is a character
+await fd('/_seed', { channel_id: C_GEN, bot: true, author: { id: HOOK, username: 'Douglas Adams' }, webhook_id: HOOK, content: 'Mostly harmless.' });
+a1 = await ask('ask douglas'); const dg = a1.find(x => /any towel/.test(x.content || ''));
+ok(dg && dg.content === '<@&70000000000000774> and @Readers, any towel?' && same(dg.allowed_mentions, { parse: [], roles: ['70000000000000774'], replied_user: false }), 'a name tag works for a character who spoke a while ago, and a plain role stays text: ' + JSON.stringify(dg));
+await page.evaluate(() => APPS.called.clear());
+// an answer that fills in later
+await page.evaluate(c => APPS.called.set(c, Date.now()), C_GEN); const nb = calls.length;
+const blank = await inject({ channel_id: C_GEN, bot: true, author: DICE, content: '', type: 20 }); await page.waitForTimeout(1500); const before = calls.length;
+await fd('/_edit', { id: blank.id, content: 'You rolled a 3 at last' }); await settle();
+ok(before === nb && calls.slice(nb).some(c => /a 3 at last/.test(c.u)), 'an app that is still thinking reaches her once it has said something');
+// through her own webhook: under her name, and her own words never come back to her as an app's
+const nw = calls.length; a1 = await ask('through your webhook');
+const wh = a1.find(x => x.webhook), wcalls = calls.slice(nw).filter(c => c.k === 0).length;
+ok(wh && wh.content === '!babalon hello' && wh.username && wcalls === 1, 'as=webhook posts under her name, and she does not hear herself: ' + JSON.stringify(wh));
+await ask('webhook in offtopic'); const wt = await page.evaluate(async ch => { const s = await idb.get('session:' + ls.get('dcSess:' + ch)); return s.messages.filter(m => m.role === 'tool').map(m => m.content).at(-1); }, C_GEN);
+ok(/Manage Webhooks permission/.test(wt), 'a channel where she may not is said plainly: ' + wt);
+a1 = await ask('tell the readers'); const pg = a1.find(x => /new book/.test(x.content || ''));
+ok(pg && same(pg.allowed_mentions, { parse: [], users: [ALICE], roles: ['70000000000000773'], replied_user: false }), 'ping=true notifies who she mentions, and never everyone: ' + JSON.stringify(pg?.allowed_mentions));
+// a loop: the same words again and again with no person in between
+const loop = []; for (let i = 0; i < 4; i++) { await page.evaluate(c => APPS.called.set(c, Date.now()), C_GEN); loop.push((await apps({ author: DICE, content: 'same old answer' })).length > 0); }
+await inject({ channel_id: C_GEN, author: ALICE, content: 'anyone here?' }); await settle(); await page.evaluate(c => APPS.called.set(c, Date.now()), C_GEN); loop.push((await apps({ author: DICE, content: 'same old answer' })).length > 0);
+ok(loop.join() === 'true,true,false,false,true', 'the same answer a third time with nobody in between is background, until a person speaks: ' + loop);
+const tell = await page.evaluate(() => { const it = { chat_id: 'z', msgs: [{ app: true, author: { name: 'Babalon' } }] }; APPS.chain.set('z', { said: new Map(), turns: 4 }); return [appsNote(it), appsNote(it)]; });
+ok(!/back and forth/.test(tell[0]) && /back and forth 6 times with no person/.test(tell[1]) && /fine if it's a conversation/.test(tell[1]), 'a long exchange between the two of them is pointed out, and hers to judge');
+// copies from a Vector–Discord bridge are not heard twice
+const copy = await page.evaluate(() => { appsSaid('Meet me by the lighthouse'); const m = t => ({ chat_id: 'q', webhook: true, text: t, content: t, author: { id: 'w/Ana' } }); return [appsTake(m('Meet me by the lighthouse'), { inRoom: true, named: false, listen: 'all' }), appsTake(m('Something else'), { inRoom: true, named: false, listen: 'all' })]; });
+ok(copy.join() === ',wake', 'a bridge posting what she already heard on Vector is not heard twice: ' + JSON.stringify(copy));
+await page.evaluate(() => { APPS.called.clear(); APPS.chain.clear(); });
 // ---- 14. Gateway: the bridge resumes on its own ----
 await fd('/_kill', {}); await new Promise(r => setTimeout(r, 4000));
 const st14 = await fd('/_state');

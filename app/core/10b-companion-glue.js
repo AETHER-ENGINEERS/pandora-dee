@@ -207,7 +207,7 @@ $('#btnSave').onclick = async () => {
   Object.assign(S, enhReadSettings());
   Object.assign(S, { jadeShow: $('#sJadeShow').checked, voiceName: $('#sVoice').value, voicePitch: +$('#sPitch').value, voiceRate: +$('#sRate').value,
     ollayaOn: $('#sOllayaOn').checked, ...decAddr($('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama', decDraft[$('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama']), ...decTry(), ollayaModel: $('#sOllayaModel').value || S.ollayaModel, ollayaKey: $('#sOllayaKey').value.trim(),
-    host: $('#sHost').value.trim() || DEFAULTS.host, model: $('#sModel').value || S.model, temperature: +$('#sTemp').value || 0, numCtx: +$('#sCtx').value || 16384, maxTurns: +$('#sTurns').value || 40, think: $('#sThink').checked, engine: $('#sEngine').value, search: $('#sSearch').value, ollamaKey: $('#sKey').value.trim(), searx: $('#sSearx').value.trim() });
+    host: $('#sHost').value.trim() || DEFAULTS.host, model: $('#sModel').value || S.model, temperature: +$('#sTemp').value || 0, numCtx: +$('#sCtx').value || 16384, maxTurns: Math.max(0, +$('#sTurns').value || 0), think: $('#sThink').checked, engine: $('#sEngine').value, search: $('#sSearch').value, ollamaKey: $('#sKey').value.trim(), searx: $('#sSearx').value.trim() });
   readProvFields(); readHbSettings(); readMcpSettings();
   Object.assign(S, { auxProv: $('#sAuxProv').value, auxModel: $('#sAuxProv').value ? $('#sAuxModel').value : '', bgMode: $('#sBgMode').value, bgNotify: $('#sBgNotify').checked, ...apiReadFields(), ...tplReadFields() });
   if (S.bgMode !== 'off' && window.NetrunnerAndroid?.requestNotifications) { try { window.NetrunnerAndroid.requestNotifications(); } catch {} }

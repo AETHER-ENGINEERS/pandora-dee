@@ -10,9 +10,10 @@ async function dcPump() {
 }
 // ---- sending ----
 // target: { chat_id } for a channel or an existing chat, { user_id } for a DM. A message of any length is split by the bridge.
-async function dcSend(target, text, replyTo) {
+async function dcSend(target, text, replyTo, { ping, webhook } = {}) {
   const t = typeof target === 'object' ? target : { chat_id: String(target) };
-  const r = dcJson(await dcCall('send_message', { ...t, content: String(text || ''), ...(replyTo ? { replied_to: String(replyTo) } : {}) }), {}) || {};
+  const r = dcJson(await dcCall('send_message', { ...t, content: String(text || ''), ...(replyTo ? { replied_to: String(replyTo) } : {}), ...(ping ? { ping: true } : {}), ...(webhook ? { webhook: true } : {}) }), {}) || {};
+  appsSent(r.chat_id, text, { called: r.called, webhook });
   if (r.chat_id) DC.sentTo?.add(String(r.chat_id));
   if (r.chat_id && t.user_id && t.user_id === String(S.dcOwner || '').trim()) ls.set('dcPartnerChat', String(r.chat_id));   // where her Partner's direct messages are
   return { id: r.message_id, chat_id: r.chat_id };
@@ -87,8 +88,9 @@ async function dcWake(item) {
     const batch = item.digest ? (dir ? `[${dir}]\n\n` : '') + batchText('Discord', item, where) : '';
     const display = item.kind === 'own' ? item.text.split('\n\n(Your plain-text')[0] : batch ? batch.split(/\n\((?:Answer the messages? marked|Read it as one conversation)/)[0] : `${dir ? `[${dir}]\n\n` : ''}[Discord ${where} · from ${who}${roleTxt}]\n${parts.join('\n\n')}`;
     const content = item.kind === 'own' ? item.text : batch || `${display}\n\n${bridgeTail({ dm: !item.is_group, owner: item.role === 'owner', forMe, free: bridgeFree(item, item.role), who: item.is_group ? 'this channel' : 'this chat' })}${item.role === 'owner' && !item.is_group ? askNote() : ''}`;
+    const apps = item.kind === 'own' ? '' : appsNote(item);
     if (!cur.messages.length) chatEl.innerHTML = '';
-    const umsg = { role: 'user', content, display, ts: Date.now(), _dc: true,
+    const umsg = { role: 'user', content: content + apps, display, ts: Date.now(), _dc: true,
       speaker: item.kind === 'own' ? 'Time of your own (the app)' : item.digest ? `Several people in ${ch?.label || 'a Discord channel'} (on Discord)` : item.role === 'owner' ? '{{PARTNER_NAME}} (on Discord)' : `${dcName(item.sender)} (on Discord${item.is_group ? `, in ${ch?.label || 'a channel'}` : ', a direct message'})` };
     if (images.length) umsg.images = images;
     cur.messages.push(umsg); chatEl.appendChild(userBlock(umsg.display, cur.messages.length - 1)); saveSession();
@@ -99,7 +101,7 @@ async function dcWake(item) {
     const fresh = sess.messages.slice(before);
     const err = fresh.find(m => m._error);
     const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
-    let text = last ? bridgeSpoken(last.content) : '';
+    let text = last && !last._private ? bridgeSpoken(last.content) : '';   // _private: meant for her Partner, not for the room (work.js)
     const replyTo = item.named || item.msgs.at(-1)?.id, hush = bridgeQuiet(text); if (hush.quiet) quietNote(ch?.label || `DM with ${dcName(item.sender)}`, hush.note);
     if (text && !hush.quiet && !DC.sentTo.has(item.chat_id)) {
       await dcSend({ chat_id: item.chat_id }, text, replyTo).catch(e => toast(`Discord: could not send the reply (${esc(e.message)})`, 'err'));

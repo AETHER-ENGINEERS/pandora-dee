@@ -52,6 +52,7 @@ def katex_css():   # the artifact viewer blocks third-party stylesheets, so KaTe
 
 V = lambda n: os.path.join(D, 'vendor', n)
 GEN = {
+    'version':        lambda: json.dumps(open(os.path.join(D, '..', 'VERSION'), encoding='utf-8').read().strip()),   # which Pandora Dee this is, for her and for the API
     'soul':           lambda: json.dumps(open(os.path.join(D, 'Pandora', 'SOUL.md'), encoding='utf-8').read()),   # the persona a fresh install starts with
     'katex-css':      katex_css,
     'katex-js':       lambda: inline_js(K + 'katex.min.js'),

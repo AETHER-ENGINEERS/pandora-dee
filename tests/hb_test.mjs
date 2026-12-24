@@ -138,7 +138,7 @@ await page.tap('.tab[data-tab="chat"]');
 await page.setInputFiles('#attachInput', ['hbfiles/notes.txt']); await page.waitForTimeout(400);
 n0 = chats.length; await page.tap('#btnSend');
 await page.waitForFunction(() => !running && document.querySelectorAll('#chat .msg-ai').length >= 2, null, { timeout: 20000 });
-ok(/Please look at the attached file/.test(chats[n0].messages.at(-1).content) && /📎 notes-2\.txt/.test(await page.textContent('#chat')), 'send with only an attachment');
+ok(chats.slice(n0).some(c => /Please look at the attached file/.test(c.messages.at(-1).content)) && /📎 notes-2\.txt/.test(await page.textContent('#chat')), 'send with only an attachment');
 // non-vision model: retried without images
 await page.fill('#input', '/new'); await page.tap('#btnSend'); await page.waitForTimeout(300);
 noVision = true; await page.setInputFiles('#attachInput', ['hbfiles/photo.png']); await page.waitForTimeout(600);

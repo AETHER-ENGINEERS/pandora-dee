@@ -10,9 +10,18 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const NM = (process.env.JV_NODE_MODULES || path.join(ROOT, 'node_modules')) + '/';
 const WEB = path.join(ROOT, 'dist', 'pandora-dee.html');
 const APK = path.join(ROOT, 'android', 'proj', 'assets', 'index.html');
-const ALL = ['storybook_test', 'net_guard_test', 'backup_keys_test', 'chat_peek_test', 'search_hint_test', 'send_button_test', 'tool_names_test', 'mcp_reconnect_test', 'big_backup_test', 'console_cleanup_test', 'embed_tuning_test', 'embed_progress_test', 'traj_export_test', 'branch_search_test', 'queue_edit_test', 'parallel_tools_test', 'sisters_test', 'sidecar_test', 'hearth_link_test', 'seaside_bridge_test', 'awareness_test', 'library_test', 'context_arch_test', 'vector_digest_test', 'backlog_guard_test', 'bubble_clip_test', 'spark_clusters_test', 'memory_seed_test', 'sq_glue_test', 'sq_bridge_test', 'sq_shim_test', 'vault_test', 'vault_apk_test', 'fallback_models_test', 'py_test', 'sqlite_test', 'mcp_test', 'hb_test', 'prov_test', 'ctx_test', 'memrag_test', 'api_test', 'api_java_test', 'flows_test', 'bridge_test', 'tpl_test', 'reply_test', 'tf_test', 'tf_gpu_test', 'traj_test', 'apps_test', 'jadelink_test', 'vector_test', 'aicord_test', 'discord_test', 'discord_archive_py', 'migrate_test', 'layout_test', 'leaves_test'];
-const pick = process.argv.slice(2).map(a => a.replace(/\.(mjs|py)$/, ''));
-const suites = pick.length ? ALL.filter(s => pick.includes(s)) : ALL;
+const ALL = ['storybook_test', 'net_guard_test', 'backup_keys_test', 'chat_peek_test', 'search_hint_test', 'send_button_test', 'tool_names_test', 'mcp_reconnect_test', 'big_backup_test', 'console_cleanup_test', 'embed_tuning_test', 'embed_progress_test', 'traj_export_test', 'branch_search_test', 'queue_edit_test', 'parallel_tools_test', 'sisters_test', 'sidecar_test', 'hearth_link_test', 'seaside_bridge_test', 'awareness_test', 'library_test', 'context_arch_test', 'vector_digest_test', 'pace_test', 'fences_test', 'work_test', 'backlog_guard_test', 'bubble_clip_test', 'spark_clusters_test', 'memory_seed_test', 'sq_glue_test', 'sq_bridge_test', 'sq_shim_test', 'vault_test', 'vault_apk_test', 'fallback_models_test', 'py_test', 'sqlite_test', 'mcp_test', 'hb_test', 'prov_test', 'ctx_test', 'memrag_test', 'api_test', 'api_java_test', 'flows_test', 'bridge_test', 'tpl_test', 'reply_test', 'tf_test', 'tf_gpu_test', 'traj_test', 'apps_test', 'jadelink_test', 'vector_test', 'aicord_test', 'discord_test', 'discord_archive_py', 'migrate_test', 'layout_test', 'leaves_test'];
+// --shard=2/4: one of four even parts, so CI can run them side by side. Seconds each takes there; the rest are short.
+const SECONDS = { prov_test: 87, discord_test: 125, layout_test: 66, vector_test: 65, vault_test: 55, vault_apk_test: 47, migrate_test: 40, hb_test: 31, flows_test: 25, leaves_test: 22, send_button_test: 19, fallback_models_test: 19, work_test: 15, mcp_test: 14 };
+const shardOf = (i, n) => {
+  const parts = Array.from({ length: n }, () => ({ t: 0, s: [] }));
+  for (const s of [...ALL].sort((a, b) => (SECONDS[b] || 8) - (SECONDS[a] || 8))) { const p = parts.reduce((a, b) => (b.t < a.t ? b : a)); p.s.push(s); p.t += SECONDS[s] || 8; }
+  return ALL.filter(s => parts[i - 1].s.includes(s));
+};
+const args = process.argv.slice(2), shard = args.map(a => /^--shard=(\d+)\/(\d+)$/.exec(a)).find(Boolean);
+if (shard && !(+shard[1] >= 1 && +shard[1] <= +shard[2])) { console.error(`no such part: ${shard[0]}`); process.exit(1); }
+const pick = args.filter(a => !a.startsWith('--')).map(a => a.replace(/\.(mjs|py)$/, ''));
+const suites = shard ? shardOf(+shard[1], +shard[2]) : pick.length ? ALL.filter(s => pick.includes(s)) : ALL;
 
 for (const f of [WEB, APK, path.join(ROOT, 'dist', 'tw.css')]) if (!fs.existsSync(f)) { console.error(`Missing ${path.relative(ROOT, f)}: run npm run build first.`); process.exit(1); }
 const W = path.join(ROOT, 'tests', '.work');

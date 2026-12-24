@@ -1,6 +1,6 @@
 # Vector messenger integration
 
-**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
 
 Pandora's model and permissions remain in the app. A separate always-on computer runs a Python HTTP bridge and Vector's patched `vector-agent`, which maintains the messenger identity and receives events. The bridge does not independently run Pandora's brain.
 
@@ -41,19 +41,37 @@ Read the printed Bridge URL/token privately. Docker uses the `jade-vector-data` 
 
 On a phone, the bridge URL is the computer's LAN/VPN address, not `localhost`. For browser clients, consider CORS and HTTPS mixed content.
 
-## Digest mode
+## What she can do while others are talking
 
-**In channels she answers** has three choices: *When named or replied to*, *Every message*, and in between, *When
-named, and a digest of the rest*. In digest mode:
+With her Partner she always has every tool. With anyone else, two settings in Config → Vector messenger decide, for Discord too:
 
-- Being named, replied to, or a trigger word, and DMs, are answered right away, as always.
-- Every other message in a channel she's in waits. Every **Digest every … minutes** (30 unless set, at least 5), or
-  sooner once 40 are waiting, they come to her as one turn, each with who said it. She answers once, briefly, as one
-  message to the channel, or lets it pass (`NO_REPLY`).
-- When someone names her, what was waiting in that channel comes along as the conversation it's part of, with the
-  message that named her marked, so she answers with the thread in view.
+- **When others are talking in a community, she has:** *chat tools only* (the default: messages, reactions, Mini Apps, web search, letters and notify_partner) or *all her tools*. With all her tools she can read and write in the Atelier, run code, message other chats and use every Vector action, including moderation where she has the rights. She's told who is talking, that she needs no approval, and to keep your private life and any keys out of the channel. That part is her judgment: turn it on for communities you trust. Keys and home addresses are always removed from what she posts. The same applies in direct messages from your listed admins.
+- **Direct messages** are open to anyone. Whoever writes to her can share files and media: she saves what they send, works on it and sends files back, in `/Shared/<name>-<end of their id>`. In those chats `read`, `write`, `edit`, `download` and `send_file` reach only that folder, so nothing in a message, a file or a link can get at the rest of your Atelier.
+- **People she has all her tools with in direct messages:** npubs or Discord user ids, one per line, for what reaches further: running code, the Atelier's own notes and files, other chats. When helping someone would need that, she asks you what you think. You can fill in the list or tell her. Nobody can have themselves added by asking her.
 
-A digest turn runs with public permissions. Waiting messages live in memory: a reload drops them.
+## How a channel reaches her
+
+*In channels she answers* sets what she hears everywhere, and she can change it for a single room:
+
+- **When named or replied to:** only what's for her, with what was said in that room in the ten minutes before (`before`).
+- **When named, and a digest of the rest:** the rest waits and comes as one turn, every 30 minutes (*Digest every*) or once 40 messages are waiting.
+- **Everything, once it goes quiet:** each stretch of conversation as one turn, when the room has been quiet for 20 seconds with nobody typing, or after 90 seconds in a room that never pauses.
+
+Whatever the setting, being named, replied to or written to directly reaches her after about 5 quiet seconds, so the rest of someone's thought comes with it, together with what was already waiting in that room. While she's answering one chat, the others keep gathering.
+
+She sets her own timers with `action=pace` in the `vector` and `discord` tools: `listen` (named, digest or all), `quiet`, `max` and `named` (how soon what's for her arrives) in seconds, `every` in minutes for a digest, and `reset`. Ask her for the pace of a room, or tell her what you'd like it to be.
+
+She waits for typing, and reads edits and deletions made in the meantime, when the bridge reports them. For Vector that takes a `vector-agent` built with the patch on `main` (`get_new_events` with `typing`); the Discord bridge in this release has it. Without them the quiet time does the work.
+
+When she decides to leave something, nothing is posted. If the reason is worth remembering she keeps it in `/Pandora/Quiet notes.md`.
+
+## When she wants your thoughts
+
+She sends you a direct message on the messenger where it came up, and asks the way a friend would. Answer her in the same direct message.
+
+Until it's settled, the question comes back to her, once a day unless she chooses otherwise, as a turn of her own. She can nudge you again in her own words, get on with something she's working on, or let it wait. There's no last time: it comes round for as long as it's open. What's open is in `/Pandora/Asks.json`, so it's in your backups.
+
+Messages she passes on to you are direct messages too, with a copy in the inbox note. Choose "Go to the inbox" under *Messages for you* if you'd rather not have them. Items that only went to an inbox are shown to her every day while they're unticked, so she can bring them up.
 
 ## Identity and permissions
 

@@ -16,7 +16,7 @@ bot may care about (DMs, and messages in servers; never bots), and exposes tools
 history, send and download files, list servers/channels, look people up, and moderate. It never pings @everyone, @here or
 roles. Jade Vault decides who gets an answer.
 """
-import argparse, asyncio, base64, collections, getpass, hmac, http.server, io, json, os, pathlib, secrets, signal, socketserver, ssl, sys, threading, time
+import argparse, asyncio, base64, collections, getpass, hmac, http.server, io, json, os, pathlib, re, secrets, signal, socketserver, ssl, sys, threading, time
 
 HOME = pathlib.Path(os.environ.get('JADE_DISCORD_HOME', pathlib.Path.home() / '.jade-discord'))
 MAX_BODY = 48 * 1024 * 1024
@@ -323,6 +323,24 @@ class Archive:
         self._save_state(st)
 
     # --- reading back
+    def characters(self, wanted):
+        """Who has spoken through a webhook, for the names asked about: {guild_id: {casefolded names}} -> {guild_id: {name: webhook id}}."""
+        out = {}
+        for gid, names in wanted.items():
+            for f in sorted((self.root / gid).glob('*.jsonl')) if names else ():
+                with open(f, encoding='utf-8', errors='replace') as lines:
+                    for line in lines:
+                        if '"webhook_id"' not in line:
+                            continue
+                        try:
+                            e = json.loads(line)
+                        except ValueError:
+                            continue
+                        name = (e.get('author') or {}).get('username') or ''
+                        if e.get('webhook_id') and name.casefold() in names:
+                            out.setdefault(gid, {})[name] = str(e['webhook_id'])
+        return out
+
     def iter_messages(self, scope=None):
         """Every kept message, folded: edits applied, deletions removed. Yields (scope, record)."""
         for d in sorted(p for p in self.root.iterdir() if p.is_dir()):
@@ -458,6 +476,18 @@ def render(archive_dir, out_dir, name='Discord Archive', description='', with_fi
 
 
 # ---------- the bot (discord.py) ----------
+def embed_text(embeds):
+    """What an app put in its cards (many answer with nothing else), as plain lines."""
+    out = []
+    for e in embeds or []:
+        if e.type != 'rich':
+            continue
+        out += [x for x in (e.title, e.description) if x] + [f'{f.name}: {f.value}' for f in e.fields]
+        if e.image and e.image.url:
+            out.append(e.image.url)
+    return '\n'.join(out)
+
+
 class Bridge:
     def __init__(self, bot_token, max_age=600, queue_max=500, archive=None):
         import discord  # imported here so --help and --set-token work without it
@@ -466,6 +496,24 @@ class Bridge:
         self.token = bot_token
         self.max_age = max_age
         self.queue = collections.deque(maxlen=queue_max)
+        self.events = []
+        # other apps: bots, and characters that speak through a webhook. Kept apart from people's messages, and only handed
+        # out when the Atelier asks (get_new_messages apps=true), so an older Atelier never answers a bot by accident.
+        self.app_queue = collections.deque(maxlen=queue_max)
+        self.app_ids = collections.deque(maxlen=1000)   # recent messages from apps
+        self.app_blank = collections.deque(maxlen=200)  # apps that are still thinking: they fill the message in later
+        self.characters_file = HOME / 'characters.json'
+        try:                                            # server id -> {name: webhook id}: who has spoken, kept for the next start
+            self.characters = {str(g): dict(x) for g, x in json.loads(self.characters_file.read_text(encoding='utf-8')).items()}
+        except Exception:
+            self.characters = {}
+        self.recalled = False                           # the archive is asked once, when she first comes online
+        self.hooks = {}                                 # channel id -> her own webhook there
+        self.hooks_file = HOME / 'webhooks.json'        # ids only, so she still knows her own words after a restart
+        try:
+            self.own_hooks = set(json.loads(self.hooks_file.read_text()))
+        except Exception:
+            self.own_hooks = set()
         self.lock = threading.Lock()
         self.ready = threading.Event()
         self.loop = asyncio.new_event_loop()
@@ -489,7 +537,7 @@ class Bridge:
         bridge = self
         intents = discord.Intents.default()          # guilds, guild messages, DMs, reactions, typing...
         intents.message_content = self.content_intent  # privileged: switch it on under Bot -> Privileged Gateway Intents
-        intents.typing = False
+        intents.typing = True                        # not privileged: she waits while someone is still typing
         intents.presences = False
 
         class JadeClient(discord.Client):
@@ -499,6 +547,9 @@ class Bridge:
                 bridge.ready.set()
                 log(f'online as {self.user} ({self.user.id}) in {len(self.guilds)} server(s)')
                 if bridge.archive:
+                    if not bridge.recalled:
+                        bridge.recalled = True
+                        bridge.recall_task = asyncio.create_task(bridge.recall())
                     for g in self.guilds:
                         for ch in list(g.channels) + list(getattr(g, 'threads', [])):
                             try:
@@ -514,12 +565,28 @@ class Bridge:
                 if bridge.archive:
                     await bridge.archive.record('create', message)
 
+            async def on_raw_typing(self, payload):
+                if not (self.user and payload.user_id == self.user.id):
+                    bridge.event({'type': 'typing', 'chat_id': str(payload.channel_id), 'user_id': str(payload.user_id), 'until': time.time() + 10})
+
             async def on_raw_message_edit(self, payload):
                 m = getattr(payload, 'message', None)
+                data = getattr(payload, 'data', None) or {}
+                mid = str(payload.message_id)
+                if m is not None and mid in bridge.app_blank and (m.content or m.embeds or m.attachments):
+                    bridge.app_blank.remove(mid)
+                    bridge.enqueue(m)
+                elif m is not None and mid in bridge.app_ids:   # an app's answer often grows: what she reads is how it ended up
+                    bridge.event({'type': 'update', 'chat_id': str(payload.channel_id), 'message_id': mid, 'edited': True, 'content': bridge.text_of(m)})
+                    data = {}
+                if data.get('edited_timestamp') and isinstance(data.get('content'), str):   # a link preview arrives as an edit too, without this
+                    bridge.event({'type': 'update', 'chat_id': str(payload.channel_id), 'message_id': str(payload.message_id), 'edited': True,
+                                  'content': m.clean_content if m is not None else data['content']})
                 if bridge.archive and m is not None:
                     await bridge.archive.record('edit', m)
 
             async def on_raw_message_delete(self, payload):
+                bridge.event({'type': 'deleted', 'chat_id': str(payload.channel_id), 'message_id': str(payload.message_id)})
                 if bridge.archive:
                     bridge.archive.deleted(payload.message_id, payload.channel_id, payload.guild_id)
 
@@ -589,32 +656,79 @@ class Bridge:
     # --- incoming
     def enqueue(self, m):
         d = self.discord
-        if m.author.bot or (self.user and m.author.id == self.user.id):
+        app = bool(m.author.bot or m.webhook_id)
+        if self.mine(m):
             return
-        if m.type not in (d.MessageType.default, d.MessageType.reply):
+        if m.type not in (d.MessageType.default, d.MessageType.reply, *((d.MessageType.chat_input_command, d.MessageType.context_menu_command) if app else ())):
             return
+        if app:
+            if m.webhook_id and m.guild is not None:
+                self.know(m.guild.id, {m.author.name: str(m.webhook_id)})
+            if not (m.content or m.embeds or m.attachments):
+                self.app_blank.append(str(m.id))
+                return
+            self.app_ids.append(str(m.id))
         ref = None
         if m.reference and m.reference.resolved is not None and isinstance(m.reference.resolved, d.Message):
             r = m.reference.resolved
-            ref = {'id': str(r.id), 'author_id': str(r.author.id), 'text': r.clean_content[:300]}
+            ref = {'id': str(r.id), 'author_id': self.author_id(r), 'text': self.text_of(r)[:300]}
         elif m.reference and m.reference.message_id:
             ref = {'id': str(m.reference.message_id), 'author_id': '', 'text': ''}
         is_group = m.guild is not None
         item = {
             'id': str(m.id), 'chat_id': str(m.channel.id), 'guild_id': str(m.guild.id) if is_group else '', 'is_group': is_group,
             'channel': getattr(m.channel, 'name', '') or '', 'guild': m.guild.name if is_group else '',
-            'author': {'id': str(m.author.id), 'name': getattr(m.author, 'display_name', None) or m.author.name, 'username': m.author.name},
-            'text': m.clean_content, 'content': m.content, 'at': m.created_at.timestamp(),
+            'author': {'id': self.author_id(m), 'name': getattr(m.author, 'display_name', None) or m.author.name, 'username': m.author.name},
+            'text': self.text_of(m), 'content': m.content, **({'app': True, 'webhook': bool(m.webhook_id)} if app else {}), 'at': m.created_at.timestamp(),
             'mentions_me': bool(self.user and self.user in m.mentions), 'reply_to': ref,
             'attachments': [{'index': i, 'name': a.filename, 'content_type': a.content_type or '', 'size': a.size} for i, a in enumerate(m.attachments)],
         }
         with self.lock:
-            self.queue.append(item)
+            (self.app_queue if app else self.queue).append(item)
 
-    def drain(self):
+    def know(self, guild_id, names):
+        have = self.characters.setdefault(str(guild_id), {})
+        if any(have.get(n) != h for n, h in names.items()):
+            have.update(names)
+            try:
+                self.characters_file.write_text(json.dumps(self.characters, ensure_ascii=False), encoding='utf-8')
+            except OSError as e:
+                log(f'characters.json: {e}')
+
+    async def recall(self):
+        """Characters the archive has heard: each name that is also a role here, so @Name calls it without it speaking first."""
+        wanted = {str(g.id): {r.name.casefold() for r in g.roles if not r.managed and not r.is_default()} for g in self.client.guilds}
+        try:
+            found = await asyncio.get_running_loop().run_in_executor(None, self.archive.characters, wanted)
+            for g, names in found.items():
+                self.know(g, {n: h for n, h in names.items() if h not in self.own_hooks})
+        except Exception as e:
+            log(f'characters from the archive: {type(e).__name__}: {e}')
+
+    def mine(self, m):
+        return bool(self.user and m.author.id == self.user.id) or str(m.webhook_id or '') in self.own_hooks
+
+    def author_id(self, m):
+        """Characters of one app share a webhook, so there it's the webhook and the name that say who is speaking."""
+        if self.mine(m) and self.user:
+            return str(self.user.id)
+        return f'{m.webhook_id}/{m.author.name}' if m.webhook_id else str(m.author.id)
+
+    def text_of(self, m):
+        return '\n'.join(x for x in (m.clean_content, embed_text(m.embeds) if m.author.bot or m.webhook_id else '') if x)
+
+    def event(self, e):
+        with self.lock:
+            self.events.append(e)
+            del self.events[:-500]
+
+    def drain(self, apps=False):
         with self.lock:
             items = list(self.queue)
             self.queue.clear()
+            if apps:
+                items = sorted(items + list(self.app_queue), key=lambda i: i['at'])
+            self.app_queue.clear()
         cutoff = time.time() - self.max_age
         fresh = [i for i in items if i['at'] >= cutoff]
         if len(fresh) < len(items):
@@ -657,21 +771,113 @@ class Bridge:
         return await self.t_status(a)
 
     async def t_get_new_messages(self, a):
-        return self.drain()
+        return self.drain(apps=a.get('apps') is True)
+
+    async def t_get_new_events(self, a):
+        with self.lock:
+            items, self.events = self.events, []
+        return items
 
     async def t_send_message(self, a):
         d = self.discord
         ch = await self._channel(a)
-        parts = chunks(str(a.get('content') or ''))
+        content, allowed, called = await self._mentions(ch, str(a.get('content') or ''), a.get('ping') is True)
+        parts = chunks(content)
         if not parts:
             raise ValueError('content is empty')
         last = None
+        if a.get('webhook') is True:
+            hook, where = await self._hook(ch)
+            me = getattr(ch.guild, 'me', None) or self.user
+            for p in parts:
+                last = await hook.send(p, username=me.display_name[:80], avatar_url=me.display_avatar.url, allowed_mentions=allowed, wait=True, **where)
+            return {'chat_id': str(ch.id), 'message_id': str(last.id), 'parts': len(parts), 'called': called}
+        called = called or str(a.get('replied_to') or '') in self.app_ids
         for i, p in enumerate(parts):
             ref = None
             if i == 0 and a.get('replied_to'):
                 ref = d.MessageReference(message_id=int(a['replied_to']), channel_id=ch.id, fail_if_not_exists=False)
-            last = await ch.send(p, reference=ref, mention_author=False, allowed_mentions=d.AllowedMentions.none())
-        return {'chat_id': str(ch.id), 'message_id': str(last.id), 'parts': len(parts)}
+            last = await ch.send(p, reference=ref, mention_author=False, allowed_mentions=allowed)
+        return {'chat_id': str(ch.id), 'message_id': str(last.id), 'parts': len(parts), 'called': called}
+
+    # --- other apps
+    def _apps(self, g):
+        """The apps and characters in a server: bots (their own role names them), and characters seen speaking through a
+        webhook, with the role that calls them when there is one of the same name (that's how AICord's are called)."""
+        if g is None:
+            return []
+        out = {}
+        for r in g.roles:
+            if r.tags and r.tags.bot_id and not (self.user and r.tags.bot_id == self.user.id):
+                out[str(r.tags.bot_id)] = {'name': r.name, 'kind': 'bot', 'user_id': str(r.tags.bot_id), 'call': f'<@{r.tags.bot_id}>'}
+        for m in g.members:
+            if m.bot and not (self.user and m.id == self.user.id):
+                out[str(m.id)] = {'name': m.display_name, 'kind': 'bot', 'user_id': str(m.id), 'call': f'<@{m.id}>'}
+        roles = {r.name.casefold(): r for r in g.roles if not r.managed and not r.is_default()}
+        for name in self.characters.get(str(g.id), {}):
+            r = roles.get(name.casefold())
+            out['c:' + name] = {'name': name, 'kind': 'character', **({'role_id': str(r.id), 'call': f'<@&{r.id}>'} if r else {})}
+        return sorted(out.values(), key=lambda x: x['name'].casefold())
+
+    async def _mentions(self, ch, content, ping):
+        """Naming an app calls it: @Name becomes its real mention, and mentions of apps go through. People and other roles are
+        only notified with ping; @everyone and @here never are. Returns the text, what may ping, and whether an app was called."""
+        d, g = self.discord, getattr(ch, 'guild', None)
+        if g is not None:   # a role's name that isn't a known character yet: has one by that name spoken here lately?
+            have = {n.casefold() for n in self.characters.get(str(g.id), {})}
+            new = {r.name.casefold() for r in g.roles if not r.managed and not r.is_default() and r.name.casefold() not in have
+                   and re.search(r'(?<![\w<@])@' + re.escape(r.name) + r'(?!\w)', content, re.I)}
+            if new:
+                try:
+                    async for m in ch.history(limit=100):
+                        if m.webhook_id and not self.mine(m) and m.author.name.casefold() in new:
+                            self.know(g.id, {m.author.name: str(m.webhook_id)})
+                except Exception as e:
+                    log(f'looking for a character: {type(e).__name__}: {e}')
+        apps = self._apps(g)
+        for x in sorted((x for x in apps if x.get('call')), key=lambda x: -len(x['name'])):
+            content = re.sub(r'(?<![\w<@])@' + re.escape(x['name']) + r'(?!\w)', lambda _, c=x['call']: c, content, flags=re.I)
+        bots, chars = {x['user_id'] for x in apps if x.get('user_id')}, {x['role_id'] for x in apps if x.get('role_id')}
+        users, roles, called = [], [], False
+        for uid in dict.fromkeys(re.findall(r'<@!?(\d{5,})>', content)):
+            is_app = uid in bots
+            if not is_app:
+                try:
+                    is_app = bool((await self._user(uid)).bot)
+                except Exception:
+                    is_app = False
+            called = called or is_app
+            if is_app or ping:
+                users.append(d.Object(id=int(uid)))
+        for rid in dict.fromkeys(re.findall(r'<@&(\d{5,})>', content)):
+            called = called or rid in chars
+            if (rid in chars or ping) and not (g is not None and int(rid) == g.id):
+                roles.append(d.Object(id=int(rid)))
+        return content, d.AllowedMentions(everyone=False, users=users or False, roles=roles or False, replied_user=False), called
+
+    async def _hook(self, ch):
+        """Her own webhook in a channel (made the first time), and where in it: some apps leave bots' messages alone and
+        listen to webhooks."""
+        d = self.discord
+        if getattr(ch, 'guild', None) is None:
+            raise ValueError('a webhook needs a server channel')
+        base, where = (ch.parent, {'thread': ch}) if isinstance(ch, d.Thread) else (ch, {})
+        hook = self.hooks.get(base.id)
+        if hook is None:
+            try:
+                hook = next((h for h in await base.webhooks() if h.token and h.user and self.user and h.user.id == self.user.id), None)
+                hook = hook or await base.create_webhook(name=(getattr(ch.guild.me, 'display_name', None) or self.user.name)[:80])
+            except d.Forbidden:
+                raise RuntimeError('this needs the Manage Webhooks permission in that channel (Discord: the bot\'s role, or the channel\'s permissions)')
+            self.hooks[base.id] = hook
+            if str(hook.id) not in self.own_hooks:
+                self.own_hooks.add(str(hook.id))
+                self.hooks_file.write_text(json.dumps(sorted(self.own_hooks)))
+        return hook, where
+
+    async def t_list_apps(self, a):
+        g = await self._guild(a)
+        return {'apps': self._apps(g), 'roles': [{'id': str(r.id), 'name': r.name} for r in g.roles if not r.managed and not r.is_default()]}
 
     async def t_send_typing(self, a):
         ch = await self._channel(a)
@@ -688,6 +894,10 @@ class Bridge:
         d = self.discord
         ch = await self._channel(a)
         m = await ch.fetch_message(int(a['message_id']))
+        if str(m.webhook_id or '') in self.own_hooks:
+            hook, where = await self._hook(ch)
+            await hook.edit_message(m.id, content=str(a.get('content') or '')[:2000], allowed_mentions=d.AllowedMentions.none(), **where)
+            return 'ok'
         await m.edit(content=str(a.get('content') or '')[:2000], allowed_mentions=d.AllowedMentions.none())
         return 'ok'
 
@@ -701,9 +911,9 @@ class Bridge:
         ch = await self._channel(a)
         out = []
         async for m in ch.history(limit=max(1, min(int(a.get('limit') or 20), 100))):
-            out.append({'id': str(m.id), 'at': m.created_at.timestamp(), 'mine': bool(self.user and m.author.id == self.user.id),
-                        'author': {'id': str(m.author.id), 'name': getattr(m.author, 'display_name', None) or m.author.name},
-                        'text': m.clean_content, 'reply_to': str(m.reference.message_id) if m.reference and m.reference.message_id else '',
+            out.append({'id': str(m.id), 'at': m.created_at.timestamp(), 'mine': self.mine(m), 'app': bool(m.author.bot or m.webhook_id),
+                        'author': {'id': self.author_id(m), 'name': getattr(m.author, 'display_name', None) or m.author.name},
+                        'text': self.text_of(m), 'reply_to': str(m.reference.message_id) if m.reference and m.reference.message_id else '',
                         'attachments': [{'index': i, 'name': x.filename} for i, x in enumerate(m.attachments)],
                         'reactions': [{'emoji': str(r.emoji), 'count': r.count} for r in m.reactions]})
         out.reverse()
@@ -833,8 +1043,10 @@ class Bridge:
 TOOLS = {
     'status': 'Is the bot online? Returns the bot user, warnings and server count.',
     'my_user': 'The bot account (id, username).',
-    'get_new_messages': 'Messages the bot received since the last call (DMs and server messages, never from bots). Each: id, chat_id, guild_id, is_group, text, author, mentions_me, reply_to, attachments.',
-    'send_message': 'Send text to chat_id (a channel) or user_id (a DM). content is split under 2000 characters; replied_to makes the first part a reply. Never pings @everyone/@here/roles.',
+    'get_new_messages': 'Messages the bot received since the last call (DMs and server messages). With apps=true also those of other apps and characters, marked app. Each: id, chat_id, guild_id, is_group, text, author, mentions_me, reply_to, attachments.',
+    'get_new_events': 'What happened to messages since the last call: typing (chat_id, user_id, until), update (an edit: message_id, content), deleted (message_id).',
+    'send_message': 'Send text to chat_id (a channel) or user_id (a DM). content is split under 2000 characters; replied_to makes the first part a reply. @Name of an app or character calls it; ping=true also notifies the people and roles mentioned; webhook=true posts through her own webhook, for apps that ignore bots. Never pings @everyone/@here.',
+    'list_apps': 'The other apps and characters in guild_id and how to call each, and the server\'s roles.',
     'send_typing': 'Show the typing indicator in chat_id / user_id.',
     'react': 'Add an emoji reaction to message_id.',
     'edit_message': "Edit one of the bot's messages.",

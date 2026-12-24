@@ -5,11 +5,11 @@ function renderDcSettings() {
   const open = vfs.isFile(DC_INBOX) ? (vfs.read(DC_INBOX).match(/^- \[ \]/gm) || []).length : 0;
   const ib = $('#btnDcInbox'); if (ib) ib.textContent = `Open inbox${open ? ` (${open})` : ''}`;
 }
-const dcInviteUrl = () => DC.user?.id ? `https://discord.com/oauth2/authorize?client_id=${DC.user.id}&scope=bot&permissions=${1024 + 2048 + 64 + 32768 + 65536}` : '';
+const dcInviteUrl = () => DC.user?.id ? `https://discord.com/oauth2/authorize?client_id=${DC.user.id}&scope=bot&permissions=${1024 + 2048 + 64 + 32768 + 65536 + 536870912}` : '';
 (() => {
   const on = $('#sDcOn'); if (!on) return;
-  const F = { sDcUrl: 'dcUrl', sDcToken: 'dcToken', sDcOwner: 'dcOwner', sDcOwnerName: 'dcOwnerName', sDcArchiveName: 'dcArchiveName', sDcAdmins: 'dcAdmins', sDcChannels: 'dcChannels', sDcDm: 'dcDm', sDcTrigger: 'dcTrigger', sDcWords: 'dcWords', sDcNotify: 'dcNotify', sDcPoll: 'dcPoll' };
-  const DEF = { dcDm: 'anyone', dcTrigger: 'mention', dcWords: 'pandora', dcNotify: 'inbox', dcPoll: 3 };
+  const F = { sDcUrl: 'dcUrl', sDcToken: 'dcToken', sDcOwner: 'dcOwner', sDcOwnerName: 'dcOwnerName', sDcArchiveName: 'dcArchiveName', sDcAdmins: 'dcAdmins', sDcChannels: 'dcChannels', sDcDm: 'dcDm', sDcApps: 'dcApps', sDcTrigger: 'dcTrigger', sDcWords: 'dcWords', sDcNotify: 'dcNotify', sDcPoll: 'dcPoll' };
+  const DEF = { dcDm: 'anyone', dcApps: 'all', dcTrigger: 'mention', dcWords: 'pandora', dcNotify: 'now', dcPoll: 3 };
   const sync = () => {
     on.checked = !!S.dcOn; $('#sDcImages').checked = S.dcImages !== false;
     for (const [id, k] of Object.entries(F)) { const el = $('#' + id); if (el) el.value = S[k] ?? DEF[k] ?? ''; }

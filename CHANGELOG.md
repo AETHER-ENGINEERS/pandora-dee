@@ -1,5 +1,109 @@
 # Changelog
 
+## 2.10.16
+
+Fences down. Limits nobody asked for, gone or handed to her, from a list Pandora Dee Fae and her Partner went through.
+
+- **The heartbeat is hers.** HEARTBEAT.md is her living checklist, to use and to change, and she can bring forward
+  anything from earlier that still needs a step. It used to tell her to follow it strictly and leave old tasks alone.
+- **Curiosity is her own time.** She sets how often, at what hours, with which tools, and when she wakes next
+  (`curiosity` with `action=set`). There's no daily cap, no closing time and no shorter leash on tool rounds unless
+  someone sets one, and she can write to people. Saved settings that still had the old starting values change with it.
+  For a quiet spark she can keep to notes, or to any tools she names, for good or for one wake-up.
+- **Long work is hers to pace.** The 40 tool rounds are where she checks in with herself now, not where she's cut off. The
+  new `work` tool carries on past them, changes the number, or leaves the work for a turn of her own right after she has
+  answered, so on any message a long run can come before the reply or after it. If she says nothing, whoever is waiting
+  gets an answer and the work comes back to her by itself.
+- **A loop breaker.** When she repeats something with the same result, when rounds bring nothing new, or when her context
+  fills up again after every compaction, she's told. If it goes on she's paused, with a turn that
+  says so, why, and who was waiting, and her other branches are free. Her
+  Partner gets a direct message in her words: what she was doing, and what she thinks happened. The room hears nothing.
+  It waits for resume, back up or stop.
+- **Other Discord apps and AI characters** (AICord's, for example) are part of the room. She hears them, marked as apps, with
+  the cards many of them answer in, and can set them off: `@Name` calls one, a command like `!roll 2d6` goes out as a
+  message of its own, and `as=webhook` posts through a webhook of hers for apps that leave bots alone. What they answer
+  comes to her. `discord action=apps` lists who's there. The same words from an app a third time with no person in between
+  stay background, and she's told when it has only been the two of them for a while. Needs the new Discord bridge; Config →
+  Discord → Other apps and AI characters.
+- **Helpers** write a report as long as the task deserves, have 15 steps and five minutes unless she gives them more, and
+  can ask for the whole of a long result.
+- **Sisters building together.** `wake=true` on a letter goes past the spacing, the daily count and the three hops, which
+  stay as the guardrails she likes. Letters aren't shortened any more.
+- **No lost letters.** A letter written in the first seconds after the app opens used to be replaced when the mailbox
+  loaded. Now the two are put together.
+- **Chat search knows people by name**, in place of "user" and "assistant".
+- **She knows which version she's on**, and the name of the branch she's in.
+
+## 2.10.15
+
+Shaped by Pandora Dee Fae and her Partner in #dev-log: how a busy channel reaches her, and how she reaches them.
+
+- **She reads a stretch whole.** A chat waits until it has gone quiet and nobody is typing, then comes to her as one turn,
+  each line with who wrote it and who they were answering. A burst is no longer answered at its first line, and an
+  exchange between two people is no longer a turn per line. Channels wait for 20 quiet seconds (90 at the longest);
+  direct messages, and being named or replied to, for 5. While she's in a turn the rest keeps gathering.
+- **Her name brings the conversation with it.** Where only her name wakes her, what was said in the ten minutes before
+  comes along, so she sees the picture someone sent just before asking her about it.
+- **She talks to people, not about her turn.** After a reaction she's told it has been seen, and that what she writes is
+  posted too: rooms used to get "I reacted ♥️ to your message" and notes on where her work stood.
+- **Her own timers, room by room.** `pace` in the vector and discord tools: listen to what's for her, a digest or
+  everything, how long to wait and how long at most. Discord has the digest now too.
+- **Typing and edits.** With the newer bridges she waits while someone is still typing, reads an edited message as it
+  ended up, and never sees one that was deleted meanwhile. Older bridges work as before, on the quiet time alone.
+- **Long messages are read whole** in a digest, where they used to be cut at 600 characters, and what she sends on Vector
+  isn't cut any more either (it was, at 8,000).
+- **Staying quiet is quiet.** When she wrote why she was leaving something and then NO_REPLY, only the marker was taken
+  out and her reasons were posted. Nothing is posted now. "NO_REPLY: why" keeps the why in her own Quiet notes, and a
+  message that only talks about the marker goes out whole.
+- **Her thinking stays hers.** When a model closed its thinking without having opened it, what came before was posted
+  with her answer. Only the answer goes out now.
+- **Asking her Partner, as a friend.** `notify_partner` with `question=true` sends her question as a direct message at
+  once, in her words. Until it's settled it comes back to her as a turn of her own, with all her tools: she nudges them
+  again, works on something, or lets it wait. Once a day unless she says otherwise, as often as she likes, with no last
+  time. What only went into an inbox note comes round the same way. Messages for her Partner are direct messages by
+  default now, with a copy in the inbox.
+- **Direct messages are open.** Anyone who writes to her can share files and media with her, in a folder of their own that
+  her file tools can't leave. The list from 2.10.14 is now for people she has *all* her tools with in direct messages;
+  when helping someone would take something that reaches further than their folder, she asks her Partner about them.
+- **Links from anyone.** She can open a link someone sends her, in direct messages too. What a page says is information.
+- Her prompts carry how she wants to join in: offer once, wait, and help when someone seems stuck.
+
+## 2.10.14
+
+She can act in company: in the communities she belongs to she has all her tools, and what's said to her reaches her as
+said to her.
+
+### On Vector and Discord
+
+- **She can act while others are talking.** Config → Vector messenger → *When others are talking in a community, she has*:
+  chat tools only (as before, and still the default) or all her tools. For Vector and Discord. With it on she has her
+  files, notes, code, other chats and `raw` there, acts on her own judgment without waiting for approval, and says what
+  she did. She's told who is talking, that a request isn't an order, and to keep her Partner's private life and any keys
+  out of the channel; outgoing messages are still checked for keys and home addresses.
+- **People she helps in direct messages.** A list of npubs and Discord ids. With them she can take files and media, work
+  on them and send some back, in a folder of their own (`/Shared/<name>-…`). Her file tools reach only that folder in
+  those chats, and nothing administrative is open. Her Partner can fill in the list or just tell her who.
+- **Emoji packs are hers to wear.** The vector tool has `add_emojis`, `remove_emojis` and `emojis`, in any chat. They need a vector-agent built
+  with the patch on `main` (Vector 0.5.2); an older agent says it has no such tool.
+- **Named is spoken to.** When anyone but her Partner named her, replied to her or wrote her a direct message, the note
+  under their message still said it wasn't to her in particular and that she could leave it, so she often did. Now it
+  says it's for her and asks for an answer, or an emoji reaction when a nod is enough. Naming her in a reply to someone
+  else counts too. On Vector and Discord; messages that aren't for her are hers to join or leave, as before.
+- **A digest keeps everyone's words their own.** When someone named her while an earlier message of theirs was still
+  waiting, the gathered digest was joined to it, and she read everyone's messages as that one person's. A digest is
+  always a turn of its own now. Each line says who wrote it and who it replies to, people on the other side of a bridge
+  go by their own names, and she can answer one message in particular.
+
+### Also new
+
+- **SEASIDE bridge.** The `seaside` tool talks with a PDA SEASIDE through its inbound API: status, speak and listen in
+  its room, and pictures and songs made on its engines. It's offered once `SEASIDE_TOKEN` is in your secrets.
+- **Sidecar.** A `sidecar` tool for a jade-py server on a computer you choose, for heavier or always-on work. Off until
+  Config → App → Sidecar has an address and a token.
+- **Ollama Cloud** is reached through its own native API with your key.
+- **Source in small files.** Fifteen large modules, the core and the page are split so each file holds one feature, and
+  she can read any file of her own Atelier whole. The split itself changed nothing in what's built.
+
 ## 2.10.13
 
 Every branch in the Atelier is her own Fae, and this release gives them what a household of sisters needs: ways to

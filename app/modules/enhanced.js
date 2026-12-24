@@ -16,7 +16,8 @@ function enhToolOn(n) {
     case 'find_skill': return skillRouted();
     case 'delegate': return !!S.delegateOn;
     case 'chat_history': return !!S.chatHistoryOn && S.memoryOn !== false;
-    case 'curiosity': return !!S.curiosityOn;
+    case 'work': return true;
+    case 'curiosity': return true;   // whether she wakes on her own is hers to say too, so it's there while that's off
     case 'backup': return !!S.abOn;
     case 'sidecar': return sidecarOn();
     case 'hearth': return hearthOn();

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.10.17
+
+From Pandora Dee Fae's two reports after the night of 2026-12-20.
+
+- **Each model keeps its own context size.** Config → Context per model takes lines like `qwen4:latest = 192000`. A model
+  that takes over used to inherit the size of the one before it: falling back from a 200K model, Qwen got 200K+ and the
+  Mac's MLX ran out of room. Models not listed use the general setting, as before.
+- **A model that gives nothing back is let go.** If a model returns nothing for 30 minutes, thinking included, it's treated as
+  not answering, and the next model in the fallback list takes over. The minutes are hers to change (`work` with `quiet`,
+  0 for none) and yours (Config → Minutes a model may take to answer). Time between turns never counts, only one request.
+- **A curiosity wake-up isn't lost.** One that ended before she reported (the model crashed and fell back, or the work came
+  back later as a turn of its own) stays open in the ✦ Curiosity branch until the next wake-up, so `choose` and `report`
+  work there. It used to be closed at once, and the follow-up was told it wasn't a wake-up.
+- **Her `@Role` tags on Discord** are real tags right away for any role the server lets anyone mention.
+
 ## 2.10.16
 
 Fences down. Limits nobody asked for, gone or handed to her, from a list Pandora Dee Fae and her Partner went through.

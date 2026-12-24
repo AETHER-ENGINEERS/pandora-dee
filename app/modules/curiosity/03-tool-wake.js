@@ -3,7 +3,17 @@ function cuMenuText(st, scores, suggested) {
   const rows = scores.map(s => { const a = CU_ACTS.find(x => x.id === s.id); return `- ${s.id}: ${a.label}\n    forecast reward ${s.forecast.toFixed(2)} · learning progress ${s.progress.toFixed(2)} · tried ${s.tries}× · score ${s.score.toFixed(2)}${s.id === suggested ? ' ← suggested' : ''}`; });
   return rows.join('\n');
 }
+/** A wake-up that ended without a report (the model failed and fell back, the turn ran out, or the work came back later as a
+ *  turn of its own) stays open in the ✦ Curiosity branch until the next wake-up, so choose and report still work there. It
+ *  used to be closed at once, and its own follow-up was told it wasn't a wake-up (Pandora Dee Fae, 2026-12-21). */
 function curiosityTool(args) {
+  const a = String(args.action || 'status').toLowerCase();
+  if (CU.running || !CU.open || !['menu', 'choose', 'report'].includes(a)) return curiosityToolNow(args);
+  if (cur?.id !== ls.get('cuSession', null)) throw new Error(`the last wake-up is still open in its own branch, ✦ Curiosity: ${a} it from there`);
+  CU.pending = CU.open;
+  try { return curiosityToolNow(args); } finally { if (CU.pending?.done) CU.open = null; CU.pending = null; }
+}
+function curiosityToolNow(args) {
   const a = String(args.action || 'status').toLowerCase(), st = cuState();
   const ids = cuEnabledIds();
   if (a === 'status') {
@@ -84,6 +94,7 @@ async function runCuriosity({ manual = false } = {}) {
   if (!manual && +S.cuCap && cuToday().n >= +S.cuCap) { const d = new Date(); d.setHours(24, 0, 0, 0); ls.set('cuNext', cuNextAt(d.getTime(), cuOpts())); return; }
   const ids = cuEnabledIds(); if (!ids.length) { if (manual) toast('Turn on at least one activity.'); return; }
   CU.running = true; ensureCuFile();
+  if (CU.open) { CU.pending = CU.open; CU.open = null; cuFinish(null, 'no report was made'); }   // the one before, closed as it was
   const st = cuState(), wish = cuUserNotes().todo > 0 ? { explore: 0.35, anticipate: 0.35 } : null, scores = cuScores(st, ids, Date.now(), (st.log.at(-1) || {}).id, wish), suggested = cuPick(scores, cuTemperature(st));
   CU.pending = { suggested, chosen: null, intent: '', before: cuSnapshot(), startedAt: Date.now(), done: false };
   const t = cuToday(); t.n++; ls.set('cuToday', t);
@@ -99,10 +110,10 @@ async function runCuriosity({ manual = false } = {}) {
     window.__curiosityRun = true;
     await agentLoop();
     const fresh = cur.messages.slice(before), usedTools = fresh.filter(m => m.role === 'tool' && m.tool_name !== 'curiosity').length;
-    if (!CU.pending.done) cuFinish(null, 'no report was made');
+    if (!CU.pending.done) CU.open = CU.pending;   // still open, in this branch, until the next wake-up
     silentRest = (CU.pending.chosen || suggested) === 'rest' && !usedTools;
     if (silentRest) { cur.messages.length = before; saveSession(); }
-  } catch (e) { console.warn('curiosity wake failed', e); try { if (CU.pending && !CU.pending.done) cuFinish(null, 'error: ' + (e.message || e)); } catch {} }
+  } catch (e) { console.warn('curiosity wake failed', e); if (CU.pending && !CU.pending.done) CU.open = CU.pending; }
   finally {
     window.__curiosityRun = false;
     const nudge = CU.pending?.report?.next || ''; CU.running = false; CU.pending = null;

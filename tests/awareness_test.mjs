@@ -63,11 +63,11 @@ ok(!/what this brings back/.test(rec.off), 'switched off: no recall');
 const quiet = await E(async () => {
   S.journalQuietMin = 20; const n0 = window.__oneShots ?? 0;
   const sess = { id: 'aw3', title: '💬 general', vec: { chat_id: 'c1', is_group: true }, messages: [{ role: 'user', content: 'hello channel' }, { role: 'assistant', content: 'hi all' }] };
-  const before = vfs.read([...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().at(-1));
+  const before = [...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().map(p => vfs.read(p)).join('\n');
   await journalSession(sess);
-  const after = vfs.read([...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().at(-1));
+  const after = [...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().map(p => vfs.read(p)).join('\n');
   S.journalQuietMin = 0; await journalSession(sess);
-  const now = vfs.read([...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().at(-1));
+  const now = [...vfs.nodes.keys()].filter(p => p.startsWith('/Pandora/Journal/')).sort().map(p => vfs.read(p)).join('\n');
   return { deferred: before === after, then: now.length > after.length };
 });
 ok(quiet.deferred, 'a channel\'s turn isn\'t journaled right away: it waits for the channel to go quiet');

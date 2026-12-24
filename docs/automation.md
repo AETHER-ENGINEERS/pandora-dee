@@ -1,6 +1,6 @@
 # Rituals, schedules, and heartbeat
 
-**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.17** · [Documentation index](README-docs.md)
 
 > Automations execute while the app is running. A closed browser, suspended tab, stopped Android process, or unavailable provider can delay/prevent work. Android background mode helps but does not provide server-grade scheduling guarantees.
 
@@ -155,6 +155,10 @@ Atelier. With the `letters` tool they write to each other (`list`, `write`, `rea
 3. It waits. Tell her to resume, to back up, or to stop. She can also pick it up herself. Until then it comes back to her like any open question, so she may ask again.
 
 What's paused is in `/Pandora/Work.json`.
+
+**A model that gives nothing back** for *Config → Minutes a model may take to answer* (30 to begin with, 0 for none; hers to change with `work` and `quiet`), thinking included, is treated as not answering: the next model in the fallback list takes over, with its own context size from *Config → Context per model*.
+
+**Curiosity wake-ups** that end before a report stay open in the ✦ Curiosity branch until the next one, so she can still `choose` and `report` there.
 
 ## Curiosity wake-ups
 

@@ -97,7 +97,7 @@ Modules put in here, in order:
 
 ## core/09d-turn-loop.js
 
-149 lines. Functions: `toolParallelOK`, `toolGroups`, `agentLoop`, `roundNote`, `safeJson`
+156 lines. Functions: `toolParallelOK`, `toolGroups`, `agentLoop`, `roundNote`, `safeJson`
 
 ## core/09e-slash.js
 
@@ -163,7 +163,7 @@ Modules put in here, in order:
 - `modules/python.js`: `wasmOk`, `mpyAssets`, `mpyClassic`, `runPython`
 - `modules/sqlite_glue.js`: `__jvSqlite`
 - `modules/sqlite_main.js`: `sqliteModule`, `isSqliteBytes`, `runSqliteCli`, `__jvSqliteBridge`
-- `modules/ctxguard.js`: `ctxTurnStart`, `ctxNoteAdd`, `ctxKey`, `ctxRatio`, `ctxLimit`, `ctxReserve`, `ctxTarget`, `msgChars`, `toolsChars`, `estRequest`, `ctxLearn`, `isCtxError`, `clip`, `shrinkMessages`, `fitContext`, `contextReport`, `showContext`
+- `modules/ctxguard.js`: `ctxTurnStart`, `ctxNoteAdd`, `ctxKey`, `ctxFor`, `ctxParse`, `ctxLines`, `ctxRatio`, `ctxLimit`, `ctxReserve`, `ctxTarget`, `msgChars`, `toolsChars`, `estRequest`, `ctxLearn`, `isCtxError`, `clip`, `shrinkMessages`, `fitContext`, `contextReport`, `showContext`
 - `modules/traj.js`: `fmtStamp`, `utcOffset`, `longToday`, `fmtWhen`, `fmtDur`, `setWhen`, `TrajDB`, `clone`, `trajRecorder`, `trajRate`, `rateBar`, `trajToOpenAI`, `trajToShareGPT`, `trajKeep`, `exportTrajectories`, `trajStats`, `renderTrajSettings`
 - `modules/net.js`, in 7 parts:
   - `modules/net/01-request-guards.js` (102 lines): `secretsMap`, `fillSecrets`, `redactSecrets`, `isPrivateHost`, `hostList`, `hostMatches`, `secretHosts`, `scriptSecrets`, `secretsIn`, `checkDestination`, `isTextType`, `httpRequest`
@@ -242,7 +242,7 @@ Modules put in here, in order:
 - `modules/curiosity.js`, in 4 parts:
   - `modules/curiosity/01-engine-state.js` (134 lines): `cuClamp`, `cuDaypart`, `cuNewAct`, `cuNewState`, `cuAct`, `cuPredict`, `cuLP`, `cuTemperature`, `cuScores`, `cuPick`, `cuMeasured`, `cuReward`, `cuUpdate`, `cuNextDelay`, `cuHm`, `cuInWindow`, `cuNextAt`, `ensureCuFile`, `cuUserNotes`, `cuState`, `cuSave`, `cuOpts`, `cuEnabledIds`, `cuDay`, `cuToday`
   - `modules/curiosity/02-reward-threads.js` (96 lines): `cuSkipPath`, `cuSnapshot`, `cuDiff`, `spWords`, `spKey`, `spLearned`, `spSame`, `spRun`, `spSlug`, `spDay`, `spTime`, `spItem`, `spPaused`, `spAfter`, `spPromptBlock`, `cuFinish`
-  - `modules/curiosity/03-tool-wake.js` (133 lines): `cuMenuText`, `curiosityTool`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
+  - `modules/curiosity/03-tool-wake.js` (144 lines): `cuMenuText`, `curiosityTool`, `curiosityToolNow`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
@@ -281,6 +281,6 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/css/05-gem-themes.css` (48 lines)
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
-- `page/html/03-settings-model-app-memory.html` (190 lines)
+- `page/html/03-settings-model-app-memory.html` (192 lines)
 - `page/html/04-settings-look-tools-connect.html` (169 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

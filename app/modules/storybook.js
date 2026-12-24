@@ -64,7 +64,7 @@ async function storySession(sess, { reason = 'leave', upto = null } = {}) {
     let text = redactSecrets(transcriptOf(fresh)); if (text.length > 12000) text = '[…]\n' + text.slice(-12000);
     let book = vfs.read(p); if (book.length > 3000) book = '…' + book.slice(-3000);
     const r = await llmPost({ method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: S.model, stream: false, think: false, messages: [{ role: 'system', content: relFill(storySys(self, String(sess.title || 'Branch'), room)) }, { role: 'user', content: `The conversation:\n\n${text}\n\n---\nThe book so far:\n\n${book}` }], options: { temperature: 0.6, num_ctx: +S.numCtx } }) });
+      body: JSON.stringify({ model: S.model, stream: false, think: false, messages: [{ role: 'system', content: relFill(storySys(self, String(sess.title || 'Branch'), room)) }, { role: 'user', content: `The conversation:\n\n${text}\n\n---\nThe book so far:\n\n${book}` }], options: { temperature: 0.6, num_ctx: typeof ctxFor === 'function' ? ctxFor() : +S.numCtx } }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const out = String((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     if (/^NOTHING NEW\b/i.test(out)) { mark(); return; }

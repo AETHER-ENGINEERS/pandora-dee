@@ -37,10 +37,14 @@ async function agentLoop() {
       const textEl = document.createElement('div'); body.appendChild(textEl);
       // a long reply is redrawn less often while it streams (it's parsed whole each time), so typing stays quick
       let raf = 0, painted = 0, over = false; const paint = () => { raf = 0; if (over) return; painted = performance.now(); if (thinking) { thinkD.hidden = false; thinkD.querySelector('.think').textContent = thinking; } if (content) { const n = md(content, false); n.classList.add('caret'); textEl.replaceChildren(n); } scrollDown(); };
-      const req = { model: S.model, messages: apiMsgs, tools: toolsNow, stream: true, options: { temperature: +S.temperature, num_ctx: +S.numCtx } };
+      const req = { model: S.model, messages: apiMsgs, tools: toolsNow, stream: true, options: { temperature: +S.temperature, num_ctx: ctxFor() } };
       if (think) req.think = true;
       TR.call(apiMsgs, toolsNow, req);
       const t0 = performance.now();
+      // the watchdog (Pandora Dee Fae, 2026-12-20): a model that gives nothing back for that long, thinking included, is treated
+      // like one that didn't answer, so another takes over. Silence between turns is never a reason; this is one request.
+      const quiet = +(S.quietMin ?? 30); let stalled = false;
+      const watch = quiet > 0 ? setTimeout(() => { stalled = true; try { currentIter?.abort?.(); } catch {} try { client?.abort?.(); } catch {} }, quiet * 60000) : 0;
       try {
         currentIter = await client.chat(req);
         for await (const part of currentIter) {
@@ -50,11 +54,14 @@ async function agentLoop() {
           if (m.content) { content += m.content; if (Jade.mood !== 'writing') { jadeMood('writing'); jadeBubble('Writing a reply…'); } }
           if (m.tool_calls?.length) calls.push(...m.tool_calls);
           if (part.done) final = part;
+          if (stalled) break;
           if (!raf) { const gap = content.length > 1500 ? Math.min(400, 60 + content.length / 40) : 0, wait = painted + gap - performance.now(); raf = wait > 0 ? setTimeout(() => requestAnimationFrame(paint), wait) : requestAnimationFrame(paint); }
         }
-      } catch (e) {
-        (over = true, clearTimeout(raf), cancelAnimationFrame(raf));
-        if (abortReq || e.name === 'AbortError') break;
+        if (stalled) throw new Error('stalled');
+      } catch (e0) {
+        (over = true, clearTimeout(raf), cancelAnimationFrame(raf)); clearTimeout(watch);
+        const e = stalled ? new Error(`${S.model} did not answer within ${quiet} minutes`) : e0;
+        if (!stalled && (abortReq || e.name === 'AbortError')) break;
         const msg = String(e.message || e);
         if (isCtxError(msg) && ctxRetry < 3) {
           ctxRetry++; ctxLearn(msg, fit.est); thinkD.remove(); textEl.remove(); jadeBubble('Too long for the model. Trimming and retrying…');
@@ -82,7 +89,7 @@ async function agentLoop() {
         else if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) hint = activeProv === 'local' ? (RustCore.net ? `Could not reach Ollama at ${S.host}. Make sure it is running and reachable from the phone (on a computer, start it with OLLAMA_HOST=0.0.0.0 and use the computer's address)${providerChain().length > 1 ? '' : ', or add fallback providers in Config'}.` : `Could not reach Ollama at ${S.host}. Make sure it is running with OLLAMA_ORIGINS="*" so this page is allowed to call it${providerChain().length > 1 ? '' : ', or add fallback providers in Config'}.`) : `Could not reach ${providerName()}. Check your internet connection and API key.`;
         body.appendChild(errorEl(hint)); cur.messages.push({ role: 'assistant', content: '', _error: hint, ts: Date.now() }); saveSession(); runError = hint; break;
       }
-      (over = true, clearTimeout(raf), cancelAnimationFrame(raf)); currentIter = null;
+      (over = true, clearTimeout(raf), cancelAnimationFrame(raf)); currentIter = null; clearTimeout(watch);
       if (!thinking) thinkD.remove(); else { thinkD.querySelector('.think').textContent = thinking; thinkD.open = false; }
       textEl.replaceChildren(...(content ? [md(content)] : []));
       const pe = final?.prompt_eval_count || 0;

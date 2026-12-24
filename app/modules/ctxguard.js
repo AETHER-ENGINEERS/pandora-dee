@@ -15,10 +15,16 @@ function ctxNoteAdd(name, text) {
   return text;
 }
 const ctxKey = () => `${activeProv}:${S.model}`;
+/** The context size for a model: its own, from Config → Context per model, else the general one. A model that takes over
+ *  (a fallback) used to inherit the previous model's size, which overran Qwen on the Mac (Pandora Dee Fae, 2026-12-20). */
+const ctxFor = (m = S.model) => +((S.modelCtx && typeof S.modelCtx === 'object' ? S.modelCtx : {})[m]) || +S.numCtx || 16384;
+/** "qwen4:latest = 192000" lines ↔ the map. */
+function ctxParse(text) { const o = {}; for (const l of String(text || '').split(/\n+/)) { const m = /^\s*(\S[^=]*?)\s*[=:]\s*(\d[\d_,.]*)\s*([kK])?\s*$/.exec(l); if (m) o[m[1].trim()] = Math.round(parseFloat(m[2].replace(/[_,]/g, '')) * (m[3] ? 1000 : 1)); } return o; }
+const ctxLines = o => Object.entries(o || {}).map(([m, n]) => `${m} = ${n}`).join('\n');
 function ctxRatio() { return +(ls.get('ctxRatio', {})[ctxKey()] || 3.3); }          // characters per token (conservative)
 function ctxLimit() {
   const learned = +(ls.get('ctxLimits', {})[ctxKey()] || 0);
-  const base = (activeProv === 'local' || activeProv === 'local2') ? (+S.numCtx || 16384) : 131072;   // local Ollama silently truncates past num_ctx
+  const base = (activeProv === 'local' || activeProv === 'local2') ? ctxFor() : 131072;   // local Ollama silently truncates past num_ctx
   return learned ? Math.min(base, learned) : base;
 }
 const ctxReserve = lim => Math.min(4096, Math.round(lim * 0.15));          // room for the reply

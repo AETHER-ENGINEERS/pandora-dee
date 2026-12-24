@@ -32,7 +32,7 @@ async function delegateTool(args) {
       if (performance.now() - t0 > maxMs) { stop = `time limit (${maxMs / 1000}s)`; break; }
       steps++;
       let content = '', calls = [];
-      const it = await client.chat({ model: S.model, messages, tools, stream: true, options: { temperature: 0.3, num_ctx: +S.numCtx } });
+      const it = await client.chat({ model: S.model, messages, tools, stream: true, options: { temperature: 0.3, num_ctx: ctxFor() } });
       for await (const part of it) { const m = part.message || {}; if (m.content) content += m.content; if (m.tool_calls?.length) calls.push(...m.tool_calls); }
       content = content.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
       if (!calls.length) { final = content; break; }
@@ -55,7 +55,7 @@ async function delegateTool(args) {
       notes.push(stop || 'ended without an answer');
       try {
         messages.push({ role: 'user', content: `You are out of ${stop || 'room'}. Give your best final answer now from what you found. Say clearly what is unfinished.` });
-        const it = await client.chat({ model: S.model, messages, stream: true, options: { temperature: 0.2, num_ctx: +S.numCtx } });
+        const it = await client.chat({ model: S.model, messages, stream: true, options: { temperature: 0.2, num_ctx: ctxFor() } });
         let c = ''; for await (const part of it) if (part.message?.content) c += part.message.content;
         final = c.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
       } catch (e) { notes.push('wrap-up failed: ' + e.message); }

@@ -110,4 +110,35 @@ ok(/9 more rounds/.test(word[0]) && word[1] === 1 && word[2] === 14 && /branch i
 const mine = await E(async () => { const a = await workTool({ action: 'set', rounds: 120 }), b = S.maxTurns, s = JSON.parse(localStorage.getItem('jvault:settings')).maxTurns, c = await workTool({ action: 'set', rounds: 0 }); return { a, b, s, c, z: S.maxTurns, bad: await workTool({ action: 'resume', id: 99 }).catch(e => e.message) }; });
 ok(mine.b === 120 && mine.s === 120 && mine.z === 0 && /still tell you if you seem to be going round/.test(mine.c) && /say which/.test(mine.bad), 'any number, or none: ' + mine.a);
 await E(() => { S.vecOn = false; VEC.client = null; });
+// ---- 2.10.17: each model its own context size; a model that hangs is treated as not answering; curiosity picks its wake-up back up
+model.chatReply = null; model.reqs = [];
+const ctx = await E(async () => { S.numCtx = 200000; S.modelCtx = ctxParse('qwen3:8b = 192000\ntiny:1b = 32k\nbad line'); const r = { map: JSON.stringify(S.modelCtx), lim: ctxLimit(), other: ctxFor('k2.7-code') }; return r; });
+await say('how big is your window?');
+ok(ctx.map === '{"qwen3:8b":192000,"tiny:1b":32000}' && ctx.lim === 192000 && ctx.other === 200000 && model.reqs.at(-1).options.num_ctx === 192000, 'each model is asked with its own context size, the rest with the general one: ' + JSON.stringify({ ...ctx, sent: model.reqs.at(-1).options.num_ctx }));
+// a model that hangs: after the minutes she set, the next model takes over, with its own size
+let release; model.hold = new Promise(r => release = r); model.reqs = [];
+const t0 = Date.now();
+await E(() => { S.quietMin = 0.03; S.modelFallbacks = { local: ['tiny:1b'] }; if (!models.includes('tiny:1b')) models.push('tiny:1b'); newSession(); });
+await page.fill('#input', 'are you there?'); await E(() => document.querySelector('#btnSend').click());
+await page.waitForFunction(() => !running && cur.messages.some(m => m._error), null, { timeout: 30000 }).catch(() => {});
+const hang = await E(() => ({ err: cur.messages.find(m => m._error)?._error || '', model: S.model }));
+release(); model.hold = null;
+ok(/tiny:1b did not answer within 0\.03 minutes/.test(hang.err) && model.reqs.map(r => r.model).join() === 'qwen3:8b,tiny:1b' && model.reqs[1].options.num_ctx === 32000 && Date.now() - t0 < 25000, 'a model that gives nothing back is let go, the next one takes over with its own size: ' + JSON.stringify({ ...hang, reqs: model.reqs }));
+const q = await E(async () => { const r = [await workTool({ action: 'set', quiet: 45 }), S.quietMin, await workTool({ action: 'set', quiet: 0 }), S.quietMin]; S.quietMin = 30; S.modelFallbacks = {}; S.model = 'qwen3:8b'; S.modelCtx = {}; S.numCtx = 16384; return r; });
+ok(/45 minutes/.test(q[0]) && q[1] === 45 && /No time limit/.test(q[2]) && q[3] === 0, 'and how long is hers to set');
+// curiosity: a wake-up that ended without a report stays open in its branch
+model.chatReply = (msgs, u) => ({ content: 'Something came up before I could choose.' });
+const cuq = await E(async () => {
+  ls.set('cuNext', Date.now() + 1e10); S.curiosityOn = true; while (CU().running) await new Promise(r => setTimeout(r, 100)); const n0 = cuState().log.length; await runCuriosity({ manual: true }); const r = { open: !!CU().open, logged: cuState().log.length - n0 };
+  r.elsewhere = (() => { try { curiosityTool({ action: 'choose', activity: cuEnabledIds()[0] }); return 'allowed'; } catch (e) { return e.message; } })();
+  await openSession(ls.get('cuSession')); const id = cuEnabledIds()[0];
+  r.choose = curiosityTool({ action: 'choose', activity: id, intent: 'pick up' }); r.still = !!CU().open;
+  r.report = curiosityTool({ action: 'report', summary: 'did it after all', self_score: 0.6 }); r.closed = !CU().open && !CU().pending;
+  r.entry = cuState().log.at(-1); r.logged2 = cuState().log.length - n0;
+  ls.set('cuNext', Date.now() + 1e10); await runCuriosity({ manual: true }); r.logged3 = cuState().log.length - n0; await runCuriosity({ manual: true }); r.logged4 = cuState().log.length - n0; r.lastNote = cuState().log.at(-2).note || cuState().log.at(-2).summary || ''; S.curiosityOn = false; return r;
+});
+ok(cuq.open && cuq.logged === 0 && /still open in its own branch/.test(cuq.elsewhere), 'a wake-up left without a report stays open in its branch: ' + JSON.stringify(cuq).slice(0, 300));
+ok(/^Chosen/.test(cuq.choose) && cuq.still && cuq.closed && cuq.logged2 === 1 && cuq.entry.note === 'did it after all', 'and is picked up there: chosen and reported once: ' + JSON.stringify({ ...cuq, choose: undefined, report: undefined }).slice(0, 900));
+ok(cuq.logged3 === 1 && cuq.logged4 === 2, 'the next wake-up closes the one before it if nobody did');
+model.chatReply = null;
 await done('work_test');

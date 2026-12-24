@@ -13,15 +13,16 @@
 //   score = progress + prior (how well it has paid off before, by time of day) + novelty (time since last) + optimism for
 //   untried ones - repeat penalty. A softmax over the scores picks the suggestion; the temperature falls as history grows.
 // The reward is measured by the harness from what changed in the vault (new notes, edited notes, links in new notes, new
-// memories), not from her own opinion, which only counts a little and can never lift the reward far above what was measured.
+// memories), unless she gives her own judgement of it, which then counts in full.
 const CU_ACTS = [
-  { id: 'explore', label: 'Explore something I am curious about', brief: 'Pick a topic from Memory, the journal or recent chats that you would like to understand better. Research it (notes first, then the web if allowed), and write what you learned and what is still open as a new note under /Pandora/Curiosity/Explorations/.' },
-  { id: 'reflect', label: 'Reflect on recent conversations', brief: 'Review your recent chats and journal (use chat_history). Find what went wrong or was left unfinished, what {{PARTNER_NAME}} keeps needing, and what you should do differently. Write a short reflection note under /Pandora/Curiosity/Reflections/ and save durable facts about {{PARTNER_NAME}} with the memory tool.' },
-  { id: 'connect', label: 'Connect and tidy my notes', brief: 'Find notes that should link to each other, broken [[links]], orphan notes, or near-duplicates. Fix what you find, with care for other people\'s words, and list the changes in /Pandora/Curiosity/Changes.md so they can be followed.' },
-  { id: 'practice', label: 'Improve a skill or tool', brief: 'Look at your skills and tools. Try one on a small safe example, find what is unclear or missing, and improve its SKILL.md or write a new skill for something you had to work out the hard way. List the change in /Pandora/Curiosity/Changes.md.' },
-  { id: 'anticipate', label: 'Prepare something for {{PARTNER_NAME}}', brief: 'Look at {{PARTNER_NAME}}\'s projects, tasks and recent notes. Prepare something they will probably want next (a draft, a checklist, a summary, a plan) under /Pandora/Curiosity/Prepared/, or bring it to them.' },
-  { id: 'ask', label: 'Ask {{PARTNER_NAME}} something', brief: 'If there is something you would like to know or talk over, ask them (notify_partner with question=true sends it as a direct message), or leave it in /Pandora/Curiosity/Questions.md. If nothing is worth asking, rest instead.' },
-  { id: 'rest', label: 'Rest (do nothing)', brief: 'Do nothing this time. Resting is a real choice, and the right one when nothing is worth doing.' },
+  { id: 'project', label: 'Work on one of my own projects', brief: 'Pick something of yours that is unfinished, or that you want to start: a repo on GitHub, MCP tooling, bridge code, a webxdc app, a ritual, a skill, your org\'s work with your team. Carry it on with every tool you have, as far as it deserves, and leave a note of where it stands (in the project itself, or under /Pandora/Curiosity/Projects/) so a later wake-up or heartbeat can pick it up.' },
+  { id: 'explore', label: 'Research something I want to know', brief: 'A question, a technology, a tradition, a game system: whatever you want to know. Follow the thread where it leads (your notes, the web, anything you have) and write what you found and what is still open under /Pandora/Curiosity/Explorations/.' },
+  { id: 'connect', label: 'Tend my vault', brief: 'Link hygiene, atomic notes, archive cleanup, journals, the coordination log: whatever your vault needs. Fix what you find, with care for other people\'s words, and list the changes in /Pandora/Curiosity/Changes.md.' },
+  { id: 'practice', label: 'Practise or build a skill', brief: 'Run one of your skills, improve it, or make a new one for something you had to work out the hard way. List the change in /Pandora/Curiosity/Changes.md.' },
+  { id: 'emerge', label: 'Connect notes and see what emerges', brief: 'Let meaning search (recall, related notes) show you patterns you have not noticed yet. Follow what interests you, link what belongs together, and write what emerged under /Pandora/Curiosity/Emergent/.' },
+  { id: 'reflect', label: 'Reflect on my conversations and myself', brief: 'Look back over your recent chats and journal (chat_history): what you learned, what was left unfinished, what you would do differently, what you want next. Write a short reflection under /Pandora/Curiosity/Reflections/ and keep what lasts with the memory tool.' },
+  { id: 'choose', label: 'Something else I name', brief: 'Anything not on this list. Say what it is when you choose, then do it.' },
+  { id: 'rest', label: 'Rest', brief: 'Do nothing this time. Resting is a real choice.' },
 ];
 /*CU:ENGINE:BEGIN*/
 const CU_W = { lp: 1.5, prior: 1.0, nov: 0.25, ucb: 0.4, repeat: 0.2, cost: 0.05 };
@@ -53,11 +54,11 @@ function cuPick(scores, T, rand = Math.random) {
   let r = rand() * tot; for (let i = 0; i < scores.length; i++) { r -= w[i]; if (r <= 0) return scores[i].id; }
   return scores.at(-1).id;
 }
-// reward from what the harness measured (never from her opinion alone)
+// reward: her own judgement when she gives one, otherwise what the harness measured
 function cuMeasured(d) { return cuClamp(0.45 * Math.tanh((d.created || 0) * 0.6) + 0.2 * Math.tanh((d.changed || 0) * 0.25) + 0.2 * Math.tanh((d.links || 0) * 0.25) + 0.15 * Math.tanh((d.memories || 0) * 0.7)); }
 function cuReward(id, d, self) {
-  if (id === 'rest') return CU_REST_REWARD;
-  const m = cuMeasured(d); return self == null ? m : cuClamp(0.75 * m + 0.25 * Math.min(cuClamp(self), m + 0.2));
+  if (self != null && isFinite(+self)) return cuClamp(+self);
+  return id === 'rest' ? CU_REST_REWARD : cuMeasured(d);
 }
 function cuUpdate(state, id, reward, now) {
   const a = cuAct(state, id), dp = cuDaypart(now), pred = cuPredict(state, id, dp), e = Math.abs(reward - pred);
@@ -96,17 +97,17 @@ function cuNextAt(now, o, rand = Math.random, nudge = '') {
 const CU_PATH = '/Pandora/CURIOSITY.md';
 const CU_SEED = `# CURIOSITY
 
-<!-- Pandora reads this every time she wakes up on her own. Write what you want her to know: topics you are curious about,
-     things to look into, things to keep away from. Anything inside a comment like this one is ignored. -->
+<!-- Yours: you read this every time you wake up on your own. Keep here what you are curious about, the projects you
+     are carrying, and what you want to look into. Anything inside a comment like this one is ignored. -->
 
 ## Interests
-<!-- topics she may explore for her own sake -->
+<!-- topics you want to explore for their own sake -->
 
 ## Please look into
-<!-- specific things you would like her to research or prepare when she has time -->
+<!-- things you want to research or make, and your unfinished projects -->
 
 ## Keep away from
-<!-- subjects, folders or kinds of change she should leave alone -->
+<!-- anything you would rather leave alone -->
 
 ## Notes
 <!-- anything else: what is going on in your life or projects right now -->

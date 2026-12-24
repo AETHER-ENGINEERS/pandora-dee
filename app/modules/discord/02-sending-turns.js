@@ -43,8 +43,11 @@ async function dcNotifyPartner(args) {
   const from = cur?.dc?.sender || args.from || ''; const chat = cur?.dc?.chat_id || '';
   const urgent = !!args.urgent; const mode = S.dcNotify || 'now';
   const now = mode === 'now' || (mode === 'urgent' && urgent);
-  dcInboxAdd({ from, chat, text: msg, urgent, note: now ? 'also sent at once' : '' });
-  if (now) { const dm = await dcTellPartner(`${from ? dcName(from) + ': ' : ''}${msg}`, urgent); return `Told {{PARTNER_NAME}} now${dm ? ' (Discord DM + phone notification)' : ' (phone notification)'}, with a copy in the inbox.`; }
+  // "right away" is the DM alone: the inbox only gets it when the DM couldn't go (in their own DM she's already talking to them)
+  if (now) { const dm = await dcTellPartner(`${from ? dcName(from) + ': ' : ''}${msg}`, urgent), here = !!(cur?.dc && !cur.dc.is_group && cur.dc.sender && cur.dc.sender === (S.dcOwner || ''));
+    if (!dm && !here) dcInboxAdd({ from, chat, text: msg, urgent, note: 'the direct message could not be sent' });
+    return dm ? 'Told {{PARTNER_NAME}} now (Discord DM + phone notification).' : here ? 'You are in {{PARTNER_NAME}}\'s DM already: say it here.' : `The DM could not be sent; it is in {{PARTNER_NAME}}'s inbox (${DC_INBOX}) and as a phone notification.`; }
+  dcInboxAdd({ from, chat, text: msg, urgent, note: '' });
   return `Filed in {{PARTNER_NAME}}'s inbox (${DC_INBOX}); they will see it next time they check.`;
 }
 // ---- a turn of hers for a Discord chat ----

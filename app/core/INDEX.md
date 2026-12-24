@@ -187,12 +187,12 @@ Modules put in here, in order:
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`
-  - `modules/vector/05-digest-wake.js` (134 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
+  - `modules/vector/05-digest-wake.js` (137 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
   - `modules/vector/06-scopes-tool.js` (140 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
 - `modules/discord.js`, in 5 parts:
   - `modules/discord/01-bridge-polling.js` (158 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
-  - `modules/discord/02-sending-turns.js` (116 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
+  - `modules/discord/02-sending-turns.js` (119 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
   - `modules/discord/03-scopes-tool-archive.js` (136 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
   - `modules/discord/04-settings.js` (27 lines): `renderDcSettings`, `dcInviteUrl`
   - `modules/discord/05-apps.js` (41 lines): `appsSaid`, `appsPerson`, `appsSent`, `appsTake`, `appsNote`, `appsList`
@@ -240,7 +240,7 @@ Modules put in here, in order:
 - `modules/work.js`: `workRead`, `workWrite`, `workTurn`, `workTail`, `workAtLimit`, `workSig`, `workWatch`, `workSqueeze`, `workSay`, `workSpeak`, `workWrapUp`, `workPause`, `workLetter`, `workWake`, `workScope`, `workNote`, `workTool`
 - `modules/chat_history.js`: `chDay`, `chMetas`, `chLoad`, `chResolve`, `chCap`, `chWho`, `chEntry`, `chChunks`, `chPurge`, `chIndexSync`, `chEmbed`, `chatHistoryTool`
 - `modules/curiosity.js`, in 4 parts:
-  - `modules/curiosity/01-engine-state.js` (134 lines): `cuClamp`, `cuDaypart`, `cuNewAct`, `cuNewState`, `cuAct`, `cuPredict`, `cuLP`, `cuTemperature`, `cuScores`, `cuPick`, `cuMeasured`, `cuReward`, `cuUpdate`, `cuNextDelay`, `cuHm`, `cuInWindow`, `cuNextAt`, `ensureCuFile`, `cuUserNotes`, `cuState`, `cuSave`, `cuOpts`, `cuEnabledIds`, `cuDay`, `cuToday`
+  - `modules/curiosity/01-engine-state.js` (135 lines): `cuClamp`, `cuDaypart`, `cuNewAct`, `cuNewState`, `cuAct`, `cuPredict`, `cuLP`, `cuTemperature`, `cuScores`, `cuPick`, `cuMeasured`, `cuReward`, `cuUpdate`, `cuNextDelay`, `cuHm`, `cuInWindow`, `cuNextAt`, `ensureCuFile`, `cuUserNotes`, `cuState`, `cuSave`, `cuOpts`, `cuEnabledIds`, `cuDay`, `cuToday`
   - `modules/curiosity/02-reward-threads.js` (96 lines): `cuSkipPath`, `cuSnapshot`, `cuDiff`, `spWords`, `spKey`, `spLearned`, `spSame`, `spRun`, `spSlug`, `spDay`, `spTime`, `spItem`, `spPaused`, `spAfter`, `spPromptBlock`, `cuFinish`
   - `modules/curiosity/03-tool-wake.js` (144 lines): `cuMenuText`, `curiosityTool`, `curiosityToolNow`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`

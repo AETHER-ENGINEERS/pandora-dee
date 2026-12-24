@@ -109,7 +109,7 @@ const ask = await E(async ({ ALICE, BOSS }) => {
   VEC.q.length = 0; VEC.client = client; vfs.write('/Pandora/Asks.json', '{}'); return r;
 }, { ALICE, BOSS });
 ok(ask.first[0][0] && /^Alice would like files shared/.test(ask.first[0][1]) && !ask.inbox && /direct message on Vector \(question #1\)/.test(ask.said), 'a question goes straight to her Partner, in her own words: ' + ask.said);
-ok(/between you and/.test(ask.closed) && ask.first[1]?.[0] && /Alice: Alice says thank you/.test(ask.first[1][1]) && /copy in the inbox/.test(ask.pass), 'passing something on is a direct message too, with a copy in the inbox');
+ok(/between you and/.test(ask.closed) && ask.first[1]?.[0] && /Alice: Alice says thank you/.test(ask.first[1][1]) && /Told .* now \(Vector DM/.test(ask.pass), 'passing something on is a direct message too: ' + ask.pass);
 ok(ask.h1 === '' && /- #1 \(asked .*Alice would like files/.test(ask.h25) && ask.item === 'own,true,owner,false' && ask.h26 === '' && !/SENT BY THE APP/.test(ask.h25), 'unanswered, it comes back to her a day later as a turn of her own with her Partner, and the app says nothing for her');
 ok(/in your own words/.test(ask.h25) && /Pester them as much as you like/.test(ask.h25) && /all your tools and this turn is yours/.test(ask.h25), 'to nudge them her way, or to work on something');
 ok(ask.many.length === 57 && ask.many.every(Boolean), 'every day, with no last time');

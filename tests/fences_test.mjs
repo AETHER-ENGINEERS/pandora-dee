@@ -31,7 +31,7 @@ const cu = await E(() => {
 });
 ok(/at any hour, as many a day as you like/.test(cu.status) && /All of it is yours to change/.test(cu.status) && !/cannot change/.test(cu.status), 'her wake-ups have no cap and no closing time, and she is told they are hers: ' + cu.status.slice(0, 160));
 ok(cu.any[0] && cu.any[1] === 20 && cu.tools === 2, 'she can wake at night, with all her tools');
-ok(/with as much work as it deserves/.test(cu.prompt) && /write to someone/.test(cu.prompt) && !/never delete|Do not message|be brief|small amount/.test(cu.prompt), 'and the turn is hers to fill');
+ok(/with as much work as it deserves/.test(cu.prompt) && /direct message \(notify_partner: a Vector or Discord DM\)/.test(cu.prompt) && !/never delete|Do not message|be brief|small amount/.test(cu.prompt), 'and the turn is hers to fill');
 ok(cu.opts.min === 200 && cu.opts.max === 240 && cu.opts.from === '20:00' && cu.next === 5 && cu.saved === 60 && cu.on === true && /up to 60 a day/.test(cu.set), 'she sets it herself, any number, and when she wakes next: ' + cu.set.slice(0, 120));
 ok(cu.back.join() === ',0,all,false' && /a time like 08:00, or "any"/.test(cu.bad), 'and back again');
 ok(await E(() => { openSettings(); const a = document.querySelector('#sCuCap'), b = document.querySelector('#sTurns'); return !a.max && a.min === '0' && !b.max && b.value === '0' && b.min === '0'; }), 'the settings take any number, and 0 for none');

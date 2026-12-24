@@ -142,8 +142,8 @@ const reply1 = S1.find(r => r.chat_id === C_GEN && /passed it on/.test(r.content
 ok(reply1 && reply1.reply_to == m1.id && JSON.stringify(reply1.allowed_mentions) === '{"parse":[],"replied_user":false}', 'answer is a threaded reply and never pings anyone: ' + JSON.stringify(reply1));
 ok((await fd('/_state')).typing.includes(C_GEN), 'typing indicator while she works');
 ok(S1.some(r => r.chat_id === DM(OWNER) && /shipment arrives at 5pm/.test(r.content) && /^⚡/.test(r.content)), 'urgent message DMed to the owner at once');
-const inbox = await page.evaluate(() => vfs.read(DC_INBOX));
-ok(/Alice \(10000000000000111\)/.test(inbox) && /⚡ urgent/.test(inbox) && /#general · Book Club/.test(inbox), 'and filed in the Discord inbox: ' + inbox.split('\n').find(l => /shipment/.test(l))?.slice(0, 120));
+const inbox = await page.evaluate(() => vfs.isFile(DC_INBOX) ? vfs.read(DC_INBOX) : '');
+ok(!/Alice \(10000000000000111\)/.test(inbox), 'and only DMed: no copy piles up in the inbox');
 ok(await page.evaluate((id) => cur.id === id && sessions.some(s => /^🎮/.test(s.title)), mainId), 'ran in its own 🎮 chat, then back to yours');
 // ---- 2. she ignores: other channel, untriggered, bots ----
 await page.evaluate(() => { S.dcApps = 'off'; saveSettings(); }); const n0 = calls.length;

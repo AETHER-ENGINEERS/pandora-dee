@@ -1,6 +1,6 @@
 # Vector messenger integration
 
-**Pandora Dee 2.10.17** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.18** · [Documentation index](README-docs.md)
 
 Pandora's model and permissions remain in the app. A separate always-on computer runs a Python HTTP bridge and Vector's patched `vector-agent`, which maintains the messenger identity and receives events. The bridge does not independently run Pandora's brain.
 
@@ -71,7 +71,7 @@ She sends you a direct message on the messenger where it came up, and asks the w
 
 Until it's settled, the question comes back to her, once a day unless she chooses otherwise, as a turn of her own. She can nudge you again in her own words, get on with something she's working on, or let it wait. There's no last time: it comes round for as long as it's open. What's open is in `/Pandora/Asks.json`, so it's in your backups.
 
-Messages she passes on to you are direct messages too, with a copy in the inbox note. Choose "Go to the inbox" under *Messages for you* if you'd rather not have them. Items that only went to an inbox are shown to her every day while they're unticked, so she can bring them up.
+Messages she passes on to you are direct messages too; the inbox note only gets one if the DM can't be sent. Choose "Go to the inbox" under *Messages for you* if you'd rather have them there. Items that only went to an inbox are shown to her every day while they're unticked, so she can bring them up.
 
 ## Identity and permissions
 

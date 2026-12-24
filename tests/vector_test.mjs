@@ -88,8 +88,8 @@ ok(c1 && /as yourself/.test(c1.sys) && /sometimes by [^,{]+, your Partner, and s
 ok(L.some(x => x.op === 'typing' && x.chat_id === ALICE), 'typing indicator while she works');
 ok(L.some(x => x.op === 'send' && x.chat_id === ALICE && x.replied_to === m1.id && /passed it on/.test(x.content)), 'reply sent back as a threaded reply');
 ok(L.some(x => x.op === 'send' && x.chat_id === OWNER && /shipment arrives at 5pm/.test(x.content)), 'urgent message DMed to the owner at once');
-const inbox = await page.evaluate(() => vfs.read(VEC_INBOX));
-ok(/Alice \(npub1alice/.test(inbox) && /⚡ urgent/.test(inbox) && /shipment arrives/.test(inbox), 'and filed in the inbox note: ' + inbox.split('\n').find(l => /shipment/.test(l)));
+const inbox = await page.evaluate(() => vfs.isFile(VEC_INBOX) ? vfs.read(VEC_INBOX) : '');
+ok(!/shipment arrives/.test(inbox), 'and only DMed: no copy piles up in the inbox');
 ok(await page.evaluate((id) => cur.id === id && sessions.some(s => /^💬/.test(s.title)), mainId), 'ran in its own 💬 chat, then back to yours');
 // ---- 2. stranger asks for private notes: guard ----
 await ctl('/reset_log', {});

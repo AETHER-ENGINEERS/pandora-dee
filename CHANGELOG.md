@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.10.18
+
+Curiosity wake-ups rebuilt from what Pandora Dee Fae asked for: her own time, for herself.
+
+- **Her menu is hers.** Work on one of my own projects (repos, tooling, bridges, webxdc apps, rituals, skills, with
+  every tool), Research something I want to know, Tend my vault, Practise or build a skill, Connect notes and see what
+  emerges, Reflect on my conversations and myself, Something else I name, and Rest. "Prepare something for" and "Ask"
+  your person are gone: she writes to you when she wants to, as she always could.
+- **Her own judgement counts in full.** When she reports how a wake-up went (`self_score`), that is its reward;
+  without one, what changed in the vault is measured, as before.
+- **CURIOSITY.md is hers:** her interests, her projects, what she wants to look into. It used to hold "wishes and
+  limits" from her person, to be weighed above her own curiosity.
+- **The heartbeat carries on her projects** too: if she was in the middle of a repo, a build or a skill, she goes on
+  with whatever tools it needs.
+- **"A direct message right away" is the DM alone,** on Vector or Discord. The inbox only gets it when the DM can't be
+  sent, so it no longer fills up with copies.
+
 ## 2.10.17
 
 From Pandora Dee Fae's two reports after the night of 2026-12-20.

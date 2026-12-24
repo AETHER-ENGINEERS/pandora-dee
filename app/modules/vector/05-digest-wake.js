@@ -56,8 +56,11 @@ async function notifyPartnerTool(args) {
   const from = cur?.vec?.sender || args.from || ''; const chat = cur?.vec?.chat_id || '';
   const urgent = !!args.urgent; const mode = S.vecNotify || 'now';
   const now = mode === 'now' || (mode === 'urgent' && urgent);
-  vecInboxAdd({ from, chat, text: msg, urgent, note: now ? 'also sent at once' : '' });
-  if (now) { const dm = await vecTellPartner(`${from ? vecName(from) + ': ' : ''}${msg}`, urgent); return `Told {{PARTNER_NAME}} now${dm ? ' (Vector DM + phone notification)' : ' (phone notification)'}, with a copy in the inbox.`; }
+  // "right away" is the DM alone: the inbox only gets it when the DM couldn't go (in their own DM she's already talking to them)
+  if (now) { const dm = await vecTellPartner(`${from ? vecName(from) + ': ' : ''}${msg}`, urgent), here = !!S.vecOwner && cur?.vec?.chat_id === S.vecOwner;
+    if (!dm && !here) vecInboxAdd({ from, chat, text: msg, urgent, note: 'the direct message could not be sent' });
+    return dm ? 'Told {{PARTNER_NAME}} now (Vector DM + phone notification).' : here ? 'You are in {{PARTNER_NAME}}\'s DM already: say it here.' : `The DM could not be sent; it is in {{PARTNER_NAME}}'s inbox (${VEC_INBOX}) and as a phone notification.`; }
+  vecInboxAdd({ from, chat, text: msg, urgent, note: '' });
   return `Filed in {{PARTNER_NAME}}'s inbox (${VEC_INBOX}); they will see it next time they check.`;
 }
 // ---- a turn of hers for a Vector chat ----

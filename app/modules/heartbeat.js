@@ -7,7 +7,7 @@
    skips the run without calling the model. It can use its own provider/model.
    ===================================================================== */
 const HB_PATH = '/Pandora/HEARTBEAT.md';
-const HB_DEFAULT_PROMPT = 'This is your heartbeat: a moment to look around, with your tools at hand. HEARTBEAT.md (below) is your living checklist, yours to use and to change. Bring forward anything from earlier that still needs a step. If nothing needs attention, reply HEARTBEAT_OK.';
+const HB_DEFAULT_PROMPT = 'This is your heartbeat: a moment to look around, with your tools at hand. HEARTBEAT.md (below) is your living checklist, yours to use and to change. Bring forward anything from earlier that still needs a step, your own projects included: if you were in the middle of something (a repo, a build, a skill), carry it on with whatever tools it needs. If nothing needs attention, reply HEARTBEAT_OK.';
 const HB_SEED = `# HEARTBEAT
 
 <!-- Pandora reads this on every heartbeat (Config → Heartbeat; every 30 minutes by default, only while

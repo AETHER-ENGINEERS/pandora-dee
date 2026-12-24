@@ -96,7 +96,7 @@ function sisAsk(id, hop = sisHop(id), sure = false) {
 function sisResume() { for (const id of Object.keys(SIS.mail)) { if (!sessions.some(s => s.id === id)) { delete SIS.mail[id]; continue; } if (SIS.mail[id].some(l => l.self)) workWake(id); else if (sisWaiting(id)) sisAsk(id); } sisSave(); }
 const sisBusy = () => running || (typeof compacting !== 'undefined' && compacting) || humanTurn || (typeof queue !== 'undefined' && queue.length)
   || (typeof XWAKE !== 'undefined' && (XWAKE.busy || XWAKE.q.length)) || (typeof VEC !== 'undefined' && (VEC.busy || VEC.q.length))
-  || (typeof DC !== 'undefined' && (DC.busy || DC.q.length)) || (typeof HB !== 'undefined' && HB.running) || (typeof Sched !== 'undefined' && Sched.draining);
+  || (typeof DC !== 'undefined' && (DC.busy || DC.q.length)) || (typeof ROOM !== 'undefined' && ROOM.busy) || (typeof HB !== 'undefined' && HB.running) || (typeof Sched !== 'undefined' && Sched.draining);
 async function sisPump() {
   if (SIS.busy || !SIS.q.length) return;
   if (sisBusy()) { setTimeout(sisPump, 2000); return; }

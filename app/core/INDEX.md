@@ -81,7 +81,7 @@ Modules put in here, in order:
 
 ## core/08-agent-loop.js
 
-109 lines. Functions: `systemPrompt`, `setState`, `sendLabel`, `setRunning`, `abort`, `send`, `updateQueueNote`, `editQueued`, `dropQueued`
+110 lines. Functions: `systemPrompt`, `setState`, `sendLabel`, `setRunning`, `abort`, `send`, `updateQueueNote`, `editQueued`, `dropQueued`
 
 ## core/09a-compaction-book.js
 
@@ -142,7 +142,7 @@ Modules put in here, in order:
 
 ## core/12-mobile-glue.js
 
-201 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
+202 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
 
 Modules put in here, in order:
 
@@ -171,7 +171,7 @@ Modules put in here, in order:
   - `modules/net/03-redaction.js` (70 lines): `bridgeKnown`, `bridgeRedact`, `bridgeErrorNote`, `bridgeTurnDone`, `bridgeMayNote`, `bridgeOut`
   - `modules/net/04-addressing.js` (67 lines): `bridgeNamesMe`, `bridgeForLine`, `bridgeFree`, `bridgeRoomNote`, `bridgeTail`, `bridgeAtelierNote`
   - `modules/net/05-dm-friends.js` (68 lines): `friendIds`, `friendAllTools`, `bridgeDmScope`, `friendHere`, `friendFolder`, `friendPath`, `friendFile`, `friendFiles`, `friendNote`, `friendApprove`
-  - `modules/net/06-pace.js` (132 lines): `paceKey`, `paceOf`, `paceHear`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeSpoken`, `bridgeQuiet`, `quietNote`
+  - `modules/net/06-pace.js` (141 lines): `paceKey`, `paceOf`, `paceHear`, `paceAdd`, `paceReady`, `paceItem`, `paceBusy`, `paceTick`, `paceEvent`, `paceTool`, `batchText`, `bridgeSpoken`, `bridgeFinal`, `bridgeQuiet`, `quietNote`
   - `modules/net/07-asks.js` (77 lines): `asksRead`, `asksWrite`, `askHours`, `askTell`, `askPartner`, `asksTool`, `askNote`, `askInboxOpen`, `askTurnText`, `askWake`, `asksTick`
 - `modules/img.js`: `isImagePath`, `resolveFile`, `vaultBlobUrl`, `hydrateMedia`, `openLightbox`, `showImageFile`, `shrinkImage`, `saveImageFile`, `embedRef`, `insertAtCursor`, `isImageFile`, `addImagesToNote`
 - `modules/xdc.js`, in 4 parts:
@@ -181,7 +181,7 @@ Modules put in here, in order:
   - `modules/xdc/04-apps-tool.js` (41 lines): `xdcBrief`, `appsTool`
 - `modules/xdcwake.js`: `restoreChat`, `xdcRealtime`, `xdcPump`, `xdcWakeJade`, `seedJadeLink`
 - `modules/sisters.js`: `sisRead`, `sisLoad`, `sisSaveNow`, `sisSave`, `sisNamesSave`, `sisName`, `sisSign`, `sisKey`, `sisAgo`, `sisRooms`, `sisWaiting`, `sisList`, `sisFind`, `sisHop`, `sisWoke`, `sisAsk`, `sisResume`, `sisBusy`, `sisPump`, `sisOwnText`, `sisLetterText`, `sisWake`, `sisWrite`, `sisToPartner`, `sisBadge`, `lettersTool`, `sisNote`, `sisQuiet`, `sisRoundDue`, `sisRoundText`, `sisRoundDone`, `sisBeat`, `sisBeatEvery`
-- `modules/library.js`: `libDir`, `libWanted`, `libTool`, `libCall`, `libPath`, `libNote`, `libFlush`, `libQueueAll`, `libRestore`, `libConnect`, `libStatus`
+- `modules/library.js`: `libDir`, `libWanted`, `libTool`, `libCall`, `libSafeName`, `libOwnName`, `libPath`, `libNote`, `libFlush`, `libQueueAll`, `libRestore`, `libConnect`, `libStatus`
 - `modules/vector.js`, in 7 parts:
   - `modules/vector/01-bridge-polling.js` (164 lines): `npubShort`, `vecList`, `vecRole`, `vecName`, `vecEnsureName`, `vcall`, `vjson`, `vecConnect`, `vecStop`, `vecSchedule`, `vecRefreshCommunities`, `vecHearsAll`, `vecChannelAllowed`, `vecLearnChannel`, `vecNoteUnheard`, `vecAddressee`, `vecTriggered`, `vecPoll`, `vecIsDm`, `vecIncoming`
   - `modules/vector/02-backlog-guard.js` (63 lines): `blMax`, `blAwayMs`, `blTime`, `blSplit`, `blIsDense`, `blDenseIn`, `blOver`, `blKey`, `blLine1`, `blClock`, `blHeader`, `blNorm`, `blBridgeSenders`, `blPairs`
@@ -248,6 +248,7 @@ Modules put in here, in order:
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
 - `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthHex`, `hearthB64url`, `hearthCfg`, `hearthOn`, `hearthPrivate`, `hearthAuth`, `hearthCall`, `hearthSame`, `hearthApply`, `hearthQueue`, `hearthPending`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
 - `modules/seaside_bridge.js`: `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`
+- `modules/seaside_room.js`: `seasideHearing`, `seasideRoomLoop`, `seasideRoomBusy`, `seasideRoomPump`, `seasideRoomTurn`, `seasideRoomStatus`
 - `modules/tool_router.js`: `trHidden`, `trUsedNames`, `trQuery`, `routeTools`, `moreToolsTool`
 - `modules/playbook.js`, in 5 parts:
   - `modules/playbook/01-expressions.js` (188 lines): `pbNeed`, `pbTokens`, `pbParse`, `pbTruthy`, `pbNumLike`, `pbEq`, `pbStr`, `pbRegex`, `pbText`, `pbEval`, `pbCompile`, `pbScope`, `pbExpr`, `pbInterp`, `pbRedact`, `pbHash`, `pbCanon`
@@ -275,13 +276,13 @@ Modules put in here, in order:
 
 Styles and markup, put into `app/page/page.html` in this order:
 
-- `page/css/01-layout-chat.css` (166 lines)
+- `page/css/01-layout-chat.css` (168 lines)
 - `page/css/02-panels-roomy.css` (166 lines)
 - `page/css/03-stage-mobile.css` (126 lines)
 - `page/css/04-vault.css` (127 lines)
 - `page/css/05-gem-themes.css` (48 lines)
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
-- `page/html/03-settings-model-app-memory.html` (207 lines)
-- `page/html/04-settings-look-tools-connect.html` (169 lines)
-- `page/html/05-settings-senses-secrets.html` (119 lines)
+- `page/html/03-settings-model-app-memory.html` (214 lines)
+- `page/html/04-settings-look-tools-connect.html` (168 lines)
+- `page/html/05-settings-senses-secrets.html` (126 lines)

@@ -85,6 +85,14 @@ ok(/only message this chat/.test(pace.other) && /named, digest or all/.test(pace
 // ---- her thinking stays hers
 const said = await E(() => ['Let them handle it. .</think>. Lucky shared the link.', '<think>hm</think>Hello!', 'plan</think>more</think> Done.', 'The tag is `</think>`, Bob.', 'all of it</think>', 'Just this.'].map(bridgeSpoken));
 ok(said.join('|') === 'Lucky shared the link.|Hello!|Done.|The tag is `</think>`, Bob.||Just this.', 'only what she says is posted, also when her thinking was closed without being opened: ' + said.join('|'));
+
+// ECHO-007: an aside written beside a tool call is never posted in place of the answer
+const fin = await E(() => [
+  [{ role: 'assistant', content: 'Let me look that up.', tool_calls: [{}] }, { role: 'tool', content: 'x' }, { role: 'assistant', content: 'Here it is.' }],
+  [{ role: 'assistant', content: 'Let me look that up.', tool_calls: [{}] }, { role: 'tool', content: 'x' }, { role: 'assistant', content: '' }],
+  [{ role: 'assistant', content: 'Checking the room…', tool_calls: [{}] }],
+].map(f => bridgeFinal(f)?.content ?? null));
+ok(fin[0] === 'Here it is.' && fin[1] === null && fin[2] === null, 'only her final words go out; a turn that ends empty posts nothing, not her aside: ' + JSON.stringify(fin));
 // ---- staying quiet
 const hush = await E(() => ['NO_REPLY', "I'll leave this one to them. NO_REPLY", 'This is between Alice and Bob.\n\nNO_REPLY', '(NO_REPLY)', 'NO_REPLY: the link looked sketchy', 'I fixed how `NO_REPLY` works, Bob: it was being cut out.', 'The marker is NO_REPLY', 'Happy to help!'].map(bridgeQuiet));
 ok(hush.slice(0, 5).every(h => h.quiet) && hush.slice(5).every(h => !h.quiet), 'a decision to stay quiet is never posted, and talking about NO_REPLY still is: ' + JSON.stringify(hush.map(h => h.quiet)));

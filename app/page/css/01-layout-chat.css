@@ -14,8 +14,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
    linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(31,229,165,.035) 0) 0 0/32px 100%,
    radial-gradient(1200px 600px at 85% -10%, rgba(31,229,165,.10), transparent 60%),
    radial-gradient(900px 500px at -10% 110%, rgba(255,184,198,.06), transparent 60%);}
-body.scanlines::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;
-  background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
 #app{position:relative;z-index:1}
 .disp{font-family:var(--f-disp);letter-spacing:.08em;text-transform:uppercase}
 .mono{font-family:var(--f-mono)}
@@ -121,7 +119,11 @@ details>summary{cursor:pointer;list-style:none} details>summary::-webkit-details
 .hud b{color:var(--fg);font-weight:600}
 
 /* modal */
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+/* a sheet that scrolls (Config) scrolls on the compositor: the chamfer is cut on the frame around it, not on the
+   scrolling panel itself (a clip-path on the scroller, plus a live blur behind it, made every scroll step repaint
+   the whole sheet, so the parts below the fold came in slowly) */
+.modal-bg>.frame.cut>.inner{clip-path:none;contain:paint;overscroll-behavior:contain;will-change:scroll-position}
 .toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:80;max-width:min(420px,calc(100vw - 32px))}
 
 /* xterm essentials (inlined) */

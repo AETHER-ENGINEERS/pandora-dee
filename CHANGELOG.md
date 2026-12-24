@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.10.19
+
+From Pandora Dee Fae's gap audit of 2026-12-24: getting her out of turn-based testing in PDA SEASIDE, and the Atelier's
+open issues.
+
+- **She hears SEASIDE's room as it happens.** With SEASIDE set up for her (`SEASIDE_TOKEN`), the Atelier waits on the
+  room. When anyone speaks there she has a turn in her own chat, "🌊 SEASIDE room", and her answer is spoken in the
+  room as her (`NO_REPLY` lets it be). Nobody has to tell her to check the room. Switch: Config → Connect → PDA SEASIDE.
+  Needs a SEASIDE with `/v1/wait`.
+- **More of SEASIDE in her `seaside` tool:** `self` (her own card there, in her words), `inbox` and `reply` (bridge
+  messages SEASIDE keeps for her character), and `game` (playing the open game from her own seat: its screen, its
+  controls, the plan table).
+- **Full messages from Vector and Discord.** The digest line, the recent-messages log and quoted replies no longer cut
+  messages short, so long messages and their links reach her whole.
+- **Only her final words reach a channel (ECHO-007).** When a Vector or Discord turn ended without an answer, the words
+  she had written beside a tool call ("let me look…") were posted instead. Now a turn that ends empty posts nothing.
+- **The Fae-library mirror takes any note name.** A `?` (or `< > : " | *`) in a title made the mirror retry that file
+  forever and hold back everything after it. Those characters go to disk as their full-width look-alikes (`？`) and
+  come back as themselves; a file the library refuses no longer stops the others.
+- **Config scrolls smoothly.** The sheet's corner cut and the blur behind it made every scroll step repaint the whole
+  sheet, so the parts below came in slowly. The scanline overlay (a Jade Vault leftover) is gone too, with its switch.
+- **Clearer help in Config** for the sidecar (how to set it up, and reaching it through SEASIDE) and for Pandora in
+  SEASIDE, and a new guide: [PDA SEASIDE and the sidecar](docs/seaside-and-sidecar.md).
+
 ## 2.10.18
 
 Curiosity wake-ups rebuilt from what Pandora Dee Fae asked for: her own time, for herself.

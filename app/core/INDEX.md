@@ -247,8 +247,8 @@ Modules put in here, in order:
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
 - `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthHex`, `hearthB64url`, `hearthCfg`, `hearthOn`, `hearthPrivate`, `hearthAuth`, `hearthCall`, `hearthSame`, `hearthApply`, `hearthQueue`, `hearthPending`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
-- `modules/seaside_bridge.js`: `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`
-- `modules/seaside_room.js`: `seasideHearing`, `seasideRoomLoop`, `seasideRoomBusy`, `seasideRoomPump`, `seasideRoomTurn`, `seasideRoomStatus`
+- `modules/seaside_bridge.js`: `seasideSlug`, `seasidePlaces`, `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`, `seasidePlacesReport`, `seasideJoin`, `seasideLeave`
+- `modules/seaside_room.js`: `seasideHearing`, `roomKey`, `seasideRoomLoop`, `seasideRoomsStart`, `seasideRoomBusy`, `seasideRoomPump`, `seasideRoomTurn`, `seasideRoomStatus`
 - `modules/tool_router.js`: `trHidden`, `trUsedNames`, `trQuery`, `routeTools`, `moreToolsTool`
 - `modules/playbook.js`, in 5 parts:
   - `modules/playbook/01-expressions.js` (188 lines): `pbNeed`, `pbTokens`, `pbParse`, `pbTruthy`, `pbNumLike`, `pbEq`, `pbStr`, `pbRegex`, `pbText`, `pbEval`, `pbCompile`, `pbScope`, `pbExpr`, `pbInterp`, `pbRedact`, `pbHash`, `pbCanon`

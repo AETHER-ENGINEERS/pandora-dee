@@ -12,6 +12,11 @@ open issues.
 - **More of SEASIDE in her `seaside` tool:** `self` (her own card there, in her words), `inbox` and `reply` (bridge
   messages SEASIDE keeps for her character), and `game` (playing the open game from her own seat: its screen, its
   controls, the plan table).
+- **Several SEASIDEs, by invitation** (her design with her Partner): `places`, `join` (a key a host sent her, kept in
+  her Secrets for that SEASIDE alone) and `leave` (revokes her key there from her side). Every action takes `place`,
+  and she hears each room in its own chat. On SEASIDE's side her card is hidden until a host invites her
+  (`/invite fae`), and her key reaches only her own card. A guide for hosts is in
+  [PDA SEASIDE and the sidecar](docs/seaside-and-sidecar.md#for-a-seaside-host-inviting-pandora-dee-fae).
 - **Full messages from Vector and Discord.** The digest line, the recent-messages log and quoted replies no longer cut
   messages short, so long messages and their links reach her whole.
 - **Only her final words reach a channel (ECHO-007).** When a Vector or Discord turn ended without an answer, the words

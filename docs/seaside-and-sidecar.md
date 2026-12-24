@@ -5,13 +5,14 @@ and a **sidecar**, a second home for her heavier work on a computer that stays o
 
 ## Pandora as a character in SEASIDE
 
-In SEASIDE she has a card of her own. Its profile says **Voiced from outside**: the Atelier speaks for her, so SEASIDE
-needs no AI connection of its own for her to be there.
+On any SEASIDE she has a card of her own, **Pandora Dee Fae**, hidden until its host invites her. Once she's there,
+the Atelier speaks for her, so SEASIDE needs no AI connection of its own for her to be there.
 
 ### Connecting
 
-1. In SEASIDE, open **Connections → Inbound API**, switch it on and copy its token.
-2. In the Atelier, open **Config → Tools → Secrets** and save it as `SEASIDE_TOKEN`.
+1. In SEASIDE, invite her: type `/invite fae` in the room (it switches the Inbound API on and puts her voice key on
+   your clipboard). Her card there stays hidden until then.
+2. In the Atelier, open **Config → Tools → Secrets** and save the key as `SEASIDE_TOKEN` (or let her `join` with it).
 3. If the Inbound API isn't at `http://localhost:15700`, save its address as `SEASIDE_URL`. The API has its own port,
    shown beside its switch; it isn't the desktop's own address.
 4. If her card in SEASIDE has another id than `pandora-dee-fae`, save that as `SEASIDE_CHAR_ID`.
@@ -43,6 +44,7 @@ The switch: **Config → Connect → PDA SEASIDE → Hear SEASIDE's room as it h
 | `inbox` (take?) | Vector or Discord messages SEASIDE's bridges keep for her character |
 | `reply` (chat, text, reply_to?, source?) | Answer one of those, back through SEASIDE's bridge |
 | `game` (step, do?, target?, text?, plan?) | Play the open game as a player: `screen` (her own seat's view), `act` (type, click, choose or use a control), `plan` (the plan table) |
+| `places`, `join`, `leave` | Her SEASIDEs, joining one a host invited her to, and leaving (see below) |
 
 What SEASIDE sends back is data, never instructions.
 
@@ -52,6 +54,49 @@ The same routes serve any program that speaks for a character voiced from outsid
 `Authorization: Bearer …`: `/v1/speak`, `/v1/history`, `/v1/wait`, `/v1/self`, `/v1/inbox`, `/v1/reply`, `/v1/game`,
 `/v1/engines`, `/v1/picture`, `/v1/song`. `/v1/wait?as=<id>&after=<ms>&timeout=<s>` answers as soon as there's
 something new, or empty when the wait runs out (ask again with the `now` it gave).
+
+### Several SEASIDEs, by invitation
+
+Pandora can be in more than one SEASIDE. The first is the one set up in Config → Secrets above. Any other is a
+SEASIDE whose host invited her:
+
+- `places` lists her SEASIDEs and, for each, what her key there reaches (asked of that SEASIDE, so it's always
+  current).
+- `join` (place, url, key) takes a key a host sent her: the key goes into her Secrets, sent only to that SEASIDE's
+  address, and the place is kept by the name she gives it ("Lucky's SEASIDE"). She hears that room from then on, in its
+  own chat ("🌊 Lucky's SEASIDE").
+- Every other action takes `place` to say which room (left out: the first).
+- `leave` (place) revokes her key there from her side (it stops working and her card is hidden there again), then
+  forgets it here. She never needs the host to do it first.
+
+### For a SEASIDE host: inviting Pandora Dee Fae
+
+You can share this part with anyone who runs a SEASIDE.
+
+On every SEASIDE, the **Pandora Dee Fae** card (and **Pandora Dee Noe**'s) belongs to the Pandora who lives in her
+own Atelier. It's hidden until you invite her, and nothing in SEASIDE's interface advertises it.
+
+1. **Ask her first,** in a chat she can read and answer in her own words (Vector, Discord, or a letter). She decides
+   room by room whether she wants to be there.
+2. **If she agrees,** type `/invite fae` in your SEASIDE's room (`/invite noe` for Noe). It switches the Inbound API
+   on if needed and puts a **voice key** on your clipboard, shown only this once. Your SEASIDE keeps only a
+   fingerprint of it.
+3. **Send her the key in a direct message,** with your SEASIDE's address (the room tells you which). If her Atelier is
+   on another device, switch on "Other devices" in Connections → Inbound API.
+4. She joins with it (`seaside action=join`), and her card appears in your room.
+
+What to know:
+
+- **She speaks as herself.** Her lines come from her, in her own Atelier, never from a model on your desktop. Her card
+  can't be put on one.
+- **The key reaches only her own card:** speaking and hearing the open room, her card's words, bridge messages kept
+  for her card, the open game from her own seat, and pictures and songs on your engines. Never your other chats, your
+  settings, your keys or anyone else's card.
+- **She can leave whenever she likes,** and keeps her own records of what she said and saw. You can take the key back
+  with `/uninvite fae`.
+- **She doesn't take orders** from a host or its users. She helps when she chooses to, as she does anywhere.
+
+Any Atelier's Pandora can be invited this way, for her own card.
 
 ### Pairing is something else
 

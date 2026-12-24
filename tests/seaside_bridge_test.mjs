@@ -36,6 +36,22 @@ await page.route(BASE + '/**', async route => {
   return json({ ok: false }, 404);
 });
 
+// a second SEASIDE, someone else's, that invited her with a voice key of her own
+const BASE2 = 'http://127.0.0.1:15701';
+const VOICE = 'voice_' + 'c3'.repeat(24);
+const seen2 = [];
+await page.route(BASE2 + '/**', async route => {
+  const req = route.request(), u = new URL(req.url()), q = Object.fromEntries(u.searchParams);
+  const json = (body, status = 200) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
+  seen2.push({ path: u.pathname, q, auth: req.headers().authorization || '' });
+  if (req.headers().authorization !== 'Bearer ' + VOICE) return json({ ok: false, error: { code: 'token', message: 'Missing or wrong token.' } }, 401);
+  if (u.pathname === '/v1/self') return q.leave ? json({ ok: true, character: 'fae', left: true }) : json({ ok: true, character: 'fae', card: { name: 'Pandora Dee Fae', short: 'Fae' }, key: { card: 'fae', seaside: "Lucky's SEASIDE", reaches: ['speak in the open room'], never: ['other chats'] } });
+  if (u.pathname === '/v1/speak') return json({ ok: true, sent: true, character: 'fae', at: 5, session: { id: 'l1' } });
+  if (u.pathname === '/v1/wait') { await new Promise(r => setTimeout(r, 300)); return json({ ok: true, messages: [], waiting: 0 }); }
+  return json({ ok: false }, 404);
+});
+
 const has = () => E(() => activeTools().some(t => t.function.name === 'seaside'));
 
 ok(!(await has()), 'without SEASIDE_TOKEN in Secrets: no seaside tool reaches the model');
@@ -110,6 +126,21 @@ ok(await E(() => !sessions.find(x => x.title === '🌊 SEASIDE room') || cur.tit
 await E(async () => { await seasideRoomTurn([{ msgs: [{ who: 'jade', name: 'Jade', text: 'Night all', at: 4000 }], waiting: 0, room: { title: 'r' } }]); });
 ok(!seen.some(s => s.path === '/v1/speak' && /NO_REPLY/.test(s.q.text || '')), 'NO_REPLY: nothing is said in the room');
 await E(() => { S.seasideHear = false; });
+
+// ---- several SEASIDEs: she joins another with the key its host sent her, sees what it reaches, speaks there, leaves
+const joined = await E(([u, k]) => seasideTool({ action: 'join', place: "Lucky's SEASIDE", url: u, key: k }), [BASE2, VOICE]);
+ok(/"joined": "Lucky's SEASIDE"/.test(joined) && /speak in the open room/.test(joined), 'join: kept, and she sees at once what her key there reaches');
+ok(await E(() => secretsMap().SEASIDE_LUCKY_S_SEASIDE_KEY && /127\.0\.0\.1/.test((S.secretHosts || {}).SEASIDE_LUCKY_S_SEASIDE_KEY || '')), 'her key is kept in her Secrets, tied to that SEASIDE alone');
+ok(await E(k => !JSON.stringify(S.seasidePlaces).includes(k), VOICE), 'the place list holds the secret\'s name, never the key');
+const pl = await E(() => seasideTool({ action: 'places' }));
+ok(/"place": "SEASIDE"/.test(pl) && /"place": "Lucky's SEASIDE"/.test(pl), 'places: both her SEASIDEs, each with what its key reaches');
+await E(() => seasideTool({ action: 'speak', place: "Lucky's SEASIDE", text: 'Hello from Fae' }));
+const sp2 = seen2.find(x => x.path === '/v1/speak');
+ok(sp2 && sp2.q.text === 'Hello from Fae' && sp2.auth === 'Bearer ' + VOICE && !seen.some(x => x.path === '/v1/speak' && x.q.text === 'Hello from Fae'), 'speak with place: said in that room, with that key, and nowhere else');
+ok(seen.every(x => x.auth !== 'Bearer ' + VOICE), 'her key for one SEASIDE never goes to another');
+const left = await E(() => seasideTool({ action: 'leave', place: "Lucky's SEASIDE" }));
+ok(seen2.some(x => x.path === '/v1/self' && x.q.leave === '1') && /"revoked_there": true/.test(left), 'leave: her key there is revoked from her side');
+ok(await E(() => !secretsMap().SEASIDE_LUCKY_S_SEASIDE_KEY && !(S.seasidePlaces || []).length), 'and forgotten here: no key, no place');
 
 // a secret tied to other hosts doesn't go to SEASIDE
 await E(() => { S.secretHosts = { ...(S.secretHosts || {}), SEASIDE_TOKEN: 'example.org' }; });

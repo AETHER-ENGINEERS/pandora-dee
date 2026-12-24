@@ -86,6 +86,8 @@
         <div class="pane-h">Backup</div>
         <p class="text-sm leading-relaxed text-[#c2d6ce]">Export to a JSON file. <b>Everything</b> = all leaves and files, chats, schedules, memory, skills and settings. <b>Config</b> = settings, SOUL.md, AGENTS.md, SYSTEM.md, memory and skills. Import a file to restore it: a full backup replaces what is here, a config file merges in.</p>
         <label class="flex items-center gap-2 text-sm" for="sBackupKeys"><input type="checkbox" id="sBackupKeys" class="accent-emerald-400 w-4 h-4"> Include API keys (keep that file private)</label>
+        <label class="flex items-center gap-2 text-sm" for="sBackupTraj"><input type="checkbox" id="sBackupTraj" class="accent-emerald-400 w-4 h-4" checked> Include trajectories (her runs, for fine-tuning)</label>
+        <label class="flex items-center gap-2 text-sm" for="sBackupXdc"><input type="checkbox" id="sBackupXdc" class="accent-emerald-400 w-4 h-4" checked> Include apps (webxdc apps and their saved state)</label>
         <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-solid cut cut-sm" id="btnExportAll">Export everything</button><button type="button" class="btn" id="btnExportCfg">Export config</button><label class="btn btn-ghost" for="importBackup">Import…</label><input type="file" id="importBackup" accept=".json,application/json" hidden><button type="button" class="btn btn-ghost" id="btnBackupCopy" hidden>Copy JSON</button></div>
         <div class="hint" id="backupNote"></div>
         <div class="mt-2 p-3 rounded border border-white/10" id="abBox">
@@ -117,6 +119,19 @@
         <div class="flex flex-wrap items-center gap-2"><button type="button" id="btnSidecarTest" class="btn btn-solid cut cut-sm">Test</button><button type="button" id="btnSidecarToken" class="btn btn-ghost">New token</button><button type="button" id="btnSidecarCopy" class="btn btn-ghost">Copy token</button></div>
         <div class="hint" id="sidecarStatus"></div>
         <div class="hint">In the Android app any address works. In a browser tab the sidecar has to allow this page (CORS).</div>
+      </section>
+
+      <section data-tab="app" class="flex flex-col gap-3">
+        <div class="pane-h">HEARTH</div>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]"><b>HEARTH</b> is her home on disk, on a computer that stays on (served through SEASIDE, or on its own). Linked, her vault here stays in step with it both ways, and her tools there (the shell, MCP servers) are hers here. Make this device's key on that computer: <span class="text-yl">hearth device add &lt;name&gt; --home &lt;id&gt;</span>.</p>
+        <label class="flex items-center gap-2 text-sm" for="sHearthOn"><input type="checkbox" id="sHearthOn" class="accent-emerald-400 w-4 h-4"> <b>Link to HEARTH</b></label>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="col-span-2"><label class="lbl" for="sHearthUrl">HEARTH address</label><input id="sHearthUrl" class="field mt-1" placeholder="https://your-pc.your-tailnet.ts.net" autocomplete="off"></div>
+          <div class="col-span-2"><label class="lbl" for="sHearthKey">This device's key</label><input id="sHearthKey" type="password" class="field mt-1" autocomplete="off" placeholder="id.secret"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2"><button type="button" id="btnHearthLink" class="btn btn-solid cut cut-sm">Link</button></div>
+        <div class="hint" id="hearthStatus"></div>
+        <div class="hint">Over HTTPS (Tailscale, or the house certificate) the key travels as it is. Over plain HTTP on the network every request is signed instead, so the key never travels.</div>
       </section>
 
       <section data-tab="memory" class="flex flex-col gap-3">

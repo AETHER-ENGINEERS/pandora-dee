@@ -1,5 +1,5 @@
 /* ---------- backup: export / import everything as JSON ---------- */
-const SECRET_KEYS = ['ollamaKey', 'groqKey', 'oaiKey', 'lcppKey', 'ollayaKey', 'mcpSecrets', 'secrets', 'vecToken', 'aicKey', 'dcToken', 'embedKey', 'sshHosts', 'abToken', 'abPass', 'sidecarToken', 'seasidePair', 'apiToken'];
+const SECRET_KEYS = ['ollamaKey', 'groqKey', 'oaiKey', 'lcppKey', 'ollayaKey', 'mcpSecrets', 'secrets', 'vecToken', 'aicKey', 'dcToken', 'embedKey', 'sshHosts', 'abToken', 'abPass', 'sidecarToken', 'hearthKey', 'seasidePair', 'apiToken'];
 const b64enc = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const b64dec = b => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 function rawDb() { return new Promise((res, rej) => { const r = indexedDB.open('jade-vault', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -36,10 +36,47 @@ async function buildBackup(kind, withKeys) {
    base64 string), each chat is read from storage on its own, and the file grows as a Blob. The format is unchanged:
    head line, a line per vault file, a line per stored record (see readBackupLines). */
 const BACKUP_B64_SLICE = 3 << 20;
-function backupHead(kind, withKeys) {
+function backupHead(kind, withKeys, want) {
   const settings = JSON.parse(JSON.stringify(S)); if (!withKeys) for (const k of SECRET_KEYS) delete settings[k];
   const storage = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('jvault:') && k !== 'jvault:settings') { try { storage[k.slice(7)] = JSON.parse(localStorage.getItem(k)); } catch {} } }
-  return { app: 'jade-vault', format: 1, kind, exportedAt: new Date().toISOString(), includesKeys: !!withKeys, settings, storage };
+  const head = { app: 'jade-vault', format: 1, kind, exportedAt: new Date().toISOString(), includesKeys: !!withKeys, settings, storage };
+  if (kind === 'full' && want) head.sections = { traj: !!want.traj, xdc: !!want.xdc };
+  return head;
+}
+/* ---- her trajectories and webxdc apps ride in a full backup too (2.10.14) ----
+   They live in IndexedDBs of their own (jade-traj, jade-xdc), which backups used to leave out. Now they go inside "db",
+   under keys an older version simply keeps as they are: "@traj/<run id>", "@xdc/app/<id>" (an app's files as
+   { base64 }) and "@xdc/update/<app>/<serial>". HEARTH reads and writes the same records. On import they go back to
+   their own databases, added to what is there (a run or an app with the same id is replaced). Two boxes under
+   Backup choose whether they are included (S.backupTraj, S.backupXdc; both on unless switched off). */
+const backupWants = () => ({ traj: S.backupTraj !== false, xdc: S.backupXdc !== false });
+async function* backupExtraRecords(want, stats = {}) {
+  if (want.xdc && typeof XdcDB !== 'undefined') {
+    for (const a of await XdcDB.apps()) {
+      const files = {}; for (const [k, v] of Object.entries(a.files || {})) files[k] = { base64: b64enc(v instanceof Uint8Array ? v : new Uint8Array(v)) };
+      yield ['@xdc/app/' + a.id, { ...a, files }]; stats.apps = (stats.apps || 0) + 1;
+      for (const u of await XdcDB.updates(a.id)) yield [`@xdc/update/${a.id}/${u.serial}`, u];
+    }
+  }
+  if (want.traj && typeof TrajDB !== 'undefined') {
+    for (const r of (await TrajDB.all()).sort((a, b) => a.started - b.started)) { yield ['@traj/' + r.id, r]; stats.trajectories = (stats.trajectories || 0) + 1; }
+  }
+}
+// takes the "@…" records out of a backup's db and puts them back in their own databases; answers what came back
+async function restoreExtras(db) {
+  const n = { traj: 0, xdc: 0 };
+  for (const k of Object.keys(db || {})) {
+    if (!k.startsWith('@')) continue;
+    const v = db[k]; delete db[k];
+    try {
+      if (k.startsWith('@traj/') && v?.id && typeof TrajDB !== 'undefined') { await TrajDB.put(v); n.traj++; }
+      else if (k.startsWith('@xdc/app/') && v?.id && typeof XdcDB !== 'undefined') {
+        const files = {}; for (const [f, x] of Object.entries(v.files || {})) files[f] = x?.base64 != null ? b64dec(x.base64) : x;
+        await XdcDB.putApp({ ...v, files }); n.xdc++;
+      } else if (k.startsWith('@xdc/update/') && v && typeof XdcDB !== 'undefined') await XdcDB.putUpdate(v);
+    } catch (e) { console.warn('backup: not restored:', k, e); }
+  }
+  return n;
 }
 function* backupFilePieces(p, d, last) {
   const J = JSON.stringify, tail = last ? '\n' : ',\n';
@@ -53,8 +90,9 @@ async function dbKeys() { const db = await rawDb(); return new Promise((res, rej
 async function dbGet(k) { const db = await rawDb(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function* backupStream(kind, withKeys, stats = {}) {
   const J = JSON.stringify;
-  Object.assign(stats, { files: 0, chats: 0, schedules: 0 });
-  yield J(backupHead(kind, withKeys)).slice(0, -1) + ',\n';
+  Object.assign(stats, { files: 0, chats: 0, schedules: 0, trajectories: 0, apps: 0 });
+  const want = backupWants();
+  yield J(backupHead(kind, withKeys, want)).slice(0, -1) + ',\n';
   const dirs = [], paths = [];
   for (const [p, n] of vfs.nodes) {
     if (p === '/') continue; if (kind === 'config' && !isConfigPath(p)) continue;
@@ -75,11 +113,17 @@ async function* backupStream(kind, withKeys, stats = {}) {
   saveSession(); await new Promise(r => setTimeout(r, 450));
   const keys = await dbKeys();
   yield '"db":{\n';
-  for (let i = 0; i < keys.length; i++) {
-    const v = await dbGet(keys[i]);
-    if (/^session:/.test(keys[i])) stats.chats++; if (keys[i] === 'schedules' && Array.isArray(v)) stats.schedules = v.length;
-    yield J(keys[i]) + ':' + J(v ?? null) + (i < keys.length - 1 ? ',' : '') + '\n';
-  }
+  const records = async function* () {
+    for (const k of keys) {
+      const v = await dbGet(k);
+      if (/^session:/.test(k)) stats.chats++; if (k === 'schedules' && Array.isArray(v)) stats.schedules = v.length;
+      yield [k, v];
+    }
+    yield* backupExtraRecords(want, stats);
+  };
+  let held = null;   // the record before, held until we know whether another follows (its line ends with a comma if so)
+  for await (const [k, v] of records()) { if (held) yield held + ',\n'; held = J(k) + ':' + J(v ?? null); }
+  if (held) yield held + '\n';
   yield '}\n'; yield '}\n';
 }
 /** The backup as a Blob, grown piece by piece (the pieces are let go as it grows). */
@@ -128,7 +172,7 @@ async function exportBackup(kind) {
   const blob = await backupBlob(kind, withKeys, stats); const size = blob.size;
   lastBackupText = size <= BACKUP_COPY_MAX ? await blob.text() : '';   // Copy JSON only for a backup small enough to paste
   const name = `pandora-dee-${kind === 'full' ? 'backup' : 'config'}-${todayStr()}.json`;
-  $('#backupNote').textContent = `${kind === 'full' ? 'Full backup' : 'Config'}: ${stats.files} files${kind === 'full' ? `, ${stats.chats} chats, ${stats.schedules} schedules` : ''} · ${fmtSize(size)}${withKeys ? ' · includes API keys' : ''}`;
+  $('#backupNote').textContent = `${kind === 'full' ? 'Full backup' : 'Config'}: ${stats.files} files${kind === 'full' ? `, ${stats.chats} chats, ${stats.schedules} schedules${stats.trajectories ? `, ${stats.trajectories} trajectories` : ''}${stats.apps ? `, ${stats.apps} apps` : ''}` : ''} · ${fmtSize(size)}${withKeys ? ' · includes API keys' : ''}`;
   $('#btnBackupCopy').hidden = !lastBackupText;
   await saveTextFile(name, blob);
 }
@@ -188,6 +232,7 @@ async function importBackup(file) {
   for (const [k, v] of Object.entries(data.storage || {})) ls.set(k, v);
   const toBytes = v => typeof v === 'string' ? enc.encode(v) : v?.bytes instanceof Uint8Array ? v.bytes : v?.base64 ? b64dec(v.base64) : enc.encode(JSON.stringify(v));
   if (full) {
+    await restoreExtras(data.db);   // trajectories and apps back to their own databases, not into kv
     const entries = [['/', { dir: true, mtime: Date.now() }]];
     for (const d of data.vault.dirs || []) entries.push([d, { dir: true, mtime: Date.now() }]);
     if (moved.length) { const at = new Date().toISOString().slice(0, 19).replace('T', ' '); const prev = data.vault.files[MIGRATION_LOG]; data.vault.files[MIGRATION_LOG] = (typeof prev === 'string' ? prev : '') + moved.map(l => `${at} ${l}\n`).join(''); }
@@ -205,5 +250,6 @@ async function importBackup(file) {
 $('#btnExportAll').onclick = () => exportBackup('full').catch(e => { console.error(e); toast('Export failed: ' + esc(errText(e)), 'err'); });
 $('#btnExportCfg').onclick = () => exportBackup('config').catch(e => { console.error(e); toast('Export failed: ' + esc(errText(e)), 'err'); });
 $('#btnBackupCopy').onclick = e => copyText(lastBackupText, e.currentTarget);
+for (const [sel, key] of [['#sBackupTraj', 'backupTraj'], ['#sBackupXdc', 'backupXdc']]) { const box = $(sel); if (!box) continue; box.checked = S[key] !== false; box.onchange = () => { S[key] = box.checked; saveSettings(); }; }
 $('#importBackup').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
 

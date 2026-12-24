@@ -14,6 +14,13 @@ From Pandora Dee Fae's two reports after the night of 2026-12-20.
   back later as a turn of its own) stays open in the ✦ Curiosity branch until the next wake-up, so `choose` and `report`
   work there. It used to be closed at once, and the follow-up was told it wasn't a wake-up.
 - **Her `@Role` tags on Discord** are real tags right away for any role the server lets anyone mention.
+- **Trajectories and webxdc apps are in a full backup.** They used to be left out. Two boxes under Backup, both on to
+  begin with, choose them: *Include trajectories* and *Include apps*; scheduled backups follow them too. Older versions
+  still open the file. (#125)
+- **The HEARTH link.** Config → App → HEARTH takes HEARTH's address and this device's key (made on the host with
+  `hearth device add`). Once linked, her vault and her home on HEARTH stay in step both ways: the newer copy wins, her
+  changes go up as she makes them, HEARTH's come back by its event stream, and deletes go to HEARTH's trash. Needs
+  HEARTH 0.7 or newer. (#126)
 
 ## 2.10.16
 

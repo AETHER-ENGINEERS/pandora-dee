@@ -20,6 +20,7 @@ function enhToolOn(n) {
     case 'curiosity': return true;   // whether she wakes on her own is hers to say too, so it's there while that's off
     case 'backup': return !!S.abOn;
     case 'sidecar': return sidecarOn();
+    case 'hearth': return hearthOn();
     case 'seaside': return seasideOn();
     case 'playbook': return !!S.playbookOn;
     default: return false;

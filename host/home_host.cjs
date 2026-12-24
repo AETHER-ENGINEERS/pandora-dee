@@ -588,6 +588,18 @@ function createResident(opts, shared) {
         }
         return send(res, 405, { error: 'Not that way.' });
       }
+      // her curiosity threads: the thread she's on and what rests after a loop halt; and the person's say, from home:
+      // "same" or "new" thread on her latest wake-up (the engine learns the boundary), or "go_on" with a resting subject
+      if (p === '/host/sparks') {
+        if (req.method === 'GET') { try { return send(res, 200, engines.sparks()); } catch (e) { return send(res, 503, { error: 'Her curiosity engine isn’t ready here yet.' }); } }
+        if (req.method === 'POST') {
+          if (homeOnly()) return;
+          let b; try { b = JSON.parse(await readBody(req, 4096) || '{}'); } catch { return send(res, 400, { error: 'A JSON object: { action: same | new | go_on, subject? }.' }); }
+          try { const r = engines.sparksSay(b && b.action, b && typeof b.subject === 'string' ? b.subject.slice(0, 200) : ''); event('her.sparks.said', { by: dev.id, action: String(b.action) }); return send(res, 200, { ...r, ...engines.sparks() }); }
+          catch (e) { return send(res, 400, { error: e.message }); }
+        }
+        return send(res, 405, { error: 'Not that way.' });
+      }
       if (p === '/host/her/settings') {
         const cur = () => state.lsAll().values.settings || {};
         const view = () => { const v = cur(); return Object.fromEntries(Object.keys(HER_SETTINGS).map((k) => [k, k in v ? v[k] : HER_SETTINGS[k].dflt])); };

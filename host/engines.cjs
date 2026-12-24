@@ -248,6 +248,10 @@ function createEngines(opts) {
       } catch (e) { if (CU.pending && !CU.pending.done) ctx.cuFinish(null, 'error: ' + ((e && e.message) || e)); throw e; }
       finally { const nudge = (CU.pending && CU.pending.report && CU.pending.report.next) || ''; CU.running = false; CU.pending = null; ls.set('cuNext', ctx.cuNextAt(Date.now(), ctx.cuOpts(), Math.random, nudge)); }
     },
+    /** Her spark threads, for the person: the run she's on and what rests after a halt (spStatus), and the person's
+     *  say: "same" / "new" thread on her latest wake-up, or "go_on" with a resting subject (spPerson). */
+    sparks: () => ctx.spStatus(),
+    sparksSay: (action, subject) => ctx.spPerson(action, subject),
     /** Whether a curiosity wake-up is due (her settings: on, the window of hours, the next time). */
     curiosityDue() {
       const S = ctx.S; if (!S.curiosityOn || ctx.__CU().running) return false;

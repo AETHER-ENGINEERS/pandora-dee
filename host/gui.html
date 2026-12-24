@@ -74,6 +74,17 @@
     </div>
   </section>
 
+  <section id="sparks" data-change>
+    <h2>Her sparks</h2>
+    <p class="muted">Her curiosity wake-ups on one subject within two hours are kept as one thread; a third in a row halts it, and the subject rests 12 hours unless you say go on. You can tell the engine whether her latest wake-up continued the thread or began a new one, and it learns where her threads end.</p>
+    <div id="sparkNow" class="muted">Nothing yet.</div>
+    <div class="row">
+      <button type="button" data-spark="same">Same thread as the one before</button>
+      <button type="button" data-spark="new">A new thread</button>
+    </div>
+    <div id="sparkRest"></div>
+  </section>
+
   <section id="behaviour" data-change>
     <h2>Behaviour</h2>
     <div class="grid">
@@ -293,10 +304,21 @@
     try {
       const tr = await api('/host/trace?n=100');
       $('#traceList').innerHTML = tr.map((e) => `<details><summary><span class="muted">${esc(when(e.at))}</span> · <span class="hi">${esc(e.kind)}</span> ${esc(e.bridge || e.why || '')}</summary><pre>${esc(JSON.stringify(e, null, 1))}</pre></details>`).join('') || '<p class="muted">Nothing yet.</p>';
+      const sp = await api('/host/sparks');
+      if (sp && !sp.error) {
+        const t = sp.thread;
+        $('#sparkNow').textContent = t ? `Her latest thread: "${t.subject}", ${t.inARow} wake-up${t.inARow === 1 ? '' : 's'} in a row, last ${when(t.last)}${t.cluster ? ` · kept in ${t.cluster}` : ''}${t.tag ? ` · marked ${t.tag}` : ''}.` : 'No thread in the last two hours.';
+        $('#sparkRest').innerHTML = (sp.resting || []).map((r) => `<div class="row"><span>Resting after a loop halt: "${esc(r.subject)}" (since ${esc(when(r.since))})</span> <button type="button" data-spark="go_on" data-subject="${esc(r.subject)}">Go on with it</button></div>`).join('');
+      }
       const lg = await api('/host/log?n=200');
       $('#logList').textContent = lg.map((e) => `${e.at}  ${e.kind}  ${Object.entries(e).filter(([k]) => k !== 'at' && k !== 'kind').map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ')}`).join('\n');
     } catch { /* next time */ }
   }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-spark]'); if (!b) return;
+    const r = await api('/host/sparks', 'POST', { action: b.dataset.spark, ...(b.dataset.subject ? { subject: b.dataset.subject } : {}) });
+    note(r.said || r.error || ''); refresh();
+  });
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.dataset.sw) { await api('/host/settings', 'PUT', { switches: { [el.dataset.sw]: el.checked } }); return refresh(); }

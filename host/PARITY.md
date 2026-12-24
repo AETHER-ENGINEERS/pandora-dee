@@ -139,6 +139,7 @@ from this list is missing now:
 - [x] Her Discord bridge started by the host on Windows too, with Python from PATH (discord.py installed once by hand).
 - [x] A Vector channel exporter: her `vector` tool's `export` writes a whole channel or DM into her vault as Markdown and JSON, with its files if asked (host/bridge_tools.cjs, host/vector_sdk_tools.cjs `channel_page`).
 - [x] Lucky's Vectiq (the community bot, with its own key; no CAPTCHA by default) and vdbridge (Discord → Vector clone and bridge), installed and kept by the host, set at the Harbor's campfire, Vectiq reached with her `vectiq` tool (host/community.cjs).
+- [ ] Bursts as one turn, big shared files as a preview read on with `shared_file`, and the who-spent-what ledger (`app/bridge_guard.py`): in her Atelier, which answers the bridges today; the host's own loop needs them when it answers bridges itself (host/runtime.cjs `handle`, one turn per message there now).
 - [x] Vectiq and vdbridge on a real Windows host: built and run there, the Community cloned with its history (#97).
 - [x] Her own wallet: address, balance, history, and sending as she wills when she acts for herself, the key never in
   her context (host/wallet.cjs, #97). On the host's tool server too, for her browser Atelier.

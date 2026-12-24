@@ -2540,6 +2540,7 @@ exec(open(os.path.join(D, 'harbor_map.py'), encoding='utf-8').read())     # the 
 exec(open(os.path.join(D, 'big_vaults.py'), encoding='utf-8').read())     # big vaults open smoothly: a shell run that needs no files gets none
 exec(open(os.path.join(D, 'style_lens.py'), encoding='utf-8').read())     # her reply style and her lenses, in her own chats
 exec(open(os.path.join(D, 'where_from.py'), encoding='utf-8').read())     # in a bridge branch, what her person types in her Atelier says so
+exec(open(os.path.join(D, 'bridge_guard.py'), encoding='utf-8').read())   # Vector/Discord: a burst as one turn, big files as a preview, who spent what
 for bad in ['showPreview', 'schedulePreview', 'prevFrame', 'btnPrevBack', 'btnFilePreview', 'btnFileSave', 'inlineAssets']:
     if bad in s: print('WARN leftover', bad, s.count(bad))
 open(os.path.join(DIST, 'pandora-dee.html'), 'w', encoding='utf-8').write(s)

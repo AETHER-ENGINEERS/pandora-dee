@@ -155,6 +155,10 @@ try {
   C.setBridging(true);
   await sleep(10);
   ok((await C.status()).vdbridge.running && spawned.some((s) => s.args.includes('run')), 'clone and bridge: kept running by the host');
+  const runC = spawned.filter((s) => s.args.includes('run')).pop().c;
+  runC.stderr.emit('data', 'INFO vdbridge: logged in\nWARNING relay: failed with nsec1abcdefghij0123456789 in it\n');
+  const blog = (() => { try { return fs.readFileSync(path.join(tmp, 'community', 'vdbridge', 'bridge.log'), 'utf8'); } catch { return ''; } })();
+  ok(/WARNING relay: failed/.test(blog) && !/nsec1abc/.test(blog) && /<nsec>/.test(blog), "the bridge's own log is kept beside its store, keys blanked");
   C.setBridging(false);
   await sleep(10);
   ok(!(await C.status()).vdbridge.running && !(await C.status()).vdbridge.bridging, 'and stopped on request');

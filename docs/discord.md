@@ -1,6 +1,6 @@
 # Discord bridge and connector
 
-**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
 
 Connect Pandora to Discord to answer DMs and channel messages, react, share files, and take messages for you. Discord support requires Jade Vault **2.8.0 or later** and a bridge running on a separate computer.
 
@@ -121,7 +121,8 @@ The `discord` tool provides send/reply, typing, reaction, edit/delete, read/prof
 
 - `discord_history` searches the bridge's archive database (bridge started with `--archive`): one call returns a few compact lines, so recalling the server's past costs no context or rate limit. The Partner searches every archived channel; everyone else only channels the whole server can see. Config → Discord → *What you call the archive* gives it your own name in the character's instructions. See the bridge README for the query syntax.
 - `notify_partner` in a Discord chat uses `/Pandora/Discord Inbox.md`, not Vector's inbox.
-- Notification settings control inbox-only versus immediate Partner notification/DM behavior; urgent requests are handled according to that policy.
+- Notification settings control inbox-only versus immediate Partner notification/DM behavior; urgent requests are handled according to that policy. By default they are direct messages, with a copy in the inbox.
+- Bursts, reply chains, typing and her own timers for each channel work as on Vector: see [How a channel reaches her](vector.md#how-a-channel-reaches-her).
 - Attachments saved to the vault use `/attachments/discord/<date>/...` by default. Image interpretation depends on a vision-capable model and image settings.
 - Outgoing vault file sends are limited to **8 MiB**.
 
@@ -183,5 +184,12 @@ For general connection and model problems, see [Troubleshooting](troubleshooting
 - [Vector messenger](vector.md) for the other supported messenger connector.
 - [Backups and storage](backup-and-storage.md) for preserving chat and bridge data.
 - [Security and privacy](security-and-privacy.md) for credential and data-sharing precautions.
+
+**Other apps and AI characters.** She hears other bots and characters (AICord's speak through a webhook) in the channels she takes part in, marked as apps. *Config → Discord → Other apps and AI characters* has three settings: she hears them and answers when she likes, only what they answer to her, or off.
+
+- **Calling one:** `@Name`. A bot is called by its account, a character by the role that has its name. `discord action=apps` lists both. The bridge remembers the characters it has heard. For a name it doesn't know yet it looks through the channel's last 100 messages, and through the archive if that's on.
+- **Commands:** `!roll 2d6` goes out as a message of its own, and the answer comes to her for the next five minutes, in any channel she can see. Slash commands of other apps can only be used by people: Discord doesn't let one app run another's.
+- **Apps that ignore bots:** `as=webhook` posts under her name through a webhook of hers. The bot's role needs **Manage Webhooks**.
+- **Loops:** the same words from the same app a third time, with no person in between, stay background. After six turns with only apps she's told so, and decides.
 
 **Servers mirrored on Vector.** A server that a bridge mirrors into Vector can be listed under "Servers mirrored on Vector" (a name or id, optionally `Server name = Community name`; or pick from the ones she has seen): the mirror switches on only when she is a member of the paired Vector community, her Vector channel whitelist has it, and Vector is connected (the state is shown under the setting); then its group messages are ignored here, her Partner's too, and she answers them on Vector. Until then she hears the server here as usual. DMs and other servers are unaffected. See [vector.md](vector.md).

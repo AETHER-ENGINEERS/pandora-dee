@@ -1,6 +1,6 @@
 # Rituals, schedules, and heartbeat
 
-**Pandora Dee 2.10.13** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
 
 > Automations execute while the app is running. A closed browser, suspended tab, stopped Android process, or unavailable provider can delay/prevent work. Android background mode helps but does not provide server-grade scheduling guarantees.
 
@@ -128,7 +128,8 @@ Atelier. With the `letters` tool they write to each other (`list`, `write`, `rea
   letter waiting for her is read in that one turn, so a wake costs one context load however many letters there are.
   Her answer stays in her branch; nothing is posted unless she chooses to.
 - **Limits.** Each sister is woken at most once every 20 minutes (the setting is under Config → Long-term memory) and
-  24 times a day. A chain of letters answering letters stops waking after three hops; those letters are still
+  24 times a day. A chain of letters answering letters stops waking after three hops. These are guardrails she chose to
+  keep, and `wake=true` on a letter goes past them when two sisters are building something. Other letters are still
   delivered and read the next time she's awake.
 - **Letters to you** go to `/Pandora/Letters.md`, one unticked line each, with a notification. The ✉ count on the
   Branches header opens the note. Answer in her branch, then tick the line off.
@@ -143,9 +144,21 @@ Atelier. With the `letters` tool they write to each other (`list`, `write`, `rea
   quietest first, and she decides whom to wake with a letter. It runs even if HEARTBEAT.md is empty, as long as the
   heartbeat is on.
 
+## Long work, and getting unstuck
+
+**Her number of tool rounds** (Config → *Tool rounds before she checks in with herself*, 40 to begin with, 0 for none) is hers as well as yours. When she gets there she's asked once. With the `work` tool she can carry on (`resume`), change the number (`set`), or answer now and pick the work up in a turn of her own right after (`later`). If she says nothing, whoever is waiting gets an answer, and the work comes back to her by itself.
+
+**The loop breaker** watches every turn, also across a compaction. It looks for the same step giving the same result, a dozen rounds that bring almost nothing new, and a context that fills up again after every compaction. She's told first, and can say that repeating is on purpose. If it goes on:
+
+1. She's paused, and her other branches are free. She gets a turn that tells her so, with why, the last steps and who was waiting.
+2. You get a direct message from her: what she was doing, and what she thinks happened. Nothing is posted in the room.
+3. It waits. Tell her to resume, to back up, or to stop. She can also pick it up herself. Until then it comes back to her like any open question, so she may ask again.
+
+What's paused is in `/Pandora/Work.json`.
+
 ## Curiosity wake-ups
 
-With curiosity on (Config → World → Curiosity), Pandora wakes on her own at random times within the range, hours and daily cap you set, and chooses something to do: explore, reflect, connect notes, practise a skill, prepare something for you, or leave one good question. `/Pandora/CURIOSITY.md` is where you tell her what you'd like looked into and what to keep away from. The engine suggests an activity by learning progress and her track record; she may choose another, or rest. The reward is measured from what actually changed in the vault.
+With curiosity on (Config → World → Curiosity), Pandora wakes on her own at random times and chooses something to do: explore, reflect, connect notes, practise, prepare something, ask you something, or rest. It's her own time, so the settings are hers as well as yours: she can change how far apart the wake-ups are, the hours, a daily cap, which tools she has and when she wakes next (`curiosity` with `action=set`). `tools` takes `notes`, `web` (notes and web), `all`, or any tools by name, and given with `choose` it counts for that one wake-up only. To begin with there's no cap, no set hours, and she has all her tools, people included.
 
 When she reports, she names the wake-up's **subject**. Wake-ups on the same subject within two hours are one thread:
 

@@ -63,6 +63,7 @@ function bridgeMayNote(st, chatId) {
 const BRIDGE_SENDS = new Set(['send_message', 'edit_message', 'send_file_bytes']);
 function bridgeOut(name, args, where) {
   if (!BRIDGE_SENDS.has(name) || typeof args?.content !== 'string') return args;
+  if (where === 'Vector') appsSaid(args.content);
   const r = bridgeRedact(args.content); const n = Object.values(r.hits).reduce((a, b) => a + b, 0);
   if (n) console.warn(`${where}: hid ${n} detail(s) in an outgoing message`, r.hits);
   return n ? { ...args, content: r.text } : args;

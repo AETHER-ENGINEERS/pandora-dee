@@ -199,7 +199,7 @@ Needs Node 20+, Python 3.9+, and for the APK a JDK 17+ (no Android SDK).
 npm install
 npx playwright install chromium     # for the tests
 npm run build                       # dist/pandora-dee.html, android/proj/assets/index.html
-npm test # 28 suites, ~14 minutes
+npm test # 61 suites, ~14 minutes (npm test -- --shard=1/4 runs a quarter of them, as CI does on four runners)
 bash android/build-apk.sh           # dist/pandora-dee-<version>.apk (debug key)
 ```
 

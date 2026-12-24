@@ -107,6 +107,7 @@ async function webFetch(url) {
 
 async function runTool(name, args, ui) {
   const P = p => vfs.norm(p || '', '/');
+  const friend = ['read', 'write', 'edit'].includes(name) ? friendHere() : null; if (friend) return friendFile(friend, name, args);   // a direct message with someone approved: their folder only
   switch (name) {
     case 'read': {
       const p = readPath(args.path); if (isImagePath(p) || /\.(xdc|zip|db|sqlite|pdf|mp3|mp4|wav)$/i.test(p)) { const n = vfs.nodes.get(p); if (n && !n.dir && !isText(n.data.subarray(0, 4096))) return `[binary file ${p}, ${fmtKB(n.data.length)}]${isImagePath(p) ? ` Show it with ![[${vfs.base(p)}]] in a note or your reply.` : ''}`; }
@@ -177,6 +178,7 @@ async function runTool(name, args, ui) {
     case 'more_tools': return moreToolsTool(args);
     case 'discord_history': return await discordHistoryTool(args);
     case 'letters': return await lettersTool(args);
+    case 'work': return await workTool(args);
     case 'notify_partner': case 'notify_owner': return await notifyPartnerTool(args);   // notify_owner: the old name, for flows and chats saved before 2.10.13
     case 'memory': return memoryTool(args);
     case 'embeddings': return await embeddingsTool(args);

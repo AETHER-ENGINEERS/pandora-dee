@@ -54,7 +54,7 @@ function routeTools(list) {
   const isOpt = t => { const n = t.function.name; return !TR_CORE.has(n) && !/^mcp__/.test(n) && !mcpHandles(n); };
   const opt = list.filter(isOpt); if (!opt.length) return list;
   if (mode === 'auto' && opt.reduce((a, t) => a + JSON.stringify(t).length, 0) < TR_MIN_SAVING) return list;
-  const keep = new Set(trUsedNames()); const { q, skillText } = trQuery();
+  const keep = new Set(trUsedNames()); keep.add('work'); const { q, skillText } = trQuery();
   // a chat that came in through Vector or Discord must always have its channel tool (replies, Mini App frames, notify_partner)
   if (cur.vec || cur.vecScope || (cur.messages || []).some(m => m._vec)) { keep.add('vector'); keep.add('notify_partner'); }
   if (cur.dc || cur.dcScope || (cur.messages || []).some(m => m._dc)) { keep.add('discord'); keep.add('notify_partner'); }

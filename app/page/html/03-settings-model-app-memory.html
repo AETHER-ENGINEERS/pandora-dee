@@ -24,7 +24,7 @@
           <div><label class="lbl" for="sModel">Model</label><div class="flex gap-2 mt-1"><select id="sModel" class="field"></select><button class="btn" id="btnRefresh">Scan</button></div></div>
           <div><label class="lbl" for="sTemp">Temperature</label><input id="sTemp" type="number" step="0.1" min="0" max="2" class="field mt-1"></div>
           <div><label class="lbl" for="sCtx">Context window (num_ctx)</label><input id="sCtx" type="number" step="1024" min="2048" class="field mt-1"></div>
-          <div><label class="lbl" for="sTurns">Max tool rounds per prompt</label><input id="sTurns" type="number" min="1" max="200" class="field mt-1"></div>
+          <div><label class="lbl" for="sTurns">Tool rounds before she checks in with herself (0 = none)</label><input id="sTurns" type="number" min="0" class="field mt-1"></div>
           <div class="flex items-end gap-2 pb-2"><input type="checkbox" id="sThink" class="accent-emerald-400 w-4 h-4"><label for="sThink" class="text-sm">Thinking mode (for models that support it)</label></div>
         </div>
         <p class="hint leading-relaxed" id="provHint" hidden></p>

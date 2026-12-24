@@ -143,7 +143,10 @@ Say so on the server, keep that computer's disk private, and remember the raw re
 - The bridge speaks plain HTTP. Keep it on a trusted network (home Wi-Fi, Tailscale or WireGuard), or serve HTTPS
   with `--tls-cert` and `--tls-key`.
 - Every message the bridge sends has empty `allowed_mentions`: Pandora Dee can never ping @everyone, @here or roles.
-- Bots are never queued, so two bots cannot talk each other into a loop.
+- Other bots and webhook characters are kept apart and only handed out when the app asks (`get_new_messages` with
+  `apps=true`), so an older app never answers a bot. The app notices loops.
+- `@Name` of an app or character becomes its real mention. `webhook=true` posts through the bot's own webhook and needs
+  the **Manage Webhooks** permission.
 - The bot token never leaves the bridge's computer, and the app leaves the bridge token out of backups.
 
 ## Tools

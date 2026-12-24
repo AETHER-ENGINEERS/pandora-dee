@@ -820,8 +820,8 @@ class Bridge:
         return sorted(out.values(), key=lambda x: x['name'].casefold())
 
     async def _mentions(self, ch, content, ping):
-        """Naming an app calls it: @Name becomes its real mention, and mentions of apps go through. People and other roles are
-        only notified with ping; @everyone and @here never are. Returns the text, what may ping, and whether an app was called."""
+        """Naming an app calls it: @Name becomes its real mention, and mentions of apps go through. So does @Role for a role the
+        server lets anyone mention. People and other roles are only notified with ping; @everyone and @here never are. Returns the text, what may ping, and whether an app was called."""
         d, g = self.discord, getattr(ch, 'guild', None)
         if g is not None:   # a role's name that isn't a known character yet: has one by that name spoken here lately?
             have = {n.casefold() for n in self.characters.get(str(g.id), {})}
@@ -835,8 +835,12 @@ class Bridge:
                 except Exception as e:
                     log(f'looking for a character: {type(e).__name__}: {e}')
         apps = self._apps(g)
-        for x in sorted((x for x in apps if x.get('call')), key=lambda x: -len(x['name'])):
-            content = re.sub(r'(?<![\w<@])@' + re.escape(x['name']) + r'(?!\w)', lambda _, c=x['call']: c, content, flags=re.I)
+        open_roles = {str(r.id): r.name for r in (g.roles if g is not None else ()) if not r.managed and not r.is_default() and (r.mentionable or ping)}
+        names = {x['name'].casefold(): x['call'] for x in apps if x.get('call')}
+        for rid, name in open_roles.items():
+            names.setdefault(name.casefold(), f'<@&{rid}>')
+        for name in sorted(names, key=len, reverse=True):
+            content = re.sub(r'(?<![\w<@])@' + re.escape(name) + r'(?!\w)', lambda _, c=names[name]: c, content, flags=re.I)
         bots, chars = {x['user_id'] for x in apps if x.get('user_id')}, {x['role_id'] for x in apps if x.get('role_id')}
         users, roles, called = [], [], False
         for uid in dict.fromkeys(re.findall(r'<@!?(\d{5,})>', content)):
@@ -851,7 +855,7 @@ class Bridge:
                 users.append(d.Object(id=int(uid)))
         for rid in dict.fromkeys(re.findall(r'<@&(\d{5,})>', content)):
             called = called or rid in chars
-            if (rid in chars or ping) and not (g is not None and int(rid) == g.id):
+            if (rid in chars or rid in open_roles or ping) and not (g is not None and int(rid) == g.id):
                 roles.append(d.Object(id=int(rid)))
         return content, d.AllowedMentions(everyone=False, users=users or False, roles=roles or False, replied_user=False), called
 
@@ -1045,7 +1049,7 @@ TOOLS = {
     'my_user': 'The bot account (id, username).',
     'get_new_messages': 'Messages the bot received since the last call (DMs and server messages). With apps=true also those of other apps and characters, marked app. Each: id, chat_id, guild_id, is_group, text, author, mentions_me, reply_to, attachments.',
     'get_new_events': 'What happened to messages since the last call: typing (chat_id, user_id, until), update (an edit: message_id, content), deleted (message_id).',
-    'send_message': 'Send text to chat_id (a channel) or user_id (a DM). content is split under 2000 characters; replied_to makes the first part a reply. @Name of an app or character calls it; ping=true also notifies the people and roles mentioned; webhook=true posts through her own webhook, for apps that ignore bots. Never pings @everyone/@here.',
+    'send_message': 'Send text to chat_id (a channel) or user_id (a DM). content is split under 2000 characters; replied_to makes the first part a reply. @Name of an app, a character or a role anyone may mention becomes a real mention; ping=true also notifies the people and other roles mentioned; webhook=true posts through her own webhook, for apps that ignore bots. Never pings @everyone/@here.',
     'list_apps': 'The other apps and characters in guild_id and how to call each, and the server\'s roles.',
     'send_typing': 'Show the typing indicator in chat_id / user_id.',
     'react': 'Add an emoji reaction to message_id.',

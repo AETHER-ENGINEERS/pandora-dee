@@ -151,7 +151,7 @@ function openSettings() {
   $('#sOllayaOn').checked = S.ollayaOn; $('#sDecideProv').value = S.decideProv || 'ollaya'; decDraft.ollaya = S.ollayaHost || ''; decDraft.ollama = S.decideOllamaHost || ''; decFill(); $('#sOllayaKey').value = S.ollayaKey; fillOllayaModels(); $('#ollayaNote').textContent = ''; $('#ollayaResult').hidden = true;
   delAllArmed = false; $('#btnDelAllChats').textContent = 'Delete all chats';
   $('#sProvider').value = S.provider || 'local'; loadFbDraft(); $('#sCloudKey').value = $('#sCloudKey').dataset.orig = S.ollamaKey || ''; $('#sGroqKey').value = S.groqKey || ''; $('#sOaiHost').value = S.oaiHost || ''; $('#sOaiKey').value = S.oaiKey || ''; $('#sHost2').value = S.host2 || ''; $('#sModelFb').value = (S.modelFallbacks?.[S.provider || 'local'] || []).join(', '); $('#sLcppHost').value = S.lcppHost || 'http://localhost:8080'; $('#sLcppKey').value = S.lcppKey || ''; $('#sAicKey').value = S.aicKey || ''; renderFbList(); showProvFields();
-  $('#sHost').value = S.host; $('#sTemp').value = S.temperature; $('#sCtx').value = S.numCtx; $('#sTurns').value = S.maxTurns; $('#sThink').checked = S.think;
+  $('#sHost').value = S.host; $('#sTemp').value = S.temperature; $('#sCtx').value = S.numCtx; $('#sModelCtx').value = ctxLines(S.modelCtx); $('#sQuietMin').value = S.quietMin ?? 30; $('#sTurns').value = S.maxTurns; $('#sThink').checked = S.think;
   $('#sEngine').value = S.engine; $('#sSearch').value = S.search; $('#sKey').value = S.ollamaKey; $('#sSearx').value = S.searx;
   fillModelSelects(); updateShellChip(); $('#resetNote').textContent = ''; resetArmed = false; $('#btnResetFs').textContent = 'Reset filesystem';
   $('#settings').hidden = false; $('#sHost').focus(); renderMcpSettings();
@@ -207,7 +207,7 @@ $('#btnSave').onclick = async () => {
   Object.assign(S, enhReadSettings());
   Object.assign(S, { jadeShow: $('#sJadeShow').checked, voiceName: $('#sVoice').value, voicePitch: +$('#sPitch').value, voiceRate: +$('#sRate').value,
     ollayaOn: $('#sOllayaOn').checked, ...decAddr($('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama', decDraft[$('#sDecideProv').value === 'ollama' ? 'ollaya' : 'ollama']), ...decTry(), ollayaModel: $('#sOllayaModel').value || S.ollayaModel, ollayaKey: $('#sOllayaKey').value.trim(),
-    host: $('#sHost').value.trim() || DEFAULTS.host, model: $('#sModel').value || S.model, temperature: +$('#sTemp').value || 0, numCtx: +$('#sCtx').value || 16384, maxTurns: Math.max(0, +$('#sTurns').value || 0), think: $('#sThink').checked, engine: $('#sEngine').value, search: $('#sSearch').value, ollamaKey: $('#sKey').value.trim(), searx: $('#sSearx').value.trim() });
+    host: $('#sHost').value.trim() || DEFAULTS.host, model: $('#sModel').value || S.model, temperature: +$('#sTemp').value || 0, numCtx: +$('#sCtx').value || 16384, modelCtx: ctxParse($('#sModelCtx').value), quietMin: $('#sQuietMin').value === '' ? 30 : Math.max(0, +$('#sQuietMin').value || 0), maxTurns: Math.max(0, +$('#sTurns').value || 0), think: $('#sThink').checked, engine: $('#sEngine').value, search: $('#sSearch').value, ollamaKey: $('#sKey').value.trim(), searx: $('#sSearx').value.trim() });
   readProvFields(); readHbSettings(); readMcpSettings();
   Object.assign(S, { auxProv: $('#sAuxProv').value, auxModel: $('#sAuxProv').value ? $('#sAuxModel').value : '', bgMode: $('#sBgMode').value, bgNotify: $('#sBgNotify').checked, ...apiReadFields(), ...tplReadFields() });
   if (S.bgMode !== 'off' && window.NetrunnerAndroid?.requestNotifications) { try { window.NetrunnerAndroid.requestNotifications(); } catch {} }

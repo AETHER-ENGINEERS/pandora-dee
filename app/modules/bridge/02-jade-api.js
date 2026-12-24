@@ -67,7 +67,7 @@ async function askOnce(prompt, o = {}) {
   const sys = [String(o.system || '').trim(), o.json ? 'Reply with valid JSON only: no prose, no code fences.' : ''].filter(Boolean).join('\n');
   const messages = []; if (sys) messages.push({ role: 'system', content: sys }); messages.push({ role: 'user', content: prompt });
   let r;
-  try { r = await postWith(client, { model: S.model, stream: false, think: false, messages, options: { temperature: o.temperature != null ? +o.temperature : 0.3, num_ctx: +S.numCtx } }, { method: 'POST', headers: { 'Content-Type': 'application/json' } }); }
+  try { r = await postWith(client, { model: S.model, stream: false, think: false, messages, options: { temperature: o.temperature != null ? +o.temperature : 0.3, num_ctx: ctxFor() } }, { method: 'POST', headers: { 'Content-Type': 'application/json' } }); }
   catch (e) { throw new Error(`could not reach ${providerName()}`); }
   if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
   const text = String((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();

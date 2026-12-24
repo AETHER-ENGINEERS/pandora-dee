@@ -130,5 +130,5 @@ const cuOpts = () => ({ min: +S.cuMin || 45, max: Math.max(+S.cuMin || 45, +S.cu
 const cuEnabledIds = () => CU_ACTS.map(a => a.id).filter(id => !(S.cuActsOff || []).includes(id));
 const cuDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const cuToday = () => { const t = ls.get('cuToday', { day: '', n: 0, notified: 0 }); return t.day === cuDay() ? t : { day: cuDay(), n: 0, notified: 0 }; };
-let CU = { running: false, pending: null };
+let CU = { running: false, pending: null, open: null };
 

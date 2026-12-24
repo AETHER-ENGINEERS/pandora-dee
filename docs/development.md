@@ -1,6 +1,6 @@
 # Development and architecture
 
-**Pandora Dee 2.10.16** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.17** · [Documentation index](README-docs.md)
 
 ## Requirements
 

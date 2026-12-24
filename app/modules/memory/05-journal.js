@@ -39,7 +39,7 @@ async function journalSession(sess, { reason = 'leave', summary = null, upto = n
     if (!out) {
       let text = transcriptOf(fresh); if (text.length > 14000) text = '[…]\n' + text.slice(-14000);
       const r = await llmPost({ method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(240000),   // a hung model must not hold the journal forever
-        body: JSON.stringify({ model: S.model, stream: false, think: false, messages: [{ role: 'system', content: relFill(JOURNAL_SYS) }, { role: 'user', content: `Chat title: ${sess.title}\n\n${text}` }], options: { temperature: 0.2, num_ctx: +S.numCtx } }) });
+        body: JSON.stringify({ model: S.model, stream: false, think: false, messages: [{ role: 'system', content: relFill(JOURNAL_SYS) }, { role: 'user', content: `Chat title: ${sess.title}\n\n${text}` }], options: { temperature: 0.2, num_ctx: ctxFor() } }) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       out = String((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     }

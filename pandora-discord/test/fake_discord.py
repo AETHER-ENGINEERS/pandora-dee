@@ -50,7 +50,8 @@ GUILD = {'id': '70000000000000700', 'name': 'Book Club', 'owner_id': '1000000000
 GUILD['roles'] += [{**GUILD['roles'][0], 'id': '70000000000000771', 'name': 'DiceBot', 'managed': True, 'tags': {'bot_id': '10000000000000777'}},
                    {**GUILD['roles'][0], 'id': '70000000000000772', 'name': 'Babalon', 'managed': False, 'mentionable': True},
                    {**GUILD['roles'][0], 'id': '70000000000000774', 'name': 'Douglas Adams', 'managed': False, 'mentionable': True},
-                   {**GUILD['roles'][0], 'id': '70000000000000773', 'name': 'Readers', 'managed': False, 'mentionable': True}]
+                   {**GUILD['roles'][0], 'id': '70000000000000773', 'name': 'Readers', 'managed': False, 'mentionable': False},
+                   {**GUILD['roles'][0], 'id': '70000000000000775', 'name': 'LUCID Lab', 'managed': False, 'mentionable': True}]
 HOOKS = {}
 FILES = {}
 S = {'sent': [], 'msgs': {}, 'next': 5000, 'wss': [], 'seq': 0, 'calls': [], 'reactions': [], 'deleted': [], 'edited': [], 'typing': [], 'identifies': [], 'resumes': [], 'rejected': False}

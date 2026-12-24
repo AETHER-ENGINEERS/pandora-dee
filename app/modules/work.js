@@ -49,7 +49,7 @@ function workSqueeze(T) {
 async function workSay(ask, body) {
   try {
     setState('WRAPPING UP'); const msgs = [...buildApiMessages(), ...(ask ? [{ role: 'user', content: ask }] : [])], fit = await fitContext(msgs, [], body); let c = '';
-    for await (const part of await client.chat({ model: S.model, messages: fit.msgs, stream: true, options: { temperature: +S.temperature, num_ctx: +S.numCtx } })) { if (abortReq) break; if (part.message?.content) c += part.message.content; }
+    for await (const part of await client.chat({ model: S.model, messages: fit.msgs, stream: true, options: { temperature: +S.temperature, num_ctx: ctxFor() } })) { if (abortReq) break; if (part.message?.content) c += part.message.content; }
     return bridgeSpoken(c);
   } catch (e) { console.warn('last word', e); return ''; }
 }
@@ -109,7 +109,8 @@ async function workTool(a = {}) {
   const o = workRead();
   if (act === 'status') return `${T?.limit ? `This turn: ${T.limit} rounds before you check in with yourself.` : 'This turn has no number set.'} Usually: ${+S.maxTurns || 'none'}.${o.paused.length ? `\nPaused:\n${o.paused.map(p => `- #${p.id} in ${p.where}: ${p.why}`).join('\n')}` : ''}`;
   if (limited) throw new Error(`action ${act} is for your own Atelier, or with {{PARTNER_NAME}}`);
-  if (act === 'set') { const n = +a.rounds; if (!(n >= 0)) throw new Error('set needs rounds: a number, 0 for none'); S.maxTurns = n; saveSettings(); if (T) { T.limit = n; T.asked = 0; } return n ? `You check in with yourself after ${n} rounds from now on.` : 'No number from now on. I still tell you if you seem to be going round.'; }
+  if (act === 'set' && a.rounds == null && a.quiet != null) { const q = +a.quiet; if (!(q >= 0)) throw new Error('quiet is minutes, 0 for none'); S.quietMin = q; saveSettings(); return q ? `A model that gives nothing back for ${q} minutes is treated as not answering, and another takes over.` : 'No time limit for a model to answer.'; }
+  if (act === 'set') { const n = +a.rounds; if (!(n >= 0)) throw new Error('set needs rounds: a number, 0 for none'); S.maxTurns = n; if (a.quiet != null && +a.quiet >= 0) S.quietMin = +a.quiet; saveSettings(); if (T) { T.limit = n; T.asked = 0; } return n ? `You check in with yourself after ${n} rounds from now on.` : 'No number from now on. I still tell you if you seem to be going round.'; }
   if (act === 'resume' || act === 'continue' || act === 'stop') {
     const i = a.id != null ? o.paused.findIndex(p => p.id === +a.id) : o.paused.length === 1 ? 0 : o.paused.findIndex(p => p.sid === cur?.id); if (i < 0) throw new Error('say which: id (action=status lists what is paused)');
     const [p] = o.paused.splice(i, 1); workWrite(o); const k = asksRead(); k.open = k.open.filter(x => x.id !== p.ask); asksWrite(k);
@@ -121,7 +122,7 @@ async function workTool(a = {}) {
 }
 WORLD_TOOL_DEFS.push({
   name: 'work',
-  description: 'Long work at your own pace, before you answer or after. resume: carry on past your number of tool rounds (rounds=more), say a repeat is on purpose, or pick up something paused (id, note). later: answer now, the work comes back in a turn of your own (note). set: your usual number (0 none). status. stop: let a paused one go (id).',
-  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['resume', 'later', 'status', 'set', 'stop'] }, rounds: { type: 'number' }, note: { type: 'string' }, id: { type: 'number' } }, required: ['action'] },
+  description: 'Long work, your pace. resume: carry on past your rounds (rounds=more), mark a repeat as meant, or pick up a paused one (id, note). later: answer now, carry on after (note). set: rounds, or quiet: minutes before a silent model is let go (0 none). status. stop: drop a paused one (id).',
+  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['resume', 'later', 'status', 'set', 'stop'] }, rounds: { type: 'number' }, quiet: { type: 'number' }, note: { type: 'string' }, id: { type: 'number' } }, required: ['action'] },
 });
-Object.assign(window, { APPS, appsNote, appsTake, appsSaid, appsList, __appVersion: APP_VERSION, chLoad, sisResume, sisLoad, sisSaveNow, sisNamesSave, WORK, vecEnqueue, workTool, workTurn, workWatch, workSqueeze, workAtLimit, workRead, workNote, workLetter });
+Object.assign(window, { ctxParse, ctxFor, ctxLimit, APPS, appsNote, appsTake, appsSaid, appsList, __appVersion: APP_VERSION, chLoad, sisResume, sisLoad, sisSaveNow, sisNamesSave, WORK, vecEnqueue, workTool, workTurn, workWatch, workSqueeze, workAtLimit, workRead, workNote, workLetter });

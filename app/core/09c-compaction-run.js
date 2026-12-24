@@ -73,7 +73,7 @@ async function compactHistory({ keepTurns = +S.compactKeep, reason = 'auto', mou
     let r;
     try {
       r = await withTimeout(llmPost({ method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-        body: JSON.stringify({ model: S.model, stream: false, messages: [{ role: 'system', content: sys }, { role: 'user', content: typeof relFill === 'function' ? relFill(content) : content }], options: { temperature: 0.2, num_ctx: +S.numCtx } }) }), limitS * 1000, 'the compaction model');
+        body: JSON.stringify({ model: S.model, stream: false, messages: [{ role: 'system', content: sys }, { role: 'user', content: typeof relFill === 'function' ? relFill(content) : content }], options: { temperature: 0.2, num_ctx: ctxFor() } }) }), limitS * 1000, 'the compaction model');
     } catch (e) { ac.abort(); throw new Error(/did not answer within/.test(e.message) ? e.message : `could not reach ${providerName()}`); }
     if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
     const j = await r.json();

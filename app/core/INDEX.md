@@ -149,7 +149,7 @@ Modules put in here, in order:
 - `modules/steer.js`: `stripComments`, `parseFront`, `ensureSteering`, `readCap`, `agentsFiles`, `listSkills`, `findSkill`, `steering`, `steeringContext`, `skillTool`, `expandSkillCommand`, `renderSkillsSettings`, `openSteer`, `resendFrom`, `updateSlashSuggest`
 - `modules/extras.js`, in 4 parts:
   - `modules/extras/01-fallback-compaction-model.js` (43 lines): `loadFbDraft`, `renderFbList`, `fillAuxModels`, `pick`
-  - `modules/extras/02-backup.js` (209 lines): `b64enc`, `b64dec`, `rawDb`, `dbDump`, `dbRestore`, `isText`, `isConfigPath`, `buildBackup`, `backupHead`, `backupFilePieces`, `dbKeys`, `dbGet`, `backupStream`, `backupBlob`, `getDownloads`, `saveTextFile`, `backupPieces`, `isOutOfMemory`, `errText`, `exportBackup`, `readBackupFile`, `readBackupLines`, `importBackup`
+  - `modules/extras/02-backup.js` (255 lines): `b64enc`, `b64dec`, `rawDb`, `dbDump`, `dbRestore`, `isText`, `isConfigPath`, `buildBackup`, `backupHead`, `backupWants`, `backupExtraRecords`, `restoreExtras`, `backupFilePieces`, `dbKeys`, `dbGet`, `backupStream`, `backupBlob`, `getDownloads`, `saveTextFile`, `backupPieces`, `isOutOfMemory`, `errText`, `exportBackup`, `readBackupFile`, `readBackupLines`, `importBackup`
   - `modules/extras/03-background-mode.js` (46 lines): `nativeBG`, `bgSync`, `bgState`, `bgFinished`, `nativeKiosk`, `renderKiosk`, `renderBgSettings`
   - `modules/extras/04-settings-copy.js` (8 lines): `applyPendingSettings`
 - `modules/heartbeat.js`: `ensureHeartbeatFile`, `heartbeatBody`, `hmToMin`, `inActiveHours`, `hbEveryMs`, `hbSetStatus`, `renderHbStatus`, `withModel`, `hbIsAck`, `runHeartbeat`, `hbTick`, `fillModelPicker`, `renderHbSettings`, `readHbSettings`
@@ -282,6 +282,6 @@ Styles and markup, put into `app/page/page.html` in this order:
 - `page/css/05-gem-themes.css` (48 lines)
 - `page/html/01-app-screens.html` (238 lines)
 - `page/html/02-drawer.html` (23 lines)
-- `page/html/03-settings-model-app-memory.html` (203 lines)
+- `page/html/03-settings-model-app-memory.html` (205 lines)
 - `page/html/04-settings-look-tools-connect.html` (169 lines)
 - `page/html/05-settings-senses-secrets.html` (119 lines)

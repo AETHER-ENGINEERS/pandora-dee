@@ -93,7 +93,8 @@ async function seasideTool(a = {}) {
   if (act === 'places') return seasidePlacesReport();
   if (act === 'join') return seasideJoin(a);
   if (act === 'leave') return seasideLeave(a);
-  const place = a.place || '';
+  // in a SEASIDE room's own chat, the room she's answering is where the call goes unless she names another
+  const place = a.place || (typeof cur !== 'undefined' && cur?.seaside) || '';
   const c = seasideCfg(place);
   const call = (route, params, seconds) => seasideCall(route, params, seconds, place);
   const as = String(a.as || c.char);

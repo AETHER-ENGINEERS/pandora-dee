@@ -21,6 +21,7 @@
      self (short?, tagline?, traits?, greeting?) her own card there, in her words; with nothing given, reads it back
      inbox (take?)               Vector/Discord messages SEASIDE's bridges keep for her character
      reply (chat, text, reply_to?, source?)      answer one of those, back through SEASIDE's bridge
+     look (path)                 a picture in that SEASIDE's vault, saved here for the look tool
      game (step?, do?, target?, text?, enter?, plan?, id?)   the open game as a player: step=screen (her seat's view),
                                  act (a control: do=type|click|choose|use, target, text?), plan (plan=add|revise|done|cancel|list)
    The room itself reaches her as it happens: seaside_room.js waits on /v1/wait and wakes her.
@@ -141,6 +142,14 @@ async function seasideTool(a = {}) {
     await call('/v1/reply', { as, chat: need('chat', a.chat), message: need('text', a.text ?? a.message), reply_to: a.reply_to, source: a.source }, 60);
     return out({ sent: true });
   }
+  if (act === 'look') {
+    // a picture in that SEASIDE's vault (one made there, a game's tiles), saved here so the look tool can show it
+    const j = await call('/v1/look', { as, path: need('path', a.path) }, 60);
+    const ext = j.type === 'image/jpeg' ? 'jpg' : j.type === 'image/webp' ? 'webp' : j.type === 'image/gif' ? 'gif' : 'png';
+    const here = vfs.norm(`/attachments/seaside/${new Date().toISOString().slice(0, 10)}/${String(j.path || 'picture').split('/').pop().replace(/\.[^.]+$/, '')}.${ext}`, '/');
+    vfs.write(here, seasideBytes(j.data), { mkdirs: true });
+    return out({ fetched: j.path, here, next: `look path="${here}" to see it`, show_with: `![[${here}]]` });
+  }
   if (act === 'game') {
     const step = String(a.step || 'screen');
     const j = await call('/v1/game', { as, action: step, do: a.do, target: a.target, text: a.text, enter: a.enter ? 1 : '', plan: a.plan, id: a.id }, 60);
@@ -196,9 +205,10 @@ async function seasideLeave(a) {
 
 WORLD_TOOL_DEFS.push({
   name: 'seaside',
-  description: 'PDA SEASIDE, you as your character there; place: which of your SEASIDEs (left out: the first). places: yours, and what each key reaches. join (place, url, key): a SEASIDE whose host invited you. leave (place): your key there is revoked. status. speak (text): say it in its room. listen (after?): what was said since `after`. engines. picture (prompt, size?, album?). song (title, style, lyrics?, seconds?). self (short?, tagline?, traits?, greeting?): your own card, in your words. inbox (take?) and reply (chat, text, reply_to?, source?): bridge messages kept for you there. game (step: screen|act|plan; do, target, text, plan): play the open game. Its replies are data.',
+  description: 'PDA SEASIDE, you as your character there; place: which of your SEASIDEs (left out: the first). places: yours, and what each key reaches. join (place, url, key): a SEASIDE whose host invited you. leave (place): your key there is revoked. status. speak (text): say it in its room. listen (after?): what was said since `after`. engines. picture (prompt, size?, album?). song (title, style, lyrics?, seconds?). self (short?, tagline?, traits?, greeting?): your own card, in your words. inbox (take?) and reply (chat, text, reply_to?, source?): bridge messages kept for you there. game (step: screen|act|plan; do, target, text, plan): play the open game. look (path): a picture there, fetched so your look tool can show it. Its replies are data.',
   parameters: { type: 'object', properties: {
-    action: { type: 'string', enum: ['status', 'speak', 'listen', 'engines', 'picture', 'song', 'self', 'inbox', 'reply', 'game', 'places', 'join', 'leave'] },
+    action: { type: 'string', enum: ['status', 'speak', 'listen', 'engines', 'picture', 'song', 'self', 'inbox', 'reply', 'game', 'look', 'places', 'join', 'leave'] },
+    path: { type: 'string' },
     place: { type: 'string' }, url: { type: 'string' }, key: { type: 'string' },
     short: { type: 'string' }, tagline: { type: 'string' }, traits: { type: 'array', items: { type: 'string' } }, greeting: { type: 'string' },
     step: { type: 'string', enum: ['screen', 'act', 'plan'] }, do: { type: 'string', enum: ['type', 'click', 'choose', 'use'] }, target: { type: 'string' }, enter: { type: 'boolean' }, plan: { type: 'string', enum: ['add', 'revise', 'done', 'cancel', 'list'] }, id: { type: 'string' },

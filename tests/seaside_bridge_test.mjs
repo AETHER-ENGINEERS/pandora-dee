@@ -25,6 +25,7 @@ await page.route(BASE + '/**', async route => {
   if (u.pathname === '/v1/self') return json({ ok: true, character: q.as, changed: ['tagline', 'traits'].filter(k => q[k] !== undefined), card: { name: 'Pandora Dee Fae', short: 'Fae', tagline: q.tagline || '', traits: q.traits ? JSON.parse(q.traits) : [], greeting: '' } });
   if (u.pathname === '/v1/inbox') return json({ ok: true, character: q.as, waiting: [{ id: 'w1', source: 'vector', chatId: 'c9', msgId: 'v77', author: 'Nebula', text: 'hi Fae', at: 1 }] });
   if (u.pathname === '/v1/reply') return json({ ok: true, sent: true });
+  if (u.pathname === '/v1/look') return json({ ok: true, character: q.as, path: q.path, type: 'image/png', data: PNG });
   if (u.pathname === '/v1/game') return json({ ok: true, character: q.as, game: 'Word Duel', said: q.action === 'act' ? `Typed ${q.text} into ${q.target}.` : 'Secret word: [ ] · Lock it in' });
   if (u.pathname === '/v1/wait') {
     waits.push(q);
@@ -101,6 +102,10 @@ ok(/Lock it in/.test(await E(() => seasideTool({ action: 'game' }))), "game: her
 await E(() => seasideTool({ action: 'game', step: 'act', do: 'type', target: 'Secret word', text: 'moth', enter: true }));
 const gq = seen.filter(s => s.path === '/v1/game').at(-1).q;
 ok(gq.action === 'act' && gq.do === 'type' && gq.target === 'Secret word' && gq.text === 'moth' && gq.enter === '1', 'game: acts on a control of her seat, as the characters there do');
+
+// a picture made there, fetched so her look tool can show it
+const lk = JSON.parse((await E(() => seasideTool({ action: 'look', path: 'Games/first-frost/tiles/carrots.png' }))).split('\n').slice(1).join('\n'));
+ok(lk.fetched === 'Games/first-frost/tiles/carrots.png' && await E(p => vfs.exists(p), lk.here) && /look path=/.test(lk.next), 'look: a picture in that SEASIDE is saved here, ready for her look tool');
 
 // ---- she hears the room as it happens (seaside_room.js): a wait answered by Dee becomes her turn, spoken back
 // her turn, scripted: an aside beside a tool call first, then her answer to Dee (or NO_REPLY to Jade)

@@ -11,7 +11,7 @@ function vecEnqueue(item) {
 async function vecPump() {
   if (VEC.busy || !VEC.q.length) return;
   // one conversation at a time, shared with Discord; and a person typing here goes first (humanTurn, a queued message)
-  if (running || compacting || humanTurn || queue.length || (typeof XWAKE !== 'undefined' && XWAKE.busy) || (typeof DC !== 'undefined' && DC.busy) || (typeof SIS !== 'undefined' && SIS.busy)) { setTimeout(vecPump, 1200); return; }
+  if (running || compacting || humanTurn || queue.length || (typeof XWAKE !== 'undefined' && XWAKE.busy) || (typeof DC !== 'undefined' && DC.busy) || (typeof SIS !== 'undefined' && SIS.busy) || (typeof ROOM !== 'undefined' && ROOM.busy)) { setTimeout(vecPump, 1200); return; }
   VEC.busy = true; const item = VEC.q.shift();
   try { await vecWake(item); } catch (e) { console.warn('vector turn failed', e); }
   finally { VEC.busy = false; if (VEC.q.length) setTimeout(vecPump, 200); if (typeof DC !== 'undefined' && DC.q.length) setTimeout(dcPump, 250); }
@@ -37,7 +37,7 @@ function vecInboxAdd({ from, chat, text, note, urgent }) {
   if (!vfs.isFile(VEC_INBOX)) vfs.write(VEC_INBOX, `# Vector Inbox\n\nMessages people asked Pandora to pass on, and messages she did not answer. Tick them off when handled. #vector\n\n`, { mkdirs: true });
   const when = new Date().toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const where = chat && chat !== from ? (vecIsDm(chat) ? 'DM' : (VEC.chans[chat]?.label || chat.slice(0, 10))) : 'DM';
-  const line = `- [ ] **${when}** · ${from ? `${vecName(from)} (${npubShort(from)})` : 'Vector'} in ${where}${urgent ? ' · ⚡ urgent' : ''}${note ? ` · _${note}_` : ''}: ${String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600)}`;
+  const line = `- [ ] **${when}** · ${from ? `${vecName(from)} (${npubShort(from)})` : 'Vector'} in ${where}${urgent ? ' · ⚡ urgent' : ''}${note ? ` · _${note}_` : ''}: ${String(text || '').replace(/\s+/g, ' ').trim()}`;
   vfs.write(VEC_INBOX, vfs.read(VEC_INBOX).replace(/\n*$/, '\n') + line + '\n');
   renderVecSettings();
   return line;
@@ -87,7 +87,7 @@ async function vecWake(item) {
       if (typeof chronicleAdd === 'function') for (const m of item.msgs) if (vecRole(m.npub || item.sender) === 'owner') chronicleAdd(cur, m.content || '');   // the Partner's own words, for every branch
       for (const m of item.msgs) {
         const addr = vecAddressee(m, item.is_group); if (addr.me) forMe = true;
-        let p = `message ${m.id}${m._bridged ? ` from ${m._bridged} (bridged)` : ''} · ${addr.line}${m.replied_to ? ` (replying to message ${m.replied_to}${m.replied_to_content ? `: "${String(m.replied_to_content).slice(0, 120)}"` : ''})` : ''}:\n${m.content || ''}`;
+        let p = `message ${m.id}${m._bridged ? ` from ${m._bridged} (bridged)` : ''} · ${addr.line}${m.replied_to ? ` (replying to message ${m.replied_to}${m.replied_to_content ? `: "${String(m.replied_to_content)}"` : ''})` : ''}:\n${m.content || ''}`;
         (m.attachments || []).forEach((a, i) => {
           const img = /^(png|jpe?g|gif|webp|bmp)$/i.test(a.extension || '');
           p += `\n[attachment ${i}: ${a.name || 'file'} (${a.extension || '?'}, ${fmtKB(a.size || 0)})${img && S.vecImages !== false ? ' (shown to you below if it could be fetched)' : ''}${/^xdc$/i.test(a.extension || '') ? ' (a Mini App: vector action=xdc_join message_id=' + m.id + ' to play)' : ''}]`;
@@ -118,7 +118,7 @@ async function vecWake(item) {
     if (cur !== sess || sess.vec?.chat_id !== item.chat_id) { console.warn('vector: the chat changed during the turn; nothing is posted'); return; }
     const fresh = sess.messages.slice(before);
     const err = fresh.find(m => m._error);
-    const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
+    const last = bridgeFinal(fresh);   // her final words only, never an aside written beside a tool call
     let text = last && !last._private ? bridgeSpoken(last.content) : '';   // _private: meant for her Partner, not for the room (work.js)
     const hush = bridgeQuiet(text); if (hush.quiet) quietNote(VEC.chans[item.chat_id]?.label || `DM with ${vecName(item.chat_id)}`, hush.note);
     if ((item.kind === 'msg' || item.kind === 'own') && text && !hush.quiet && !VEC.sentTo.has(item.chat_id)) {

@@ -110,7 +110,15 @@
 
       <section data-tab="app" class="flex flex-col gap-3">
         <div class="pane-h">Sidecar</div>
-        <p class="text-sm leading-relaxed text-[#c2d6ce]">A <b>sidecar</b> is a jade-py server (<span class="text-yl">jade serve</span>) on a computer you choose. Pandora reaches it with her <span class="text-yl">sidecar</span> tool: its own vault on that disk, its own tools, and turns of its own with its model. Put the same token here and in the sidecar's <span class="text-yl">api_token</span>.</p>
+        <p class="text-sm leading-relaxed text-[#c2d6ce]">A <b>sidecar</b> is a second home for Pandora's heavier work, on a computer that stays on: jade-py (the Python Jade) running as a server. This page stays light; the sidecar keeps working when the tab is closed. Through her <span class="text-yl">sidecar</span> tool she uses its vault on that computer's disk, its tools (a real shell, schedules, flows, MCP servers), and turns of its own with its model.</p>
+        <details class="text-sm text-[#c2d6ce]"><summary class="cursor-pointer text-yl">How to set it up</summary>
+          <ol class="list-decimal pl-5 mt-2 flex flex-col gap-1 leading-relaxed">
+            <li>Press <b>New token</b> below, then <b>Copy token</b>.</li>
+            <li>On the other computer, put that token in jade-py's config as <span class="text-yl">api_token</span>, and start it with <span class="text-yl">jade serve</span> (it listens on port 8760).</li>
+            <li>Here, tick <b>Use a sidecar</b>, enter its address (for example http://192.168.1.20:8760), Save, then <b>Test</b>.</li>
+          </ol>
+          <p class="mt-2 leading-relaxed">In the Android app any address works. In a browser tab the sidecar has to allow this page (CORS), or the request can go through PDA SEASIDE: pair with it (Config → Connect → Pair with PDA SEASIDE) and tick "Send every outside request through the desktop".</p>
+        </details>
         <label class="flex items-center gap-2 text-sm" for="sSidecarOn"><input type="checkbox" id="sSidecarOn" class="accent-emerald-400 w-4 h-4"> <b>Use a sidecar</b></label>
         <div class="grid grid-cols-2 gap-2">
           <div class="col-span-2"><label class="lbl" for="sSidecarUrl">Sidecar address</label><input id="sSidecarUrl" class="field mt-1" placeholder="http://192.168.1.20:8760" autocomplete="off"></div>
@@ -118,7 +126,6 @@
         </div>
         <div class="flex flex-wrap items-center gap-2"><button type="button" id="btnSidecarTest" class="btn btn-solid cut cut-sm">Test</button><button type="button" id="btnSidecarToken" class="btn btn-ghost">New token</button><button type="button" id="btnSidecarCopy" class="btn btn-ghost">Copy token</button></div>
         <div class="hint" id="sidecarStatus"></div>
-        <div class="hint">In the Android app any address works. In a browser tab the sidecar has to allow this page (CORS).</div>
       </section>
 
       <section data-tab="app" class="flex flex-col gap-3">
@@ -159,8 +166,8 @@
         <label class="flex items-center gap-2 text-sm" for="sSisOn"><input type="checkbox" id="sSisOn" class="accent-emerald-400 w-4 h-4"> Letters: each branch's Fae can write to her sisters and to you, and a letter wakes the sister it's for when the Atelier is free</label>
         <label class="flex items-center gap-2 text-sm" for="sSisWakeMin"><span>Wake each sister at most every</span><input type="number" id="sSisWakeMin" class="field" min="1" max="1440" step="1" style="width:5rem"><span>minutes</span></label>
         <label class="flex items-center gap-2 text-sm" for="sSisRound"><input type="checkbox" id="sSisRound" class="accent-emerald-400 w-4 h-4"> Daily round: once a day the Heartbeat sees which sisters have gone quiet and can wake them (needs the heartbeat on)</label>
-        <label class="flex items-center gap-2 text-sm" for="sWatchOn"><input type="checkbox" id="sWatchOn" class="accent-emerald-400 w-4 h-4"> Let SEASIDE keep watch: every 10 minutes, tell it the Atelier is open and how the round is going (only counts, never what anyone said), so it can warn you if the Atelier goes quiet</label>
-        <label class="flex items-center gap-2 text-sm" for="sWatchUrl"><span>SEASIDE's address</span><input type="text" id="sWatchUrl" class="field" style="width:16rem" placeholder="http://localhost:15693"></label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchOn"><input type="checkbox" id="sWatchOn" class="accent-emerald-400 w-4 h-4"> Let SEASIDE keep watch: every 10 minutes the Atelier tells SEASIDE it's open and how the round is going (only counts, never what anyone said), so SEASIDE can warn you if the Atelier goes quiet</label>
+        <label class="flex items-center gap-2 text-sm" for="sWatchUrl"><span>SEASIDE desktop's address</span><input type="text" id="sWatchUrl" class="field" style="width:16rem" placeholder="http://localhost:15693"></label>
         <div><button type="button" class="btn btn-ghost" id="btnOpenMemory">Open memory leaf</button></div>
       </section>
 

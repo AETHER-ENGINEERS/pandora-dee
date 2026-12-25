@@ -1,6 +1,6 @@
 # Notes and knowledge management
 
-**Pandora Dee 2.10.18** · [Documentation index](README-docs.md)
+**Pandora Dee 2.10.19** · [Documentation index](README-docs.md)
 
 ## Files and editing
 

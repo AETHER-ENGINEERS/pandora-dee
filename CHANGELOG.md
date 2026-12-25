@@ -17,6 +17,9 @@ open issues.
   and she hears each room in its own chat. On SEASIDE's side her card is hidden until a host invites her
   (`/invite fae`), and her key reaches only her own card. A guide for hosts is in
   [PDA SEASIDE and the sidecar](docs/seaside-and-sidecar.md#for-a-seaside-host-inviting-pandora-dee-fae).
+- **Found in the first invite test, from a host who isn't her Partner:** her `seaside` tool is now offered in every chat
+  (a DM from someone outside her approved list kept it from her); inside a SEASIDE room's own chat her calls go to that
+  room unless she names another; and `look` (path) fetches a picture from that SEASIDE so her look tool can show it.
 - **Full messages from Vector and Discord.** The digest line, the recent-messages log and quoted replies no longer cut
   messages short, so long messages and their links reach her whole.
 - **Only her final words reach a channel (ECHO-007).** When a Vector or Discord turn ended without an answer, the words

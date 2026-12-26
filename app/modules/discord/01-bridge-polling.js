@@ -130,7 +130,7 @@ function dcIncoming(m) {
     DC.guilds[m.guild_id] ||= { name: m.guild || 'server' };
     if (m.channel) DC.chans[m.chat_id] ||= { guild_id: m.guild_id, guild: m.guild, name: m.channel, label: `#${m.channel} · ${m.guild}` };
   }
-  DC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || m.text || '').slice(0, 200) }); if (DC.log.length > 200) DC.log.shift();
+  DC.log.push({ at: Date.now(), chat: m.chat_id, from: sender, text: String(m.content || m.text || '') }); if (DC.log.length > 200) DC.log.shift();
   if (isGroup) { const me = blEntryFor(m.guild_id); if (me) { if (blMirrorState(me, m.guild_id).active) { if (!m.app) mirrorExpect(m); return; } if (!m.app && !blPairedFor(m.guild_id)) mirrorLearnNote(m); } }   // an active mirror: heard on Vector instead, whoever wrote it; a waiting one: heard here as usual
   if (m.app) {   // another bot, or a character: see 05-apps.js
     const inRoom = !isGroup || dcChannelAllowed(m.chat_id, m.guild_id), as = appsTake(m, { inRoom, named: !isGroup || dcTriggered(m), listen: paceOf('Discord', m.chat_id, isGroup).listen });

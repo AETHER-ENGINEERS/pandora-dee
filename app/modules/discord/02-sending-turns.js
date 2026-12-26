@@ -1,6 +1,6 @@
 // Vector and Discord share the agent: one conversation at a time. Whoever finishes wakes the other queue.
 // (a person typing here goes first: their turn starting, or a message of theirs queued)
-const bridgeBusy = () => running || compacting || humanTurn || queue.length || (typeof XWAKE !== 'undefined' && XWAKE.busy) || (typeof VEC !== 'undefined' && VEC.busy) || (typeof SIS !== 'undefined' && SIS.busy);
+const bridgeBusy = () => running || compacting || humanTurn || queue.length || (typeof XWAKE !== 'undefined' && XWAKE.busy) || (typeof VEC !== 'undefined' && VEC.busy) || (typeof SIS !== 'undefined' && SIS.busy) || (typeof ROOM !== 'undefined' && ROOM.busy);
 async function dcPump() {
   if (DC.busy || !DC.q.length) return;
   if (bridgeBusy()) { setTimeout(dcPump, 1200); return; }
@@ -23,7 +23,7 @@ function dcInboxAdd({ from, chat, text, note, urgent }) {
   if (!vfs.isFile(DC_INBOX)) vfs.write(DC_INBOX, `# Discord Inbox\n\nMessages people asked Pandora to pass on, and messages she did not answer. Tick them off when handled. #discord\n\n`, { mkdirs: true });
   const when = new Date().toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const where = chat && DC.chans[chat] ? DC.chans[chat].label : 'DM';
-  const line = `- [ ] **${when}** · ${from ? `${dcName(from)} (${from})` : 'Discord'} in ${where}${urgent ? ' · ⚡ urgent' : ''}${note ? ` · _${note}_` : ''}: ${String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600)}`;
+  const line = `- [ ] **${when}** · ${from ? `${dcName(from)} (${from})` : 'Discord'} in ${where}${urgent ? ' · ⚡ urgent' : ''}${note ? ` · _${note}_` : ''}: ${String(text || '').replace(/\s+/g, ' ').trim()}`;
   vfs.write(DC_INBOX, vfs.read(DC_INBOX).replace(/\n*$/, '\n') + line + '\n');
   renderDcSettings();
   return line;
@@ -73,7 +73,7 @@ async function dcWake(item) {
     if (typeof chronicleAdd === 'function') for (const m of item.msgs) if (dcRole(m.author?.id) === 'owner') chronicleAdd(cur, dcText(m));   // the Partner's own words, for every branch
     for (const m of item.msgs) {
       const addr = dcAddressee(m, item.is_group); if (addr.me) forMe = true;
-      let p = `message ${m.id} · ${addr.line}${m.reply_to ? ` (replying to message ${m.reply_to.id}${m.reply_to.text ? `: "${m.reply_to.text.slice(0, 120)}"` : ''})` : ''}:\n${dcText(m)}`;
+      let p = `message ${m.id} · ${addr.line}${m.reply_to ? ` (replying to message ${m.reply_to.id}${m.reply_to.text ? `: "${m.reply_to.text}"` : ''})` : ''}:\n${dcText(m)}`;
       for (const a of m.attachments || []) {
         const img = /^image\/(png|jpe?g|gif|webp)/i.test(a.content_type || '');
         p += `\n[attachment ${a.index}: ${a.name || 'file'} (${a.content_type || '?'}, ${fmtKB(a.size || 0)})${img && S.dcImages !== false ? ' (shown to you below if it could be fetched)' : ''}]`;
@@ -103,7 +103,7 @@ async function dcWake(item) {
     if (cur !== sess || sess.dc?.chat_id !== item.chat_id) { console.warn('discord: the chat changed during the turn; nothing is posted'); return; }
     const fresh = sess.messages.slice(before);
     const err = fresh.find(m => m._error);
-    const last = [...fresh].reverse().find(m => m.role === 'assistant' && String(m.content || '').trim());
+    const last = bridgeFinal(fresh);   // her final words only, never an aside written beside a tool call
     let text = last && !last._private ? bridgeSpoken(last.content) : '';   // _private: meant for her Partner, not for the room (work.js)
     const replyTo = item.named || item.msgs.at(-1)?.id, hush = bridgeQuiet(text); if (hush.quiet) quietNote(ch?.label || `DM with ${dcName(item.sender)}`, hush.note);
     if (text && !hush.quiet && !DC.sentTo.has(item.chat_id)) {

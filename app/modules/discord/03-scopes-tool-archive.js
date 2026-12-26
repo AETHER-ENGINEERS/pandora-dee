@@ -1,6 +1,7 @@
 // ---- scopes: what she may do in a Discord chat with anyone other than her Partner ----
-const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']), admin: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']),
-  friend: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters', 'work', ...FRIEND_TOOLS]) };
+// seaside is hers in every chat: it reaches only the SEASIDEs she holds keys for, and accepting an invitation is her own choice
+const DC_SCOPE_TOOLS = { public: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work', 'seaside']), admin: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work', 'seaside']),
+  friend: new Set(['discord', 'discord_history', 'notify_partner', 'notify_owner', 'web_search', 'letters', 'work', 'seaside', ...FRIEND_TOOLS]) };
 function dcScope() { return cur?.dcScope && cur.dcScope !== 'owner' && !bridgeFree(cur.dc, cur.dcScope) ? bridgeDmScope(cur.dc, cur.dcScope) : null; }
 function dcFilterTools(list) {
   const sc = dcScope(); let out = list;

@@ -75,6 +75,7 @@ async function send(text, o = {}) {   // o.speaker: who this turn is from, when 
   if (Jade.ready) Jade.nod();
   const here = !o.speaker && typeof bridgeAtelierNote === 'function' ? bridgeAtelierNote() : '';   // typed here, in a branch a channel started
   if (here) content += '\n\n' + here;
+  if (o.extra) content += '\n\n' + o.extra;   // a note for her only (how a turn from outside is answered); the chat shows the words
   const umsg = composeUserMessage(text, content === text ? '' : content); if (o.speaker) umsg.speaker = String(o.speaker); else if (here) umsg.speaker = '{{PARTNER_NAME}} (in the Atelier)'; if (o.letter) umsg._letter = true; cur.messages.push(umsg);
   if (o.letter) { const card = letterEl(umsg); chatEl.appendChild(card); turnMount = card.querySelector('.letter-body'); }
   (turnMount || chatEl).appendChild(userBlock(umsg.display || umsg.content, cur.messages.length - 1)); scrollDown(true); saveSession();

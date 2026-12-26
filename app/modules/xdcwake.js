@@ -27,7 +27,7 @@ XDC.listeners.add(async (app, u) => {
 });
 async function xdcPump() {
   if (XWAKE.busy || !XWAKE.q.length) return;
-  if (running || compacting || (typeof VEC !== 'undefined' && VEC.busy) || (typeof SIS !== 'undefined' && SIS.busy)) { setTimeout(xdcPump, 1500); return; }
+  if (running || compacting || (typeof VEC !== 'undefined' && VEC.busy) || (typeof SIS !== 'undefined' && SIS.busy) || (typeof ROOM !== 'undefined' && ROOM.busy)) { setTimeout(xdcPump, 1500); return; }
   XWAKE.busy = true; const appId = XWAKE.q[0].appId; XWAKE.cur = appId;
   const batch = XWAKE.q.filter(x => x.appId === appId); XWAKE.q = XWAKE.q.filter(x => x.appId !== appId);
   try { await xdcWakeJade(appId, batch); }

@@ -115,13 +115,14 @@ const PANDORA_SOUL_SEED = /*@@gen soul@@*/;
 /*@@include modules/sidecar.js@@*/
 /*@@include modules/hearth_link.js@@*/
 /*@@include modules/seaside_bridge.js@@*/
+/*@@include modules/seaside_room.js@@*/
 /*@@include modules/tool_router.js@@*/
 /*@@include modules/playbook.js@@*/
 /*@@include modules/playbook_ui.js@@*/
 /*@@include modules/usb.js@@*/
 /*@@include modules/migrate.js@@*/
 /*@@include modules/layout.js@@*/
-const applyLook = () => { document.body.classList.toggle('scanlines', !!S.scanlines); document.body.classList.toggle('cybergrid', !!S.cyberGrid); };
+const applyLook = () => { document.body.classList.toggle('cybergrid', !!S.cyberGrid); };
 /*@@include modules/dragscroll.js@@*/
 /*@@include modules/tidy.js@@*/
 /*@@include modules/findbar.js@@*/

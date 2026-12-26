@@ -109,6 +109,15 @@ function bridgeSpoken(text) {
   if (end) t = t.slice(end.index + end[0].length).replace(/^\s*[.,;]\s*/, '');
   return t.trim();
 }
+/** The answer a turn ends with, for a chat out there: her last message, when it has words. Words written beside a tool
+ *  call are her working aloud ("let me look…"), not the answer, so they are never posted in its place when the turn
+ *  ends without one (ECHO-007: asides reaching a channel). A turn that ends empty posts nothing. */
+function bridgeFinal(fresh) {
+  const said = (fresh || []).filter(m => m.role === 'assistant');
+  const last = said.at(-1);
+  if (last && String(last.content || '').trim() && !(last.tool_calls || []).length) return last;
+  return [...said].reverse().find(m => String(m.content || '').trim() && !(m.tool_calls || []).length) || null;
+}
 /** Is this answer a decision to stay quiet? NO_REPLY counts at the start, or at the end after a finished sentence: then nothing
  *  is posted, whatever else she wrote around it (her reasons used to be). Anywhere else it's a word in a message about it.
  *  "NO_REPLY: why" keeps the why as a private note. */

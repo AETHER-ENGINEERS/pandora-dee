@@ -25,7 +25,13 @@ async function libCall(name, args) {
   if (r?.isError) throw new Error(text.slice(0, 200) || 'the library said no');
   try { return JSON.parse(text); } catch { return { text }; }
 }
-const libPath = p => `${libDir()}${p}`;
+/* Names Windows (and some shares) can't hold: < > : " | ? * and a trailing dot or space. They go to disk as their
+   full-width look-alikes (？ for ?), the same way SEASIDE names its shelves, and come back as themselves on a restore. */
+const LIB_ODD = { '<': '＜', '>': '＞', ':': '：', '"': '＂', '|': '｜', '?': '？', '*': '＊' };
+const LIB_BACK = Object.fromEntries(Object.entries(LIB_ODD).map(([k, v]) => [v, k]));
+const libSafeName = n => n.replace(/[<>:"|?*]/g, c => LIB_ODD[c]).replace(/[\x00-\x1f]/g, '').replace(/\.$/, '．').replace(/ $/, '\u00a0');
+const libOwnName = n => n.replace(/[＜＞：＂｜？＊]/g, c => LIB_BACK[c]).replace(/．$/, '.').replace(/\u00a0$/, ' ');
+const libPath = p => `${libDir()}${p.split('/').map(libSafeName).join('/')}`;
 function libNote(p) {
   if (LIB.restoring || !libWanted(p)) return;
   LIB.q.add(p);
@@ -40,8 +46,12 @@ async function libFlush() {
     for (const p of [...LIB.q]) {
       LIB.q.delete(p);
       let content; try { if (!vfs.isFile(p)) continue; content = vfs.read(p); } catch { continue; }
-      try { await libCall('fae_write_text_file', { path: libPath(p), content }); LIB.sent++; LIB.last = Date.now(); LIB.error = ''; }
-      catch (e) { LIB.q.add(p); LIB.error = String(e.message || e).slice(0, 160); break; }
+      try { await libCall('fae_write_text_file', { path: libPath(p), content }); LIB.sent++; LIB.last = Date.now(); LIB.error = ''; delete LIB.stuck?.[p]; }
+      catch (e) {
+        // one file the library won't take waits for the next round; the others still go now
+        LIB.q.add(p); LIB.error = `${p}: ${String(e.message || e).slice(0, 160)}`; (LIB.stuck ||= {})[p] = LIB.error;
+        if (!libTool('fae_write_text_file')) break;
+      }
     }
   } finally { LIB.busy = false; libStatus(); if (LIB.q.size) LIB.timer = setTimeout(libFlush, LIB.error ? 60e3 : 1000); }
 }
@@ -59,7 +69,7 @@ function libQueueAll() {
 async function libRestore() {
   let tree; try { tree = await libCall('fae_directory_tree', { dir: libPath('/Pandora') }); } catch { return 0; }
   const files = [];
-  const walk = (node, at) => { for (const c of (Array.isArray(node) ? node : node?.children || node?.tree || [])) { const p = `${at}/${c.name}`; if (c.type === 'directory') walk(c, p); else files.push(p); } };
+  const walk = (node, at) => { for (const c of (Array.isArray(node) ? node : node?.children || node?.tree || [])) { const p = `${at}/${libOwnName(c.name)}`; if (c.type === 'directory') walk(c, p); else files.push(p); } };
   walk(tree, '/Pandora');
   const missing = files.filter(p => libWanted(p) && !vfs.isFile(p));
   if (!missing.length) return 0;

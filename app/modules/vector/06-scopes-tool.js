@@ -1,6 +1,7 @@
 // ---- scopes: what she may do in a Vector chat with anyone other than her Partner ----
-const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']), admin: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work']),
-  friend: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'letters', 'work', ...FRIEND_TOOLS]) };
+// seaside is hers in every chat: it reaches only the SEASIDEs she holds keys for, and accepting an invitation is her own choice
+const VEC_SCOPE_TOOLS = { public: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work', 'seaside']), admin: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'web_fetch', 'letters', 'work', 'seaside']),
+  friend: new Set(['vector', 'notify_partner', 'notify_owner', 'web_search', 'letters', 'work', 'seaside', ...FRIEND_TOOLS]) };
 function vecScope() { return cur?.vecScope && cur.vecScope !== 'owner' && !bridgeFree(cur.vec, cur.vecScope) ? bridgeDmScope(cur.vec, cur.vecScope) : null; }
 function vecFilterTools(list) {
   const sc = vecScope(); let out = list;

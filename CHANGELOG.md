@@ -13,8 +13,8 @@ cascaded across 20+ notes, and one level of undo isn't enough once an automated 
 - **A later change is never overwritten by surprise.** A step is undone only where its files still look the way it
   left them; otherwise undo says which files changed since and stops (`force=true` puts the old version back
   anyway). Steps can be undone in any order, not only the last.
-- **A dry run before a bulk edit: `preview`.** It runs write, edit or bash, shows the diff it would make across every
-  note, and puts everything back, with nothing kept.
+- **A dry run before a bulk edit: `preview`.** It runs any tool call, shows the diff it made across every note, and
+  puts the vault back, with nothing kept. (Only the vault: what a tool does outside it, like a message sent, happens.)
 - **Changes made outside a tool** (the editor, a bridge, an app) are steps of their own, kept apart from hers:
   `include_outside=true` counts them. Hidden folders (the search index and caches) aren't kept, and outside a tool
   neither are the app's live files (the sisters' mailbox, her asks), so an undo never takes back a letter.

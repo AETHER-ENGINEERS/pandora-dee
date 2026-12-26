@@ -12,7 +12,7 @@
      is never overwritten by surprise (force=true does it anyway). Redo is the same, the other way.
    - Steps can be undone in any order (not only the last): history lists them, undo/redo take a step, a count,
      everything back to a step, this turn, or this chat.
-   - preview runs write, edit or bash, shows what it would change, then puts everything back (a dry run).
+   - preview runs a tool call, shows what it changed in the vault, then puts the vault back (a dry run).
    - Not kept: hidden folders (/Pandora/.index and other caches the app rebuilds), and, outside a tool, the app's
      own live files (UNDO_LIVE: the sisters' mailbox, her asks), so undo never takes back a letter that arrived.
    - The journal is kept in the browser database, so a reload or a crash mid-cascade can still be rolled back.
@@ -128,14 +128,14 @@ function undoConflicts(op, dir) {   // paths that changed after this step (undo)
 }
 function undoOne(op, force) {
   if (op.state !== 'done') return { ok: false, why: `step ${op.id} is already undone` };
-  const c = undoConflicts(op, 'undo'); if (c.length && !force) return { ok: false, why: `step ${op.id} (${op.label}): ${c.length} file${c.length === 1 ? ' was' : 's were'} changed after it: ${c.slice(0, 8).join(', ')}${c.length > 8 ? ' …' : ''}. Undo the later steps first, or force=true to put this step's "before" back anyway.`, conflicts: c };
+  const c = undoConflicts(op, 'undo'); if (c.length && !force) return { ok: false, why: `step ${op.id} (${op.label}): ${c.length} file${c.length === 1 ? ' was' : 's were'} changed after it: ${c.join(', ')}. Undo the later steps first, or force=true to put this step's "before" back anyway.`, conflicts: c };
   op.redo = new Map([...op.before.keys()].map(p => [p, undoSnap(p)]));
   undoPut(op.before); op.state = 'undone'; op.undoneAt = Date.now(); undoSave();
   return { ok: true, n: op.before.size };
 }
 function redoOne(op, force) {
   if (op.state !== 'undone') return { ok: false, why: `step ${op.id} is not undone` };
-  const c = undoConflicts(op, 'redo'); if (c.length && !force) return { ok: false, why: `step ${op.id} (${op.label}): ${c.length} file${c.length === 1 ? ' was' : 's were'} changed since it was undone: ${c.slice(0, 8).join(', ')}${c.length > 8 ? ' …' : ''}. force=true redoes it anyway.`, conflicts: c };
+  const c = undoConflicts(op, 'redo'); if (c.length && !force) return { ok: false, why: `step ${op.id} (${op.label}): ${c.length} file${c.length === 1 ? ' was' : 's were'} changed since it was undone: ${c.join(', ')}. force=true redoes it anyway.`, conflicts: c };
   undoPut(op.redo); op.state = 'done'; op.after = new Map([...op.before.keys()].map(p => [p, undoSigNow(p)])); op.redo = null; undoSave();
   return { ok: true, n: op.before.size };
 }
@@ -204,7 +204,7 @@ async function vaultUndoTool(a = {}) {
     return `${act === 'undo' ? 'Undone' : 'Redone'}: ${done.length ? done.join('; ') : 'nothing'}.${stopped.length ? '\nStopped: ' + stopped.join('\n') : ''}${done.length ? `\n(${act === 'undo' ? 'redo' : 'undo'} brings ${done.length === 1 ? 'it' : 'them'} back.)` : ''}`;
   }
   if (act === 'preview') {
-    const tool = String(a.tool || ''); if (!['write', 'edit', 'bash'].includes(tool)) throw new Error('preview runs write, edit or bash (args = that tool\'s arguments)');
+    const tool = String(a.tool || ''); if (!tool || tool === 'vault_undo') throw new Error('preview needs tool=<a tool name> and args = that tool\'s arguments');
     const args = typeof a.args === 'string' ? JSON.parse(a.args) : (a.args || {});
     UNDO.previewing = true; UNDO.preview = null; let res;
     try { res = await runTool(tool, args, null); } catch (e) { res = 'Error: ' + (e.message || e); } finally { UNDO.previewing = false; }
@@ -212,7 +212,7 @@ async function vaultUndoTool(a = {}) {
     if (!op) return `Preview of ${tool}: it changes nothing in the vault.\n\n${res}`;
     const diff = undoDiff(op); const n = op.before.size;
     op.redo = null; undoPut(op.before);   // and back again
-    return `Preview of ${tool} (nothing was kept): it would change ${n} path${n === 1 ? '' : 's'}.\n\n${diff}\n\n[the tool said: ${String(res).slice(0, 2000)}]`;
+    return `Preview of ${tool} (nothing was kept): it would change ${n} path${n === 1 ? '' : 's'}.\n\n${diff}\n\n[the tool said: ${String(res)}]`;
   }
   if (act === 'forget') {
     const before = UNDO.ops.length;
@@ -224,7 +224,7 @@ async function vaultUndoTool(a = {}) {
 }
 WORLD_TOOL_DEFS.push({
   name: 'vault_undo',
-  description: 'Undo and redo changes to the vault, many steps back. Every tool call that changed files is one step (write, edit, bash, node, flows…); history lists them, newest first. undo: the last step, or steps=N, id=<step>, to=<step> (that one and everything after), scope="turn" (everything since this turn began) or scope="chat" (everything in this chat). A step is only undone where its files still look the way it left them; force=true overrides. redo works the same way. diff id=<step> [path] shows what a step changed. preview tool=write|edit|bash args={…} shows what that call would change and keeps nothing: use it before a bulk edit across many notes. forget before=<step>|all=true clears old steps; set on=false/true turns the journal off/on.',
+  description: 'Undo and redo changes to the vault, many steps back. Every tool call that changed files is one step (write, edit, bash, node, flows…); history lists them, newest first. undo: the last step, or steps=N, id=<step>, to=<step> (that one and everything after), scope="turn" (everything since this turn began) or scope="chat" (everything in this chat). A step is only undone where its files still look the way it left them; force=true overrides. redo works the same way. diff id=<step> [path] shows what a step changed. preview tool=<any tool> args={…} runs that call, shows what it changed in the vault, and puts the vault back: use it before a bulk edit across many notes. Only the vault is put back: what a tool does outside it (a message sent, a web request) really happens. forget before=<step>|all=true clears old steps; set on=false/true turns the journal off/on.',
   parameters: { type: 'object', properties: {
     action: { type: 'string', enum: ['history', 'diff', 'undo', 'redo', 'preview', 'forget', 'set'] },
     steps: { type: 'number', description: 'undo/redo: how many steps (default 1)' },
@@ -234,7 +234,7 @@ WORLD_TOOL_DEFS.push({
     force: { type: 'boolean', description: 'undo/redo even where a file changed after the step' },
     include_outside: { type: 'boolean', description: 'also count changes made outside a tool (the editor, a bridge, an app)' },
     path: { type: 'string', description: 'diff: only this file or folder' },
-    tool: { type: 'string', enum: ['write', 'edit', 'bash'], description: 'preview: the tool to try' },
+    tool: { type: 'string', description: 'preview: the tool to try (write, edit, bash, node … any)' },
     args: { type: 'object', description: 'preview: that tool\'s arguments' },
     limit: { type: 'number', description: 'history: how many (default 20)' }, offset: { type: 'number', description: 'history: skip this many newest' },
     before: { type: 'number', description: 'forget: steps older than this one' }, all: { type: 'boolean', description: 'forget: every step' },

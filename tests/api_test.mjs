@@ -113,7 +113,8 @@ const allSections = await page.evaluate(() => document.querySelectorAll('#settin
 // 2.10.0: Jade Vault's sections came with its features (each behind a switch)
 // v34: Pair with PDA SEASIDE (Connect)
 // 2.10.x: Sidecar (a jade-py server)
-ok(allSections === 28, 'every settings section is on a tab: ' + allSections);
+// 2.10.20: her SEASIDE room (Connect)
+ok(allSections === 29, 'every settings section is on a tab: ' + allSections);
 ok(await page.evaluate(() => document.querySelector('#seasPair')?.dataset.tab === 'connect'), 'Pair with PDA SEASIDE is on the Connect tab');
 await page.screenshot({ path: 'set_model.png' });
 let v = await vis();

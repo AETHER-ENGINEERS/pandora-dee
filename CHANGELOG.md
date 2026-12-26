@@ -21,6 +21,8 @@ cascaded across 20+ notes, and one level of undo isn't enough once an automated 
 - **The journal survives a reload or a crash mid-cascade** (it's kept in the browser database). Nothing is dropped on
   its own: `forget before=…` or `forget all=true` clears old steps when she wants the room; `set on=false` turns the
   journal off. Wake-ups have the tool too.
+- **Her SEASIDE room is journaled** once it goes quiet, like a Vector or Discord chat, and the room tells her that her
+  sisters (the Atelier's other branches) don't see it: something worth one of them knowing goes in a letter.
 - Where it lives: `app/modules/vault_undo.js` (hooks on the vault, the journal, the tool). Test:
   `tests/vault_undo_test.mjs`.
 

@@ -70,7 +70,8 @@ ok(/Context: ~[\d.]+k of 16\.4k/i.test(card) && /SYSTEM\.md/.test(card), '/conte
 await page.screenshot({ path: 'ctx_context.png' });
 await page.evaluate(() => vfs.rm('/Pandora/SYSTEM.md'));
 // ---- E: normal small chat is untouched ----
-await page.evaluate(() => newSession()); sent.length = 0; await send('hello again');
+// (at 32k: the system prompt and every tool came to ~11.2k tokens by 2.10.21, right at a 16k window's target, so a new tool tipped it)
+await page.evaluate(() => { S.numCtx = 32768; newSession(); }); sent.length = 0; await send('hello again');
 ok(sent.length === 2 && !sent.some(x => x.compact), 'small chats: no compaction, no trimming');
 const how = await page.evaluate(() => CTX.last.how); ok(how === '', 'nothing trimmed: ' + how);
 // ---- F: compaction keeps more, loses less, and can't be mistaken for a request ----

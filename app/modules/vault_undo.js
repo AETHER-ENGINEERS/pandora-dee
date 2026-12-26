@@ -224,19 +224,12 @@ async function vaultUndoTool(a = {}) {
 }
 WORLD_TOOL_DEFS.push({
   name: 'vault_undo',
-  description: 'Undo and redo changes to the vault, many steps back. Every tool call that changed files is one step (write, edit, bash, node, flows…); history lists them, newest first. undo: the last step, or steps=N, id=<step>, to=<step> (that one and everything after), scope="turn" (everything since this turn began) or scope="chat" (everything in this chat). A step is only undone where its files still look the way it left them; force=true overrides. redo works the same way. diff id=<step> [path] shows what a step changed. preview tool=<any tool> args={…} runs that call, shows what it changed in the vault, and puts the vault back: use it before a bulk edit across many notes. Only the vault is put back: what a tool does outside it (a message sent, a web request) really happens. forget before=<step>|all=true clears old steps; set on=false/true turns the journal off/on.',
+  description: 'Undo/redo vault changes, many steps back. Each tool call that changed files is one step. history lists steps; undo/redo the last, steps=N, id, to=<id> (it and later), scope=turn|chat. A step whose files changed later is refused unless force=true. diff id [path]. preview tool args: runs the call, shows its vault diff, puts the vault back (what it did outside the vault stays). forget before=<id>|all; set on=false|true.',
   parameters: { type: 'object', properties: {
     action: { type: 'string', enum: ['history', 'diff', 'undo', 'redo', 'preview', 'forget', 'set'] },
-    steps: { type: 'number', description: 'undo/redo: how many steps (default 1)' },
-    id: { type: 'number', description: 'undo/redo/diff: one step by its number' },
-    to: { type: 'number', description: 'undo/redo: this step and every later one' },
-    scope: { type: 'string', enum: ['turn', 'chat'], description: 'undo/redo: everything since this turn began, or everything in this chat' },
-    force: { type: 'boolean', description: 'undo/redo even where a file changed after the step' },
-    include_outside: { type: 'boolean', description: 'also count changes made outside a tool (the editor, a bridge, an app)' },
-    path: { type: 'string', description: 'diff: only this file or folder' },
-    tool: { type: 'string', description: 'preview: the tool to try (write, edit, bash, node … any)' },
-    args: { type: 'object', description: 'preview: that tool\'s arguments' },
-    limit: { type: 'number', description: 'history: how many (default 20)' }, offset: { type: 'number', description: 'history: skip this many newest' },
-    before: { type: 'number', description: 'forget: steps older than this one' }, all: { type: 'boolean', description: 'forget: every step' },
-    on: { type: 'boolean', description: 'set: the journal on or off' } }, required: ['action'] },
+    steps: { type: 'number' }, id: { type: 'number' }, to: { type: 'number' },
+    scope: { type: 'string', enum: ['turn', 'chat'] }, force: { type: 'boolean' },
+    include_outside: { type: 'boolean', description: 'also changes made outside a tool (editor, bridges)' },
+    path: { type: 'string' }, tool: { type: 'string' }, args: { type: 'object' },
+    limit: { type: 'number' }, offset: { type: 'number' }, before: { type: 'number' }, all: { type: 'boolean' }, on: { type: 'boolean' } }, required: ['action'] },
 });

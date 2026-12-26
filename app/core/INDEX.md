@@ -73,7 +73,7 @@ Modules put in here, in order:
 
 ## core/06-decision-models.js
 
-217 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
+220 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`, `runToolHere`
 
 ## core/07-sessions-chat-rendering.js
 
@@ -142,7 +142,7 @@ Modules put in here, in order:
 
 ## core/12-mobile-glue.js
 
-202 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
+204 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
 
 Modules put in here, in order:
 
@@ -188,12 +188,12 @@ Modules put in here, in order:
   - `modules/vector/03-backlog-mirror.js` (111 lines): `blExplicit`, `blTrusted`, `blLearn`, `blBridged`, `blPairList`, `blEntryFor`, `blMirrored`, `blMirrorState`, `blRenderMirrorState`, `blCommOf`, `blCommIs`, `blPairedFor`, `blScoped`, `blCopyOk`, `mirrorLearnNote`, `mirrorExpect`, `mirrorSeen`, `mirrorTick`, `mirrorLine`, `blMissingLine`
   - `modules/vector/04-backlog-hold-tool.js` (151 lines): `blDigest`, `blRender`, `blSave`, `blPartSet`, `blMark`, `blAdd`, `blFromVector`, `blFromDiscord`, `blIsMine`, `blAt`, `blGate`, `blHold`, `blSafe`, `backlogTool`, `blPickerFill`, `blSettingsInit`
   - `modules/vector/05-digest-wake.js` (137 lines): `vecWriter`, `vecEnqueue`, `vecPump`, `vecEvent`, `vecInboxAdd`, `vecTellPartner`, `notifyPartnerTool`, `vecWake`
-  - `modules/vector/06-scopes-tool.js` (140 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
+  - `modules/vector/06-scopes-tool.js` (141 lines): `vecScope`, `vecFilterTools`, `vecGuard`, `vecScopedPrompt`, `vecTarget`, `vectorTool`
   - `modules/vector/07-settings.js` (27 lines): `renderVecSettings`
 - `modules/discord.js`, in 5 parts:
   - `modules/discord/01-bridge-polling.js` (158 lines): `dcList`, `dcShort`, `dcRole`, `dcName`, `dcB64`, `dcCall`, `dcJson`, `dcConnect`, `dcStop`, `dcSchedule`, `dcRefresh`, `dcDirectory`, `dcChannelAllowed`, `dcAddressee`, `dcTriggered`, `dcText`, `dcPoll`, `dcIncoming`, `dcEnqueue`
   - `modules/discord/02-sending-turns.js` (119 lines): `bridgeBusy`, `dcPump`, `dcSend`, `dcInboxAdd`, `dcTellPartner`, `dcNotifyPartner`, `dcWake`
-  - `modules/discord/03-scopes-tool-archive.js` (136 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
+  - `modules/discord/03-scopes-tool-archive.js` (137 lines): `dcScope`, `dcFilterTools`, `dcGuard`, `dcScopedPrompt`, `dcTarget`, `dcWhere`, `discordTool`, `discordHistoryTool`
   - `modules/discord/04-settings.js` (27 lines): `renderDcSettings`, `dcInviteUrl`
   - `modules/discord/05-apps.js` (41 lines): `appsSaid`, `appsPerson`, `appsSent`, `appsTake`, `appsNote`, `appsList`
 - `modules/api.js`: `apiNative`, `apiTruthy`, `apiGenToken`, `apiApply`, `apiErr`, `apiPreview`, `apiClean`, `apiSessionInfo`, `apiParams`, `apiChat`, `safeArgs`, `apiStatus`, `apiHistory`, `apiChats`, `apiFlows`, `apiFlowRun`, `apiExampleUrl`, `renderApiSettings`, `apiReadFields`
@@ -245,6 +245,7 @@ Modules put in here, in order:
   - `modules/curiosity/03-tool-wake.js` (144 lines): `cuMenuText`, `curiosityTool`, `curiosityToolNow`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
+- `modules/vault_undo.js`: `undoHash`, `undoSnap`, `undoSig`, `undoSigNow`, `undoOn`, `undoStep`, `undoNew`, `undoSkip`, `undoNote`, `undoUnder`, `undoNoteMissingDirs`, `undoClose`, `undoInstall`, `undoArm`, `undoFreeze`, `undoThaw`, `undoSave`, `undoLabel`, `undoRun`, `undoTurnStart`, `undoPut`, `undoConflicts`, `undoOne`, `redoOne`, `undoWhen`, `undoBytes`, `undoLine`, `undoText`, `undoDiffPath`, `undoDiff`, `undoPick`, `undoFlushOutside`, `vaultUndoTool`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
 - `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthHex`, `hearthB64url`, `hearthCfg`, `hearthOn`, `hearthPrivate`, `hearthAuth`, `hearthCall`, `hearthSame`, `hearthApply`, `hearthQueue`, `hearthPending`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
 - `modules/seaside_bridge.js`: `seasideSlug`, `seasidePlaces`, `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`, `seasidePlacesReport`, `seasideJoin`, `seasideLeave`
@@ -270,7 +271,7 @@ Modules put in here, in order:
 
 ## core/13-boot.js
 
-32 lines. No top-level functions.
+33 lines. No top-level functions.
 
 ## The page's own parts
 

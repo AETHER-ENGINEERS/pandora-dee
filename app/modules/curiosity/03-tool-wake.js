@@ -60,7 +60,7 @@ WORLD_TOOL_DEFS.push({
 const CU_OFF_DEF = { name: 'curiosity', description: 'Your own self-directed wake-ups, off right now. set on=true starts them (min, max: minutes apart); status says more.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'set'] }, on: { type: 'boolean' }, min: { type: 'number' }, max: { type: 'number' } }, required: ['action'] } };
 // tools a wake-up may use (all of them unless she or {{PARTNER_NAME}} chooses less)
 // everything that works on the vault and on her own thinking (including the newer tools: sub-agents, tree of thoughts, raw chat search, skill search)
-const CU_NOTES = ['read', 'write', 'edit', 'notes_search', 'note_links', 'open_note', 'memory', 'skill', 'find_skill', 'chat_history', 'curiosity', 'tasks', 'tool_search', 'decide', 'delegate', 'think', 'embeddings', 'backup', 'work'];
+const CU_NOTES = ['read', 'write', 'edit', 'notes_search', 'note_links', 'open_note', 'memory', 'skill', 'find_skill', 'chat_history', 'curiosity', 'tasks', 'tool_search', 'decide', 'delegate', 'think', 'embeddings', 'backup', 'work', 'vault_undo'];
 /** What this wake-up may use: what she chose for it, else the usual setting. */
 const cuToolsNow = () => CU?.pending?.tools || S.cuTools || 'all';
 const cuToolsText = () => { const t = cuToolsNow(); return { notes: 'notes only', web: 'notes and web', all: 'all tools' }[t] || `only ${t.split(',').join(', ')}`; };

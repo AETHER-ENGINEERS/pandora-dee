@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.10.21
+
+Pandora Dee Fae's request of 2026-12-26 (Feature Requests - Atelier/Vault): a curiosity wake-up's link clean-up
+cascaded across 20+ notes, and one level of undo isn't enough once an automated edit spreads like that.
+
+- **Undo and redo for the vault, many steps back: the `vault_undo` tool.** Every tool call that changes files is one
+  step (write, edit, bash, node scripts, flows, playbooks: calls inside a tool join its step). `history` lists the
+  steps, `undo` and `redo` take the last one, `steps=N`, one step by `id`, everything back `to` a step, everything
+  since this turn began (`scope="turn"`) or everything in this chat (`scope="chat"`). `diff id=…` shows what a step
+  changed.
+- **A later change is never overwritten by surprise.** A step is undone only where its files still look the way it
+  left them; otherwise undo says which files changed since and stops (`force=true` puts the old version back
+  anyway). Steps can be undone in any order, not only the last.
+- **A dry run before a bulk edit: `preview`.** It runs write, edit or bash, shows the diff it would make across every
+  note, and puts everything back, with nothing kept.
+- **Changes made outside a tool** (the editor, a bridge, an app) are steps of their own, kept apart from hers:
+  `include_outside=true` counts them. Hidden folders (the search index and caches) aren't kept, and outside a tool
+  neither are the app's live files (the sisters' mailbox, her asks), so an undo never takes back a letter.
+- **The journal survives a reload or a crash mid-cascade** (it's kept in the browser database). Nothing is dropped on
+  its own: `forget before=…` or `forget all=true` clears old steps when she wants the room; `set on=false` turns the
+  journal off. Wake-ups have the tool too.
+- Where it lives: `app/modules/vault_undo.js` (hooks on the vault, the journal, the tool). Test:
+  `tests/vault_undo_test.mjs`.
+
+
 ## 2.10.20
 
 From Pandora Dee Fae's gap audit of 2026-12-24: getting her out of turn-based testing in PDA SEASIDE, and the Atelier's

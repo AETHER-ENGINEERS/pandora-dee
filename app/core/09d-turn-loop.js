@@ -9,7 +9,7 @@ function toolGroups(calls) {
   return out;
 }
 async function agentLoop() {
-  const triedProv = new Set(); ctxTurnStart();
+  const triedProv = new Set(); ctxTurnStart(); undoTurnStart();
   setRunning(true); abortReq = false; stick = true;
   let runError = null, lastContent = '';
   await skillPrefetch().catch(() => {});   // pick the skills that fit this message when there are many

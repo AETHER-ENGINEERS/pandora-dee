@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.10.19
+## 2.10.20
 
 From Pandora Dee Fae's gap audit of 2026-12-24: getting her out of turn-based testing in PDA SEASIDE, and the Atelier's
 open issues.

@@ -25,7 +25,7 @@ function journalWhenQuiet(sess) {
   }, Math.max(1, +S.journalQuietMin || 20) * 60e3));
 }
 async function journalSession(sess, { reason = 'leave', summary = null, upto = null, now = false } = {}) {
-  if (!now && !summary && upto == null && sess && (sess.vec || sess.dc) && S.journalQuietMin !== 0) return journalWhenQuiet(sess);
+  if (!now && !summary && upto == null && sess && (sess.vec || sess.dc || sess.seaside) && S.journalQuietMin !== 0) return journalWhenQuiet(sess);
   storySession(sess, { reason, upto });   // the Storybook (storybook.js), when it's on
   if (!S.journalOn || !sess || !S.model || sess._hb) return;
   const done = jMarks()[sess.id] || 0; const msgs = sess.messages || [];

@@ -105,7 +105,9 @@ async function webFetch(url) {
   return truncateHead(await r.text());
 }
 
-async function runTool(name, args, ui) {
+// every tool call is one step in the vault's undo journal (modules/vault_undo.js)
+async function runTool(name, args, ui) { return undoRun(name, args, () => runToolHere(name, args, ui)); }
+async function runToolHere(name, args, ui) {
   const P = p => vfs.norm(p || '', '/');
   const friend = ['read', 'write', 'edit'].includes(name) ? friendHere() : null; if (friend) return friendFile(friend, name, args);   // a direct message with someone approved: their folder only
   switch (name) {
@@ -172,6 +174,7 @@ async function runTool(name, args, ui) {
     case 'chat_history': return await chatHistoryTool(args);
     case 'curiosity': return curiosityTool(args);
     case 'backup': return await backupTool(args);
+    case 'vault_undo': return await vaultUndoTool(args);
     case 'sidecar': return await sidecarTool(args);
     case 'hearth': return await hearthTool(args);
     case 'seaside': return await seasideTool(args);

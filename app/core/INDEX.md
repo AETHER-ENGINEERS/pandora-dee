@@ -73,7 +73,7 @@ Modules put in here, in order:
 
 ## core/06-decision-models.js
 
-217 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`
+220 lines. Functions: `decName`, `ollayaBase`, `ollayaHeaders`, `ollayaErr`, `ollayaFetch`, `ollayaScan`, `ollayaDecide`, `ollayaCheck`, `tasksText`, `renderTasks`, `persistTasks`, `webSearch`, `webFetch`, `runTool`, `runToolHere`
 
 ## core/07-sessions-chat-rendering.js
 
@@ -142,7 +142,7 @@ Modules put in here, in order:
 
 ## core/12-mobile-glue.js
 
-202 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
+204 lines. Functions: `runTermCmd`, `completeTermWord`, `applyLook`, `peekBar`, `peekSession`, `peekUnsend`, `endPeek`, `peekQueue`, `peekSettle`, `hljsLoad`, `hljsBlock`
 
 Modules put in here, in order:
 
@@ -245,6 +245,7 @@ Modules put in here, in order:
   - `modules/curiosity/03-tool-wake.js` (144 lines): `cuMenuText`, `curiosityTool`, `curiosityToolNow`, `cuToolsNow`, `cuToolsText`, `cuToolsFrom`, `curiosityFilterTools`, `cuPrompt`, `runCuriosity`, `cuTick`
   - `modules/curiosity/04-settings.js` (19 lines): `cuRenderStatus`, `cuFillSettings`, `cuReadSettings`
 - `modules/autobackup.js`: `abCfg`, `abHex`, `abSha`, `abGzip`, `abGunzip`, `abKey`, `abEncrypt`, `abDecrypt`, `abDecode`, `abReadBackup`, `abMake`, `abCall`, `abSetStatus`, `runAutoBackup`, `abList`, `abRestore`, `abTick`, `backupTool`, `abRenderStatus`, `abFillSettings`, `abReadSettings`, `abWithForm`
+- `modules/vault_undo.js`: `undoHash`, `undoSnap`, `undoSig`, `undoSigNow`, `undoOn`, `undoStep`, `undoNew`, `undoSkip`, `undoNote`, `undoUnder`, `undoNoteMissingDirs`, `undoClose`, `undoInstall`, `undoArm`, `undoFreeze`, `undoThaw`, `undoSave`, `undoLabel`, `undoRun`, `undoTurnStart`, `undoPut`, `undoConflicts`, `undoOne`, `redoOne`, `undoWhen`, `undoBytes`, `undoLine`, `undoText`, `undoDiffPath`, `undoDiff`, `undoPick`, `undoFlushOutside`, `vaultUndoTool`
 - `modules/sidecar.js`: `sidecarCfg`, `sidecarOn`, `sidecarGenToken`, `sidecarCall`, `sidecarPing`, `sidecarTool`, `sidecarStatusText`, `sidecarRenderStatus`, `sidecarFillSettings`, `sidecarReadSettings`
 - `modules/hearth_link.js`: `hearthSha256`, `hearthHmac`, `hearthHex`, `hearthB64url`, `hearthCfg`, `hearthOn`, `hearthPrivate`, `hearthAuth`, `hearthCall`, `hearthSame`, `hearthApply`, `hearthQueue`, `hearthPending`, `hearthFlush`, `hearthHook`, `hearthFetch`, `hearthPull`, `hearthEvent`, `hearthFollow`, `hearthStart`, `hearthTool`, `hearthStatusText`, `hearthFillSettings`, `hearthReadSettings`
 - `modules/seaside_bridge.js`: `seasideSlug`, `seasidePlaces`, `seasideCfg`, `seasideOn`, `seasideCall`, `seasideBytes`, `seasideTool`, `seasidePlacesReport`, `seasideJoin`, `seasideLeave`
@@ -270,7 +271,7 @@ Modules put in here, in order:
 
 ## core/13-boot.js
 
-32 lines. No top-level functions.
+33 lines. No top-level functions.
 
 ## The page's own parts
 

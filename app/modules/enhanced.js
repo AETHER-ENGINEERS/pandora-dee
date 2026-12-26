@@ -19,6 +19,7 @@ function enhToolOn(n) {
     case 'work': return true;
     case 'curiosity': return true;   // whether she wakes on her own is hers to say too, so it's there while that's off
     case 'backup': return !!S.abOn;
+    case 'vault_undo': return true;   // undo is always there; set on=false turns the journal off
     case 'sidecar': return sidecarOn();
     case 'hearth': return hearthOn();
     case 'seaside': return seasideOn();

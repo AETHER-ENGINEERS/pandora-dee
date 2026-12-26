@@ -66,10 +66,11 @@ async function seasideRoomTurn(batch) {
   const key = roomKey(place.name, 'seasideSession'), sid = ls.get(key, null);
   if (sid && sessions.some(x => x.id === sid)) { if (cur?.id !== sid) await openSession(sid); }
   else { newSession(); cur.title = place.first ? '🌊 SEASIDE room' : `🌊 ${place.name}`; cur._named = true; ls.set(key, cur.id); }
+  cur.seaside = place.name;   // journaled once the room goes quiet, like a Vector or Discord chat (05-journal.js)
   const name = place.char;
   const lines = msgs.map(m => `${m.name || m.who || (m.role === 'user' ? 'Someone' : 'A character')}${m.source && m.source !== 'desk' ? ` (from ${m.source})` : ''}: ${m.text || ''}`);
   const display = `[${where} · ${room?.title ? `the room "${room.title}"` : 'the open room'}]\n${lines.join('\n\n')}${waiting ? `\n\n(${waiting} bridge message${waiting === 1 ? '' : 's'} wait${waiting === 1 ? 's' : ''} for you there: seaside action=inbox.)` : ''}`;
-  const extra = `(You are in ${place.first ? "SEASIDE's" : `${place.name}'s`} room as your character, among the others there (seaside place="${place.name}"). Your plain-text answer is spoken in the room as you; answer NO_REPLY to let it be. The seaside tool does the rest: speak, picture, song, self.)`;
+  const extra = `(You are in ${place.first ? "SEASIDE's" : `${place.name}'s`} room as your character, among the others there (seaside place="${place.name}"). Your plain-text answer is spoken in the room as you; answer NO_REPLY to let it be. The seaside tool does the rest: speak, picture, song, self. Your sisters, the Atelier's other branches, don't see this room: if something here is worth one of them knowing, write her a letter.)`;
   const before = cur.messages.length, sess = cur;
   try {
     await send(display, { speaker: 'PDA SEASIDE (the room)', extra });
